@@ -1505,3 +1505,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .scene-mark.buffer::before { border-color: #38bdf8; }
 .bat-art { flex: 0 0 auto; width: clamp(140px, 38vw, 220px); }
 .bat-art .fa { width: 100%; }
+.sa-tick { stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.2; }
+.sa-flow.hot { stroke: #ffe1dc; }
+.sa-flow.cold { stroke: #dbeafe; }

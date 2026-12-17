@@ -404,158 +404,158 @@ def arc(cx, cz, r, a0, a1, n=18):
 
 
 # ------------------------------------------------------------------- Auto
+#
+# Vorbild ist das Auto aus der Übersicht (FlowArt): kompakter Wagen mit
+# flachem Unterbau, Glaskabine mit weißem Dach und weißen Säulen, schräger
+# Frontscheibe, gelben Scheinwerfern, Ladedose vorn rechts und Ladestand als
+# Leiste auf dem Dach. Hier als echte Körper mit runden Kanten.
 
 def car(lights_on: bool):
     C = L["car"]
     OFF[:] = [C["o"][0], C["o"][1], 0]
     w, R, AR = C["w"], C["wheelR"], C["archR"]
     az = R
-    fx, rx = C["wheels"][1], C["wheels"][0]
-    paint = mat("paint", "#f5f7fa", rough=0.18, coat=1.0)
-    glass = mat("glass", "#0f141b", rough=0.04, coat=1.0)
+    rx, fx = C["wheels"]
+    paint = mat("paint", "#f6f7f9", rough=0.2, coat=1.0)
+    paint_r = mat("paint_r", "#f6f7f9", rough=0.2, coat=1.0)
+    glass = mat("glass", "#2c3542", rough=0.05, coat=1.0)
     dark = mat("trim", "#1d2229", rough=0.45)
-    zb = 2.0                                  # Unterkante
-    s = math.asin((az - zb) / AR)             # Winkel, an dem der Radlauf die Unterkante trifft
-    # Seitenprofil Unterbau, gegen den Uhrzeigersinn ab Front unten
-    poly = [(23.0, 2.4), (23.5, 4.6), (23.3, 6.6), (22.0, 7.9), (16.0, 8.9), (10.6, 9.7),
-            (-14.0, 10.1), (-19.5, 10.0), (-22.4, 9.3), (-23.4, 7.6), (-23.5, 4.2), (-22.8, 2.4)]
+    zb = 2.6
+    s = math.asin((az - zb) / AR)
+    # Unterbau (Seitenprofil): flach, vorn leicht abfallende Haube
+    poly = [(21.0, zb), (21.4, 5.0), (21.2, 9.4), (19.6, 10.9), (10.0, 11.4), (-20.0, 11.4), (-21.2, 10.4),
+            (-21.4, 4.4), (-20.8, zb)]
     poly += [(rx - AR * math.cos(s), zb)] + arc(rx, az, AR, math.pi + s, -s)[1:-1] + [(rx + AR * math.cos(s), zb)]
     poly += [(fx - AR * math.cos(s), zb)] + arc(fx, az, AR, math.pi + s, -s)[1:-1] + [(fx + AR * math.cos(s), zb)]
-    # Reihenfolge so, dass die Unterkante von hinten nach vorn läuft
-    profile_body(poly, -w, w, paint, bevel=2.0, segs=8, name="body")
-    # Glashaus (dunkel), schmaler nach oben
-    gh = [(10.8, 9.6), (5.6, 14.9), (2.0, 15.7), (-10.5, 15.8), (-14.6, 15.0), (-19.0, 9.9)]
-    profile_body(gh, -w + 0.7, w - 0.7, glass, bevel=1.1, segs=6, taper=lambda z: 1 - 0.16 * max(0, (z - 10) / 6),
-                 name="glasshouse")
-    # Dach in Lackfarbe (schwebt über dem Glas), B-Säule
-    roof = [(4.0, 15.35), (1.8, 16.0), (-10.4, 16.1), (-13.0, 15.35)]
-    profile_body(roof, -w + 1.55, w - 1.55, paint, bevel=0.55, segs=5, name="roof")
-    rbox(-4.8, w - 0.95 - 0.6, 10.0, 1.1, 0.6, 5.2, paint, bevel=0.25, name="bpillar")
+    profile_body(poly, -w, w, paint, bevel=2.2, segs=8, name="body")
+    # Kabine: Glas rundum, schräge Frontscheibe
+    cab = [(10.6, 11.0), (3.4, 18.0), (-13.4, 18.0), (-14.6, 11.0)]
+    profile_body(cab, -w + 1.0, w - 1.0, glass, bevel=0.9, segs=6, taper=lambda z: 1 - 0.07 * max(0, (z - 11) / 7),
+                 name="cabin")
+    # Weißes Dach, etwas überstehend
+    roof = [(3.9, 17.7), (3.2, 18.7), (-13.6, 18.7), (-14.0, 17.7)]
+    profile_body(roof, -w + 1.2, w - 1.2, paint, bevel=0.45, segs=5, name="roof")
+    # Säulen (weiß): C hinten, B Mitte, A entlang der Scheibenkante
+    for sg in (1, -1):
+        yo = (w - 1.0 - 0.45) if sg > 0 else (-w + 1.0 - 0.05)
+        rbox(-14.4, yo - 0.05 * sg, 11.0, 2.3, 0.6, 7.2, paint, bevel=0.25, name="cpillar")
+        rbox(-5.0, yo - 0.05 * sg, 11.0, 1.4, 0.6, 7.2, paint, bevel=0.25, name="bpillar")
+        ya = (w - 1.15) if sg > 0 else (-w + 1.15)
+        tube([(10.4, ya, 11.1), (3.5, ya, 17.9)], 0.42, paint, name="apillar")
     # Räder
-    tire = mat("tire", "#1b1d21", rough=0.8)
-    rim = mat("rim", "#c5cbd3", rough=0.22, metal=0.8)
-    rim_d = mat("rimdark", "#2f353d", rough=0.4, metal=0.4)
+    tire = mat("tire", "#1d2025", rough=0.8)
+    rim = mat("rim", "#c3c9d1", rough=0.22, metal=0.8)
+    rim_d = mat("rimdark", "#5a636e", rough=0.4, metal=0.4)
     for wx in (rx, fx):
         for side in (1, -1):
             width = 2.6
-            y0 = w - 0.35 - width if side == 1 else -w + 0.35
-            cyl_axis("y", (wx, az), y0, R, width, tire, bevel=0.85, verts=96, name="tire")
+            y0 = w - 0.15 - width if side == 1 else -w + 0.15
+            cyl_axis("y", (wx, az), y0, R, width, tire, bevel=0.9, verts=96, name="tire")
             if side == 1:
                 face = y0 + width
-                cyl_axis("y", (wx, az), face - 0.1, R * 0.7, 0.18, rim_d, bevel=0.05, name="rimbase")
-                # Speichen
+                cyl_axis("y", (wx, az), face - 0.12, R * 0.62, 0.2, rim, bevel=0.12, name="rim")
+                cyl_axis("y", (wx, az), face - 0.02, R * 0.22, 0.14, rim_d, bevel=0.05, name="hub")
                 for k in range(5):
                     a = k / 5 * 2 * math.pi + 0.3
-                    pts = [(wx + math.cos(a) * 0.6, face + 0.12, az + math.sin(a) * 0.6),
-                           (wx + math.cos(a) * R * 0.66, face + 0.12, az + math.sin(a) * R * 0.66)]
-                    tube(pts, 0.42, rim, name="spoke")
-                tube([(wx + R * 0.66 * math.cos(t / 64 * 2 * math.pi), face + 0.12, az + R * 0.66 * math.sin(t / 64 * 2 * math.pi))
-                      for t in range(64)], 0.22, rim, cyclic=True, name="rimring")
-                cyl_axis("y", (wx, az), face + 0.05, 0.75, 0.3, rim, bevel=0.15, name="hub")
-    # Radhaus innen dunkel (verhindert Durchblick)
-    for wx in (rx, fx):
-        cyl_axis("y", (wx, az), -w + 0.6, AR - 0.1, 2 * w - 1.2, mat("arch", "#121418", rough=0.9), bevel=0,
+                    cyl_axis("y", (wx + math.cos(a) * R * 0.4, az + math.sin(a) * R * 0.4), face, R * 0.1, 0.1,
+                             rim_d, bevel=0, verts=20, name="bolt")
+        cyl_axis("y", (wx, az), -w + 0.4, AR - 0.1, 2 * w - 0.8, mat("arch", "#121418", rough=0.9), bevel=0,
                  name="archliner")
-    # Front: Lichtband + Einlass
-    lamp = mat("lamp_on" if lights_on else "lamp_off", "#f6f9ff" if lights_on else "#c3cad2", rough=0.15,
-               emit="#eaf3ff" if lights_on else None, emit_strength=9.0 if lights_on else 0)
-    rbox(22.2, -w + 1.4, 6.5, 1.25, 2 * w - 2.8, 0.75, dark, bevel=0.3, name="lampband")
-    rbox(22.55, -w + 1.8, 6.72, 1.05, 2 * w - 3.6, 0.32, lamp, bevel=0.12, name="headlight")
-    rbox(23.0, -4.8, 3.1, 0.7, 9.6, 1.4, dark, bevel=0.35, name="intake")
-    # Schweller mit Ladestandsleiste (Holdout)
-    S = C["strip"]
-    rbox(S["x0"] - 0.5, w - 0.2, S["z0"] - 0.45, S["x1"] - S["x0"] + 1.0, 0.45, S["z1"] - S["z0"] + 0.9, dark,
-         bevel=0.2, name="sill")
-    rbox(S["x0"], w + 0.2, S["z0"], S["x1"] - S["x0"], 0.08, S["z1"] - S["z0"], holdout(), bevel=0, name="socstrip")
-    # Türfugen, Griffe, Ladeklappe, Rückleuchte (Ecke)
+    # Front (Ebene x = 21): gelbe Scheinwerfer, Kühlergrill, Ladedose rechts
+    lamp = mat("lamp_on" if lights_on else "lamp_off", "#fde68a" if lights_on else "#efe3b4", rough=0.15,
+               emit="#ffe08a" if lights_on else None, emit_strength=5.0 if lights_on else 0)
+    for ys in (-7.2, 3.0):
+        rbox(20.9, ys, 7.9, 0.8, 4.2, 1.9, lamp, bevel=0.35, name="head")
+    rbox(21.0, -2.4, 4.4, 0.6, 4.8, 1.8, dark, bevel=0.35, name="grille")
+    rbox(20.8, -8.0, 2.8, 0.9, 16.0, 1.0, dark, bevel=0.35, name="bumper")
+    px, py, pz = C["port"]
+    rbox(px - 0.5, py - 1.0, pz - 0.8, 0.6, 2.0, 1.6, mat("port", "#4b5563", rough=0.35), bevel=0.3, name="port")
+    # Seite: Türfugen, Griffe, Spiegel, Rückleuchte
     seam = mat("seam", "#b5bdc7", rough=0.5)
-    for sx in (-5.0, 8.6):
-        rbox(sx - 0.05, w - 0.05, 4.2, 0.1, 0.12, 5.6, seam, bevel=0, name="seam")
-    for hx in (-12.6, -2.6):
-        rbox(hx, w - 0.1, 8.3, 2.2, 0.3, 0.42, seam, bevel=0.12, name="handle")
-    px, pz = C["port"]
-    rbox(px - 0.9, w - 0.12, pz - 0.65, 1.8, 0.24, 1.3, mat("port", "#3a4048", rough=0.35), bevel=0.25, name="port")
-    rear = mat("rear_on" if lights_on else "rear_off", "#e5484d" if lights_on else "#8c3237", rough=0.25,
-               emit="#ff2d2d" if lights_on else None, emit_strength=1.5 if lights_on else 0)
-    rbox(-23.7, -w + 1.2, 7.6, 1.2, 2 * w - 2.4, 0.6, rear, bevel=0.25, name="tail")
-    # Spiegel
+    for sx in (-4.4, 6.0):
+        rbox(sx - 0.06, w - 0.02, 4.0, 0.12, 0.1, 7.0, seam, bevel=0, name="seam")
+    for hx in (-12.0, -1.2):
+        rbox(hx, w - 0.1, 9.2, 2.4, 0.3, 0.45, seam, bevel=0.12, name="handle")
     for sg in (1, -1):
-        y0m = w - 0.7 if sg > 0 else -w - 0.9
-        rbox(8.4, y0m, 9.9, 2.2, 1.6, 1.25, paint, bevel=0.5, name="mirror")
+        y0m = w - 0.6 if sg > 0 else -w - 1.6
+        rbox(6.6, y0m, 11.0, 2.0, 2.2, 1.6, paint, bevel=0.55, name="mirror")
+    rear = mat("rear_on" if lights_on else "rear_off", "#e5484d" if lights_on else "#9b3a3e", rough=0.25,
+               emit="#ff3b3b" if lights_on else None, emit_strength=0.8 if lights_on else 0)
+    rbox(-21.3, w - 2.6, 8.4, 2.6, 2.7, 1.6, rear, bevel=0.45, name="tailL")
+    rbox(-21.3, -w - 0.1, 8.4, 2.6, 2.7, 1.6, rear, bevel=0.45, name="tailR")
+    # Ladestands-Leiste auf dem Dach (Holdout) mit dunklem Rand
+    S = C["roofStrip"]
+    rbox(S["x0"] - 0.45, S["y0"] - 0.45, S["z"] - 0.3, S["x1"] - S["x0"] + 0.9, S["y1"] - S["y0"] + 0.9, 0.38, dark,
+         bevel=0.3, name="roofslot")
+    rbox(S["x0"], S["y0"], S["z"] + 0.06, S["x1"] - S["x0"], S["y1"] - S["y0"], 0.05, holdout(), bevel=0,
+         name="roofstrip")
     OFF[:] = [0, 0, 0]
 
 
-def garage(with_car: bool):
+def garage():
     G = L["car"]["garage"]
     wt, h = G["wall"], G["h"]
     x0, y0 = G["x0"], G["y0"]
-    wall = mat("gwall", "#dde0e4", rough=0.8)
-    wall2 = mat("gwall2", "#cfd3d8", rough=0.8)
+    wall = mat("gwall", "#e2e5e9", rough=0.8)
+    wall2 = mat("gwall2", "#d3d7dc", rough=0.8)
     cap = mat("gcap", "#ffffff", rough=0.6)
-    conc = mat("gfloor", "#a7adb4", rough=0.45, coat=0.15)
-    # Boden der Garage (heller Estrich), Platte rundum sichtbar
-    rbox(x0, y0, 0, -x0 + 26, -y0 + 26, 0.35, conc, bevel=0.2, name="gfloor")
-    rbox(x0, y0 + wt, 0.3, wt, -y0 + 26 - wt, h, wall, bevel=0.2, name="wallA", top=cap)
-    rbox(x0, y0, 0.3, -x0 + 26, wt, h, wall2, bevel=0.2, name="wallB", top=cap)
-    # Flachdach als Kante angedeutet: Träger vorn rechts
-    beam = mat("gbeam", "#9aa3ad", rough=0.5, metal=0.3)
-    rbox(25.0, y0, 0.3, 1.0, 1.0, h, beam, bevel=0.2, name="post")
-    rbox(x0, y0, h - 0.2, -x0 + 26, 1.0, 1.0, beam, bevel=0.2, name="beamB")
-    rbox(25.0, y0, h - 0.2, 1.0, 16, 1.0, beam, bevel=0.2, name="beamR")
-    # Rolltor-Kasten oben an der Einfahrt
-    rbox(23.5, y0 + 1, h - 2.4, 2.0, 15, 2.2, mat("doorbox", "#b9c0c8", rough=0.4), bevel=0.4, name="doorbox")
-    # Leuchte, Regal mit Kisten, Bodenmarkierung
-    rbox(-12, y0 + wt, h - 3.2, 22, 0.5, 0.8, mat("walllight", "#ffffff", rough=0.3, emit="#fff6e5",
+    conc = mat("gfloor", "#aeb4bb", rough=0.45, coat=0.15)
+    ex = 26.0
+    rbox(x0, y0, 0, ex - x0, ex - y0, 0.35, conc, bevel=0.2, name="gfloor")
+    rbox(x0, y0 + wt, 0.3, wt, ex - y0 - wt, h, wall, bevel=0.2, name="wallA", top=cap)
+    rbox(x0, y0, 0.3, ex - x0, wt, h, wall2, bevel=0.2, name="wallB", top=cap)
+    beam = mat("gbeam", "#8f99a4", rough=0.45, metal=0.3)
+    rbox(ex - 1.2, y0, 0.3, 1.2, 1.2, h, beam, bevel=0.2, name="post")
+    rbox(x0, ex - 1.2, 0.3, 1.2, 1.2, h, beam, bevel=0.2, name="post2")
+    rbox(x0, y0, h - 0.3, ex - x0, 1.2, 1.2, beam, bevel=0.2, name="beamB")
+    rbox(x0, y0, h - 0.3, 1.2, ex - y0, 1.2, beam, bevel=0.2, name="beamA")
+    rbox(ex - 1.2, y0, h - 0.3, 1.2, 14, 1.2, beam, bevel=0.2, name="beamR")
+    rbox(-24, y0 + wt, h - 3.0, 30, 0.5, 0.7, mat("walllight", "#ffffff", rough=0.3, emit="#fff6e5",
                                                   emit_strength=2.5), bevel=0.2, name="lightbar")
+    # Regal mit Kisten an der linken Wand hinten
     shelf = mat("shelf", "#9a7650", rough=0.6)
-    rbox(4, y0 + wt, 12, 14, 3.4, 0.5, shelf, bevel=0.1, name="shelf")
-    for i, (bx, col) in enumerate(((5, "#5b8fd1"), (9.4, "#e7a33b"), (13.4, "#7a8794"))):
-        rbox(bx, y0 + wt + 0.3, 12.5, 3.4, 2.8, 2.6 + (i % 2) * 0.8, mat(f"crate{i}", col, rough=0.6), bevel=0.25,
+    rbox(x0 + wt, -22, 13, 3.4, 12, 0.5, shelf, bevel=0.1, name="shelf")
+    for i, (by, col) in enumerate(((-21, "#5b8fd1"), (-16.8, "#e7a33b"), (-13.2, "#7a8794"))):
+        rbox(x0 + wt + 0.3, by, 13.5, 2.8, 3.2, 2.6 + (i % 2) * 0.8, mat(f"crate{i}", col, rough=0.6), bevel=0.25,
              name="crate")
+    # Stellplatz-Markierung
     line = mat("floorline", "#f3c64b", rough=0.6)
-    oy = L["car"]["o"][1]
-    for yy in (oy - 12.2, oy + 12.2):
-        rbox(-22, yy - 0.35, 0.36, 44, 0.7, 0.04, line, bevel=0, name="line")
-    # Radstopp vor der Wand
-    rbox(-24.6, oy - 6, 0.35, 1.2, 12, 0.8, mat("stop", "#3b414a", rough=0.6), bevel=0.3, name="stopper")
+    for yy in (-12.2, 12.2):
+        rbox(-24, yy - 0.35, 0.36, 48, 0.7, 0.04, line, bevel=0, name="line")
 
 
 def wallbox():
     B = L["wallbox"]
     white = mat("wbwhite", "#f6f7f9", rough=0.25, coat=0.5)
     dark = mat("wbdark", "#161a20", rough=0.2)
-    x0, d, y0, w, z0, h = B["x0"], B["d"], B["y0"], B["w"], B["z0"], B["h"]
-    rbox(x0, y0, z0, d, w, h, white, bevel=0.9, segs=6, name="wb")
+    x0, x1, y0, d, z0, z1 = B["x0"], B["x1"], B["y0"], B["d"], B["z0"], B["z1"]
+    rbox(x0, y0, z0, x1 - x0, d, z1 - z0, white, bevel=1.0, segs=6, name="wb")
     D = B["disp"]
-    rbox(x0 + d - 0.1, D["y0"], D["z0"], 0.22, D["y1"] - D["y0"], D["z1"] - D["z0"], dark, bevel=0.15, name="wbdisp")
-    # Statusring
-    rbox(x0 + d - 0.1, y0 + w / 2 - 0.9, z0 + 1.6, 0.2, 1.8, 0.35, mat("wbled", "#9be7b0", rough=0.3,
-                                                                      emit="#5fd37a", emit_strength=1.0), bevel=0.1,
-         name="wbled")
-    rbox(x0 + d - 0.7, y0 + w / 2 - 0.9, z0 - 0.5, 0.9, 1.8, 0.8, dark, bevel=0.3, name="wbgland")
+    rbox(D["x0"], y0 + d - 0.1, D["z0"], D["x1"] - D["x0"], 0.22, D["z1"] - D["z0"], dark, bevel=0.15, name="wbdisp")
+    rbox((x0 + x1) / 2 - 1.0, y0 + d - 0.1, z1 - 2.6, 2.0, 0.22, 0.4,
+         mat("wbled", "#9be7b0", rough=0.3, emit="#5fd37a", emit_strength=1.0), bevel=0.1, name="wbled")
+    rbox((x0 + x1) / 2 - 0.9, y0 + d - 0.5, z0 - 0.6, 1.8, 0.9, 0.9, dark, bevel=0.3, name="wbgland")
 
 
 def scene_car(variant: str):
     plate()
-    garage(variant != "empty")
+    garage()
     wallbox()
     cable = mat("cable", "#20242a", rough=0.55)
+    B = L["wallbox"]
     if variant != "empty":
         car(lights_on=variant == "on")
         bezier(L["carCable"], 0.45, cable, name="cable")
-        # Stecker an der Ladedose
         e = L["carCable"][-1]
-        rbox(e[0] - 0.7, e[1] - 0.3, e[2] - 0.6, 1.4, 1.0, 1.2, mat("plug", "#2a2f36", rough=0.4), bevel=0.35,
+        rbox(e[0] - 0.2, e[1] - 0.6, e[2] - 0.6, 1.4, 1.2, 1.2, mat("plug", "#2a2f36", rough=0.4), bevel=0.35,
              name="plug")
     else:
-        B = L["wallbox"]
-        bezier([[B["x0"] + 1.8, B["y0"] + B["w"] / 2, B["z0"] - 0.2], [B["x0"] + 3.4, B["y0"] + 2.5, 2.5],
-                [B["x0"] + 3.6, B["y0"] + 7.0, 2.5], [B["x0"] + 2.2, B["y0"] + B["w"] + 0.4, B["z0"] + 0.6]],
-               0.45, cable, name="cable")
+        cx = (B["x0"] + B["x1"]) / 2
+        bezier([[cx, B["y0"] + B["d"] - 0.2, B["z0"] - 0.4], [cx - 2.5, B["y0"] + 5, 2.0], [cx + 3.5, B["y0"] + 5, 2.0],
+                [B["x1"] - 0.3, B["y0"] + B["d"] + 0.3, B["z0"] + 1.0]], 0.45, cable, name="cable")
     C = L["car"]
-    o = C["o"]
-    save_anchors({"port": (C["port"][0] + o[0], C["w"] + o[1], C["port"][1]),
-                  "strip0": (C["strip"]["x0"] + o[0], C["w"] + o[1], C["strip"]["z0"])})
+    S = C["roofStrip"]
+    save_anchors({"port": tuple(C["port"]), "roof0": (S["x0"], S["y0"], S["z"])})
 
 
 # --------------------------------------------------------- Warmwasser
@@ -685,16 +685,33 @@ def scene_climate():
     rbox(-24, wy, 0, 48, 26 - wy - 2, 0.3, pattern_mat("fl_wood", "wood", "#c9a06f", "#b98d5c", scale=3.0, rough=0.45,
                                                        mortar=0.01, brick_w=6.0, row_h=1.0, noise=0.25),
          bevel=0.15, name="floor")
-    chair = mat("chair", "#5b6b7d", rough=0.7)
-    rbox(4, 4, 0.3, 9, 9, 4.4, chair, bevel=1.0, name="seat")
-    rbox(4, 4, 0.3, 2.6, 9, 10, chair, bevel=1.0, name="back")
-    rbox(4, 4, 0.3, 9, 2.2, 6.8, chair, bevel=0.9, name="armL")
-    rbox(4, 10.8, 0.3, 9, 2.2, 6.8, chair, bevel=0.9, name="armR")
+    # Sofa mit der Lehne an der Wand, unter dem Klimagerät
+    fab = mat("sofa", "#5f7186", rough=0.85)
+    cush = mat("cushion", "#6c7f95", rough=0.85)
+    leg = mat("sofaleg", "#3a2f26", rough=0.5)
+    sx0, sx1, sy0, sd = -10.5, 10.5, wy, 8.5
+    for lx in (sx0 + 0.8, sx1 - 1.6):
+        for ly in (sy0 + 0.8, sy0 + sd - 1.6):
+            rbox(lx, ly, 0.3, 0.8, 0.8, 1.2, leg, bevel=0.15, name="leg")
+    rbox(sx0, sy0, 1.4, sx1 - sx0, sd, 2.6, fab, bevel=0.8, name="base")
+    rbox(sx0, sy0, 1.4, sx1 - sx0, 2.6, 9.2, fab, bevel=1.0, name="backrest")
+    rbox(sx0, sy0, 1.4, 2.2, sd, 6.0, fab, bevel=0.9, name="armL")
+    rbox(sx1 - 2.2, sy0, 1.4, 2.2, sd, 6.0, fab, bevel=0.9, name="armR")
+    for i in range(2):
+        cx0 = sx0 + 2.3 + i * (sx1 - sx0 - 4.6) / 2
+        rbox(cx0 + 0.1, sy0 + 2.6, 4.0, (sx1 - sx0 - 4.6) / 2 - 0.2, sd - 2.7, 1.6, cush, bevel=0.7, name="seatcush")
+        rbox(cx0 + 0.1, sy0 + 2.0, 5.4, (sx1 - sx0 - 4.6) / 2 - 0.2, 1.6, 5.0, cush, bevel=0.7, name="backcush")
+    rbox(sx1 - 6.2, sy0 + 3.0, 5.6, 3.0, 1.2, 3.0, mat("pillow", "#e7a33b", rough=0.85), bevel=0.6, name="pillow")
+    # Teppich und kleiner Tisch davor
+    rbox(-9, sy0 + 11, 0.32, 18, 12, 0.18, mat("rug", "#eef0f2", rough=0.95), bevel=0.15, name="rug")
+    tab = mat("table", "#d8cbb8", rough=0.45)
+    cyl_z(0, sy0 + 17, 0.5, 0.6, 3.6, mat("tableleg", "#3a2f26", rough=0.5), bevel=0.1, name="tableleg")
+    cyl_z(0, sy0 + 17, 4.0, 4.2, 0.6, tab, bevel=0.25, name="tabletop")
     pot = mat("pot", "#e9e4dc", rough=0.5)
     leaf = mat("leaf", "#5f9b55", rough=0.6)
-    cyl_z(-17, -17, 0.3, 2.8, 5, pot, bevel=0.4, name="pot")
+    cyl_z(-19, -18, 0.3, 2.8, 5, pot, bevel=0.4, name="pot")
     for i, (dx, dy, h) in enumerate(((0, 0, 9), (1.2, 0.8, 7), (-1, 1, 7.5), (0.6, -1.2, 6.5))):
-        cyl_z(-17 + dx, -17 + dy, 5.3, 1.2, h, leaf, bevel=0.5, verts=24, name=f"leaf{i}")
+        cyl_z(-19 + dx, -18 + dy, 5.3, 1.2, h, leaf, bevel=0.5, verts=24, name=f"leaf{i}")
     rbox(A["x0"], A["y0"], A["z0"], A["x1"] - A["x0"], A["y1"] - A["y0"], A["z1"] - A["z0"],
          mat("ac", "#fdfdfd", rough=0.18, coat=0.8), bevel=1.8, segs=6, name="ac")
     rbox(A["x0"] + 1.5, A["y1"] - 0.05, A["z0"] + 0.7, A["x1"] - A["x0"] - 3, 0.25, 1.3,
