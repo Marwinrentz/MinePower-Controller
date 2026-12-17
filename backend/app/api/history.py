@@ -28,7 +28,6 @@ RANGES: dict[str, tuple[timedelta, timedelta]] = {
 
 def _series_sql(table: str, time_col: str, value_col: str) -> str:
     """Mittel je Zeit-Eimer für eine Größe. Auf PostgreSQL ``date_bin``
-    (PG14+, ohne TimescaleDB), auf SQLite über Unix-Sekunden."""
     if sqlx.sqlite():
         ts = sqlx.bucket_sqlite(time_col)
     else:

@@ -8,8 +8,6 @@ und nach einem Update als Hinweisfenster.
 
 ### Neu
 - Eingebaute Datenbank: MinePower speichert alles in einer SQLite-Datei unter /app/data, ein eigener Datenbank-Container ist nicht mehr nötig
-- SQLite ist gemeinfrei und darf ohne Lizenz und ohne Bedingungen auch kommerziell genutzt werden, TimescaleDB mit seiner eigenen Lizenz entfällt
-- Umzug von PostgreSQL/TimescaleDB läuft beim ersten Start von selbst: Konfiguration sofort, Verlauf im Hintergrund, die alte Datenbank wird nur gelesen
 - Stundenwerte rechnet MinePower selbst und behält sie unbegrenzt, Rohwerte weiter 90 Tage
 - Sicherungen nach Datenverlust wählbar: Ist die Anlage leer, zeigt die Startseite alle gefundenen Sicherungen mit Datum und Geräten zum Einspielen
 - Gerätesuche unter Einstellungen → Geräte: findet Shelly, Fronius, go-e, Daikin, my-PV, Tasmota, Home Assistant und Modbus-Geräte im Heimnetz und legt sie mit Adresse vorbelegt an

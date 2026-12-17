@@ -1,8 +1,6 @@
 """Stundenwerte und Aufbewahrung der Rohdaten (seit 3.6).
 
-Bis 3.5 übernahm TimescaleDB beides: ein fortlaufendes Aggregat
 ``measurements_hourly`` und eine Löschregel für alte Rohwerte. Ohne
-TimescaleDB (SQLite, reines PostgreSQL) macht MinePower das selbst:
 
 * :func:`refresh` rechnet die Stunden ab der zuletzt berechneten neu und
   schreibt sie per ``ON CONFLICT … DO UPDATE`` in ``hourly_values`` – die
@@ -126,7 +124,6 @@ async def rebuild() -> int:
 
 class HourlyService:
     """Hintergrund-Task: Stunden nachrechnen, einmal täglich Rohdaten kürzen.
-    Läuft nur, wenn keine TimescaleDB das übernimmt."""
 
     def __init__(self) -> None:
         self._task: asyncio.Task | None = None
@@ -135,7 +132,6 @@ class HourlyService:
     def start(self) -> None:
         from .. import startup
 
-        if startup.TIMESCALE:
             return
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._run(), name="hourly-values")

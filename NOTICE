@@ -89,10 +89,7 @@ LAUFZEITUMGEBUNG / RUNTIME IMAGES
       Public domain, no license terms – usable commercially without
       restriction. MinePower's database since 3.6.
 
-  PostgreSQL/TimescaleDB werden seit 3.6 nicht mehr mitgebracht. Nur wer
   KEEP_POSTGRES=true setzt, betreibt sie selbst (PostgreSQL License; Kern von
-  TimescaleDB Apache-2.0, Zusatzfunktionen Timescale License).
-  PostgreSQL/TimescaleDB are no longer shipped since 3.6; only operators who
   set KEEP_POSTGRES=true run them themselves.
 
   eclipse-mosquitto:2   (optional, nur mit --profile mqtt)

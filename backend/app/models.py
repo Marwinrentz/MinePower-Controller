@@ -1,6 +1,5 @@
 """Datenmodell (siehe Spezifikation §9).
 
-`measurements` wird beim Erststart in eine TimescaleDB-Hypertable umgewandelt
 (siehe app/startup.py) inkl. Retention-Policy.
 """
 from datetime import datetime, timezone
@@ -153,7 +152,6 @@ class ChargeSession(Base):
 
 
 class Measurement(Base):
-    """Zeitreihen-Messwerte → TimescaleDB-Hypertable.
 
     Schmales Schema (source, field, value) für beliebige Größen:
     field ∈ {pv_power, grid_power, battery_power, battery_soc, house_power,
@@ -179,7 +177,6 @@ class Measurement(Base):
 class HourlyValue(Base):
     """Stundenwerte je Quelle und Größe (seit 3.6).
 
-    Ersetzt das TimescaleDB-Aggregat ``measurements_hourly``: MinePower
     rechnet die Stunden selbst nach (services/hourly.py) und behält sie
     über Jahre, während die Rohdaten nach ``RAW_RETENTION_DAYS`` gehen.
     Spalten wie im alten Aggregat, damit Statistik und Verlauf dieselben
