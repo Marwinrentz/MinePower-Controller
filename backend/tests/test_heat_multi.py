@@ -83,9 +83,11 @@ async def test_heat_pump_own_operation_is_not_disobedience(monkeypatch):
     """Nachts heizt die Wärmepumpe im eigenen Normalbetrieb – das ist keine
     Regelverletzung und keine Warnung wert."""
     loop = await site(0.0, monkeypatch)
-    SimulationWorld.instance().hp_temp = 30.0  # kalt: läuft von selbst
+    world = SimulationWorld.instance()
+    world.hp_temp = 30.0  # kalt: läuft von selbst
     hp = by_name(loop, "Wärmepumpe")
     for _ in range(8):
+        world._last_tick -= 1.0  # Physik-Tick erzwingen (sonst erst nach 0,25 s)
         await loop._step()
     assert hp.data.power > 0
     assert hp.decision["power_w"] == 0
