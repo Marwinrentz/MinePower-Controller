@@ -145,6 +145,14 @@ def _fernet() -> Fernet:
     return Fernet(key)
 
 
+def key_id() -> str:
+    """Kurzer Fingerabdruck des aktiven Schlüssels (nicht der Schlüssel
+    selbst): steht in jeder Sicherung, damit eine Wiederherstellung erkennt,
+    ob sie die Zugangsdaten lesen kann."""
+    probe = _fernet()._signing_key  # noqa: SLF001 – nur für den Hash
+    return hashlib.sha256(b"minepower-key-id" + probe).hexdigest()[:16]
+
+
 def readable(value: Any) -> bool:
     """Lässt sich ein gespeicherter Wert mit dem aktuellen Schlüssel lesen?"""
     if not is_encrypted(value):

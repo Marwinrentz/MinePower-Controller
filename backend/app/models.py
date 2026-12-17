@@ -167,7 +167,43 @@ class Measurement(Base):
     field: Mapped[str] = mapped_column(String(40), primary_key=True)
     value: Mapped[float] = mapped_column(Float)
 
-    __table_args__ = (Index("ix_measurements_field_time", "field", "time"),)
+    __table_args__ = (
+        Index("ix_measurements_field_time", "field", "time"),
+        # SQLite: Tabelle direkt nach dem Primärschlüssel ordnen (kein
+        # zusätzlicher Rowid-Index) – spart bei Millionen Zeilen rund ein
+        # Drittel Platz. Auf PostgreSQL ohne Wirkung.
+        {"sqlite_with_rowid": False},
+    )
+
+
+class HourlyValue(Base):
+    """Stundenwerte je Quelle und Größe (seit 3.6).
+
+    Ersetzt das TimescaleDB-Aggregat ``measurements_hourly``: MinePower
+    rechnet die Stunden selbst nach (services/hourly.py) und behält sie
+    über Jahre, während die Rohdaten nach ``RAW_RETENTION_DAYS`` gehen.
+    Spalten wie im alten Aggregat, damit Statistik und Verlauf dieselben
+    Abfragen nutzen.
+    """
+
+    __tablename__ = "hourly_values"
+
+    bucket: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    source: Mapped[str] = mapped_column(String(60), primary_key=True)
+    field: Mapped[str] = mapped_column(String(40), primary_key=True)
+    avg_value: Mapped[float] = mapped_column(Float)
+    min_value: Mapped[float] = mapped_column(Float)
+    max_value: Mapped[float] = mapped_column(Float)
+    avg_pos: Mapped[float] = mapped_column(Float)
+    avg_neg: Mapped[float] = mapped_column(Float)
+    samples: Mapped[int] = mapped_column(Integer)
+    first_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("ix_hourly_values_field_bucket", "field", "bucket"),
+        {"sqlite_with_rowid": False},
+    )
 
 
 class Event(Base):

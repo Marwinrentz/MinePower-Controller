@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..core import sqlx
 from ..db import get_db
 from ..models import ChargeSession, User
 from ..security import get_current_user
@@ -58,34 +59,38 @@ _ENERGY_FIELDS = "('pv_power', 'grid_power', 'house_power', 'wallbox_power', 'wa
 #: MAX_SAMPLE_GAP_S. Früher wurde die Summe aller Werte mit dem mittleren
 #: Abstand über den ganzen Zeitraum multipliziert – nach einem Ausfall zählte
 #: die Lücke damit als Zeit mit Durchschnittsleistung.
-_RAW_ENERGY_SQL = f"""
+def _raw_energy_sql() -> str:
+    dt = sqlx.epoch_diff("lead(time) OVER (PARTITION BY field ORDER BY time)", "time")
+    return f"""
     WITH s AS (
-        SELECT field, value,
-               extract(epoch FROM (lead(time) OVER (PARTITION BY field ORDER BY time) - time)) AS dt
+        SELECT field, value, {dt} AS dt
         FROM measurements
         WHERE source = 'site' AND time >= :since AND field IN {_ENERGY_FIELDS}
     )
     SELECT field,
-           sum(GREATEST(value, 0) * LEAST(COALESCE(dt, 0), :gap)) / 3600000.0 AS pos_kwh,
-           sum(GREATEST(-value, 0) * LEAST(COALESCE(dt, 0), :gap)) / 3600000.0 AS neg_kwh
+           sum(greatest(value, 0) * least(COALESCE(dt, 0), :gap)) / 3600000.0 AS pos_kwh,
+           sum(greatest(-value, 0) * least(COALESCE(dt, 0), :gap)) / 3600000.0 AS neg_kwh
     FROM s GROUP BY field
 """
 
+
 #: Energie aus Stundenwerten: Mittel der Stunde mal der Zeit, die in dieser
 #: Stunde tatsächlich gemessen wurde.
-_HOURLY_ENERGY_SQL = f"""
+def _hourly_energy_sql(table: str) -> str:
+    span = sqlx.epoch_diff("last_time", "first_time")
+    return f"""
     SELECT field,
            sum(avg_pos * dur) / 3600000.0 AS pos_kwh,
            sum(-avg_neg * dur) / 3600000.0 AS neg_kwh
     FROM (
         SELECT bucket, field, avg_pos, avg_neg,
-               LEAST(3600.0, CASE
-                    WHEN samples > 1 THEN extract(epoch FROM (last_time - first_time)) * samples / (samples - 1)
+               least(3600.0, CASE
+                    WHEN samples > 1 THEN {span} * samples / (samples - 1)
                     -- ein einzelner Wert genau zur vollen Stunde ist ein aus der
                     -- Sicherung eingespielter Stundenwert und gilt für die ganze Stunde
                     WHEN first_time = bucket THEN 3600.0
                     ELSE 0 END) AS dur
-        FROM measurements_hourly
+        FROM {table}
         WHERE source = 'site' AND bucket >= :since AND field IN {_ENERGY_FIELDS}
     ) h
     GROUP BY field
@@ -97,9 +102,9 @@ async def _energy_sums(db: AsyncSession, since: datetime, days: int = 30) -> dic
     from .. import startup
 
     if days >= HOURLY_FROM_DAYS and startup.HOURLY_VIEW:
-        rows = await db.execute(text(_HOURLY_ENERGY_SQL), {"since": since})
+        rows = await db.execute(text(_hourly_energy_sql(startup.HOURLY_TABLE)), {"since": since})
     else:
-        rows = await db.execute(text(_RAW_ENERGY_SQL), {"since": since, "gap": MAX_SAMPLE_GAP_S})
+        rows = await db.execute(text(_raw_energy_sql()), {"since": since, "gap": MAX_SAMPLE_GAP_S})
     out: dict[str, float] = {}
     for r in rows:
         out[r.field] = float(r.pos_kwh or 0)

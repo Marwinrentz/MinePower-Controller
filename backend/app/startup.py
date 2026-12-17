@@ -1,4 +1,4 @@
-"""Erststart-Logik: Schema, TimescaleDB-Hypertable, Default-Einstellungen,
+"""Erststart-Logik: Schema, Zeitreihen, Default-Einstellungen,
 Headless-Config-Import und Demo-Modus."""
 from __future__ import annotations
 
@@ -151,10 +151,15 @@ async def maybe_restore_from_backup() -> bool:
     return True
 
 
-#: Gibt es das Stundenaggregat ``measurements_hourly`` (TimescaleDB)? Verlauf
-#: und Kennzahlen über lange Zeiträume lesen daraus; ohne es bleiben nur die
-#: Rohdaten (siehe api/history.py, api/statistics.py).
-HOURLY_VIEW = False
+#: Gibt es Stundenwerte? Verlauf und Kennzahlen über lange Zeiträume lesen
+#: daraus (siehe api/history.py, api/statistics.py). Seit 3.6 immer: entweder
+#: das TimescaleDB-Aggregat oder die eigene Tabelle ``hourly_values``.
+HOURLY_VIEW = True
+#: Tabelle bzw. Sicht mit den Stundenwerten (gleiche Spalten)
+HOURLY_TABLE = "hourly_values"
+#: Übernimmt TimescaleDB Stundenwerte und Aufbewahrung? Sonst rechnet
+#: services/hourly.py beides selbst.
+TIMESCALE = False
 
 ALEMBIC_DIR = Path(__file__).resolve().parent.parent / "alembic"
 #: Tabellen, die vor einer Schema-Migration roh gesichert werden
@@ -286,15 +291,17 @@ async def _try(conn, sql: str, what: str, params: dict | None = None) -> bool:
 
 
 async def setup_timeseries() -> None:
-    """TimescaleDB einrichten, soweit vorhanden. Idempotent."""
-    global HOURLY_VIEW
-    HOURLY_VIEW = False
+    """TimescaleDB einrichten, soweit vorhanden (nur PostgreSQL mit
+    ``KEEP_POSTGRES``). Idempotent. Ohne TimescaleDB rechnet
+    services/hourly.py Stundenwerte und Aufbewahrung selbst."""
+    global HOURLY_VIEW, HOURLY_TABLE, TIMESCALE
+    HOURLY_VIEW, HOURLY_TABLE, TIMESCALE = True, "hourly_values", False
     if engine.dialect.name != "postgresql":
         return
     days = max(7, int(get_settings().raw_retention_days))
     async with engine.begin() as conn:
         if not await _try(conn, "CREATE EXTENSION IF NOT EXISTS timescaledb", "TimescaleDB"):
-            log.warning("TimescaleDB nicht verfügbar, nutze reines PostgreSQL (ohne Kompression und Stundenwerte)")
+            log.info("TimescaleDB nicht verfügbar – Stundenwerte und Aufbewahrung übernimmt MinePower selbst")
             return
         if not await _try(conn, "SELECT create_hypertable('measurements', 'time', if_not_exists => TRUE, "
                                 "migrate_data => TRUE)", "Hypertable"):
@@ -330,7 +337,7 @@ async def _setup_hourly_view(retention_days: int) -> None:
     """Stundenwerte als fortlaufendes Aggregat: klein genug, um sie über
     Jahre zu behalten, während die Rohdaten nach ``retention_days`` gehen.
     Ohne sie zeigte die Jahresansicht nur die letzten 90 Tage."""
-    global HOURLY_VIEW
+    global HOURLY_TABLE, TIMESCALE
     # Eigene Verbindung ohne Transaktion: Aggregate lassen sich nicht in
     # einem Transaktionsblock auffrischen.
     try:
@@ -358,9 +365,9 @@ async def _setup_hourly_view(retention_days: int) -> None:
                 f"SELECT add_continuous_aggregate_policy('measurements_hourly', "
                 f"start_offset => INTERVAL '{window} days', end_offset => INTERVAL '1 hour', "
                 f"schedule_interval => INTERVAL '30 minutes', if_not_exists => TRUE)"))
-        HOURLY_VIEW = True
+        HOURLY_TABLE, TIMESCALE = "measurements_hourly", True
     except Exception as exc:  # noqa: BLE001
-        log.warning("Stundenwerte nicht verfügbar (%s) – lange Zeiträume lesen die Rohdaten",
+        log.warning("TimescaleDB-Stundenwerte nicht verfügbar (%s) – MinePower rechnet sie selbst",
                     str(exc).splitlines()[0][:200])
 
 
@@ -368,7 +375,13 @@ async def refresh_hourly_view() -> None:
     """Stundenwerte über den ganzen Bestand neu berechnen – nach dem
     Einspielen einer Datensicherung, bevor die Aufbewahrung die alten
     Rohwerte wieder entfernt."""
-    if not HOURLY_VIEW:
+    if not TIMESCALE:
+        from .services import hourly
+
+        try:
+            await hourly.rebuild()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Stundenwerte nicht neu berechnet: %s", str(exc).splitlines()[0][:200])
         return
     try:
         async with engine.connect() as raw:

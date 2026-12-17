@@ -10,7 +10,13 @@ from pydantic_settings import BaseSettings
 
 
 class AppSettings(BaseSettings):
-    database_url: str = "postgresql+asyncpg://minepower:minepower@localhost:5432/minepower"
+    #: Leer = eingebaute SQLite-Datenbank im Datenverzeichnis
+    #: (``/app/data/minepower.db``, seit 3.6). Eine PostgreSQL-Adresse aus
+    #: älteren Compose-Dateien gilt als Umzugsquelle: Beim ersten Start mit
+    #: 3.6 werden alle Daten von dort übernommen, danach läuft MinePower auf
+    #: SQLite. Wer bewusst bei PostgreSQL bleiben will: ``KEEP_POSTGRES=true``.
+    database_url: str = ""
+    keep_postgres: bool = False
 
     jwt_secret: str = "insecure-dev-secret-change-me"
     jwt_algorithm: str = "HS256"
@@ -74,3 +80,19 @@ class AppSettings(BaseSettings):
 @lru_cache
 def get_settings() -> AppSettings:
     return AppSettings()
+
+
+def sqlite_url(cfg: AppSettings | None = None) -> str:
+    cfg = cfg or get_settings()
+    return f"sqlite+aiosqlite:///{cfg.data_dir.rstrip('/')}/minepower.db"
+
+
+def database_urls(cfg: AppSettings | None = None) -> tuple[str, str | None]:
+    """(aktive Datenbank, Umzugsquelle oder None)."""
+    cfg = cfg or get_settings()
+    url = (cfg.database_url or "").strip()
+    if not url:
+        return sqlite_url(cfg), None
+    if url.startswith("postgresql") and not cfg.keep_postgres:
+        return sqlite_url(cfg), url
+    return url, None

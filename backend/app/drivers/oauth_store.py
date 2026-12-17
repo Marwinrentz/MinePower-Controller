@@ -77,3 +77,44 @@ def forget(key: str) -> None:
         (_dir() / f"{key}.json").unlink()
     except OSError:
         pass
+
+
+def export_all() -> dict[str, str]:
+    """Alle gespeicherten Tokens, verschlüsselt wie auf der Platte (für die
+    Sicherung). Unlesbare Dateien werden übersprungen."""
+    out: dict[str, str] = {}
+    try:
+        files = sorted(_dir().glob("*.json"))
+    except OSError:
+        return out
+    for path in files:
+        try:
+            value = json.loads(path.read_text()).get("refresh_token")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(value, str) and value:
+            out[path.stem] = value
+    return out
+
+
+def import_all(tokens: dict) -> int:
+    """Tokens aus einer Sicherung zurücklegen. Vorhandene, neuere Tokens
+    bleiben: Sie sind nach einer Erneuerung die einzig gültigen."""
+    directory = _dir()
+    count = 0
+    for key, value in (tokens or {}).items():
+        if not isinstance(value, str) or not value or not str(key).isalnum():
+            continue
+        path = directory / f"{key}.json"
+        if path.exists():
+            continue
+        tmp = directory / f".{key}.tmp"
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(json.dumps({"refresh_token": value}))
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, path)
+            count += 1
+        except OSError as exc:
+            log.warning("OAuth-Token %s nicht zurückgelegt: %s", key, exc)
+    return count

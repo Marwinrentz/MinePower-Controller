@@ -26,6 +26,7 @@ from .api import (
     vehicles,
 )
 from .config import get_settings
+from .db import engine
 from .core import logbuffer, logsafe, runtime
 from .core.loop import ControlLoop
 from .drivers import registry
@@ -53,6 +54,10 @@ async def lifespan(app: FastAPI):
 
     await startup.wait_for_db()
     await startup.init_db()
+    # Umzug von PostgreSQL (bis 3.5) in die eingebaute SQLite-Datenbank:
+    # Konfiguration sofort, der Verlauf läuft danach im Hintergrund.
+    from .services import hourly, legacy_import
+    await legacy_import.import_config()
     # Vor allem anderen: Eine leere DB nach einem Stromausfall bekommt hier
     # ihre letzte lokale Sicherung zurück (siehe services/backup.py), bevor
     # Erststart-Logik sie fälschlich als 'neue Anlage" behandelt.
@@ -79,12 +84,15 @@ async def lifespan(app: FastAPI):
         loop.mqtt = MqttPublisher(cfg.mqtt_url, cfg.mqtt_base_topic)
     runtime.loop = loop
     backup_service = BackupService()
+    hourly_service = hourly.HourlyService()
 
     loop.tariff.start()
     loop.forecast.start()
     loop.start()
     backup_service.start()
-    log.info("MinePower gestartet")
+    hourly_service.start()
+    legacy_import.start_background()
+    log.info("MinePower gestartet (Datenbank: %s)", engine.dialect.name)
 
     yield
 
@@ -95,6 +103,8 @@ async def lifespan(app: FastAPI):
     await loop.tariff.stop()
     await loop.forecast.stop()
     await backup_service.stop()
+    await hourly_service.stop()
+    await legacy_import.stop()
     await loop.notifier.close()
     if loop.mqtt:
         await loop.mqtt.close()

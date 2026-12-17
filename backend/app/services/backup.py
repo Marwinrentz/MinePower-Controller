@@ -37,8 +37,10 @@ from typing import Any
 from sqlalchemy import select, text
 
 from ..config import get_settings
-from ..db import async_session, engine
+from ..db import async_session, engine, parse_ts, sqlite_path
 from ..models import ApiToken, ChargeSession, Device, Event, Schedule, Setting, User, Vehicle
+from ..core import secrets
+from ..drivers import oauth_store
 from ..security import password_changed_now
 
 log = logging.getLogger(__name__)
@@ -77,7 +79,8 @@ async def _snapshot() -> dict[str, Any]:
             "settings": {s.key: s.value for s in settings},
             "devices": [
                 {"_id": d.id, "name": d.name, "category": d.category, "driver_id": d.driver_id,
-                 "config": d.config, "settings": d.settings, "enabled": d.enabled}
+                 "config": d.config, "settings": d.settings, "enabled": d.enabled,
+                 "created_at": d.created_at}
                 for d in devices
             ],
             "vehicles": [
@@ -96,7 +99,9 @@ async def _snapshot() -> dict[str, Any]:
             # aber vor der Anmeldung ausgesperrt.
             "users": [
                 {"email": u.email, "name": u.name, "password_hash": u.password_hash,
-                 "role": u.role, "rfid_tag": u.rfid_tag, "language": u.language, "disabled": u.disabled}
+                 "role": u.role, "rfid_tag": u.rfid_tag, "language": u.language, "disabled": u.disabled,
+                 # seit 3.6: persönliche Einstellungen und Stand der Neuigkeiten
+                 "prefs": u.prefs, "last_seen_version": u.last_seen_version, "created_at": u.created_at}
                 for u in users
             ],
             # KI-Zugangsschlüssel (MCP): nur die Hash-Werte, nie der Schlüssel
@@ -108,6 +113,13 @@ async def _snapshot() -> dict[str, Any]:
                  "role": t.role, "created_at": t.created_at, "last_used_at": t.last_used_at}
                 for t, email in tokens
             ],
+            # Seit 3.6: Rotierende OAuth-Tokens (Daikin Onecta u. a.). Ohne sie
+            # war nach einer Wiederherstellung die Anmeldung beim Hersteller
+            # weg, weil das eingetragene Token längst verbraucht ist. Wie alle
+            # Zugangsdaten nur verschlüsselt (enc:v1, Schlüssel secret.key).
+            "oauth_tokens": oauth_store.export_all(),
+            # Welcher Schlüssel die Zugangsdaten dieser Sicherung lesen kann
+            "key_id": secrets.key_id(),
         }
 
 
@@ -320,6 +332,9 @@ async def restore(path: Path) -> int:
             row = Device(name=dev["name"], category=dev["category"], driver_id=dev["driver_id"],
                          config=dev.get("config", {}), settings=dev.get("settings", {}),
                          enabled=dev.get("enabled", True))
+            created = _parse_time(dev.get("created_at"))
+            if created is not None:
+                row.created_at = created
             session.add(row)
             await session.flush()
             if "_id" in dev:
@@ -351,10 +366,18 @@ async def restore(path: Path) -> int:
         # widerrufene Tokens wären wieder gültig geworden.
         revoked = password_changed_now()
         for u in data.get("users", []):
-            session.add(User(email=u["email"], name=u.get("name", u["email"]),
-                             password_hash=u["password_hash"], role=u.get("role", "user"),
-                             rfid_tag=u.get("rfid_tag"), language=u.get("language", "de"),
-                             disabled=u.get("disabled", False), password_changed_at=revoked))
+            user = User(email=u["email"], name=u.get("name", u["email"]),
+                        password_hash=u["password_hash"], role=u.get("role", "user"),
+                        rfid_tag=u.get("rfid_tag"), language=u.get("language", "de"),
+                        disabled=u.get("disabled", False), password_changed_at=revoked)
+            if isinstance(u.get("prefs"), dict):
+                user.prefs = u["prefs"]
+            if u.get("last_seen_version"):
+                user.last_seen_version = str(u["last_seen_version"])[:20]
+            created = _parse_time(u.get("created_at"))
+            if created is not None:
+                user.created_at = created
+            session.add(user)
         await session.flush()
 
         # Schlüssel dem Konto über die E-Mail zuordnen (IDs werden neu vergeben).
@@ -370,7 +393,14 @@ async def restore(path: Path) -> int:
             ))
 
         await session.commit()
-        return len(data.get("devices", []))
+    restored = oauth_store.import_all(data.get("oauth_tokens") or {})
+    if restored:
+        log.info("%d OAuth-Anmeldungen aus der Sicherung übernommen", restored)
+    if data.get("key_id") and data["key_id"] != secrets.key_id():
+        log.error("Die Sicherung %s wurde mit einem anderen Schlüssel geschrieben – gespeicherte "
+                  "Zugangsdaten sind nicht lesbar. secret.key aus dem alten Daten- oder "
+                  "Sicherungsordner zurücklegen oder MINEPOWER_SECRET_KEY wie früher setzen.", path.name)
+    return len(data.get("devices", []))
 
 
 # ---------------------------------------------------------------- Daten
@@ -379,19 +409,14 @@ async def _hourly_rows(session):
     """Stundenmittel je Quelle und Größe über den gesamten Bestand."""
     from .. import startup
 
-    dialect = engine.dialect.name
-    if dialect == "postgresql" and startup.HOURLY_VIEW:
-        sql = "SELECT bucket AS ts, source, field, avg_value AS value FROM measurements_hourly ORDER BY bucket"
-    elif dialect == "postgresql":
-        sql = ("SELECT date_trunc('hour', time) AS ts, source, field, avg(value) AS value "
-               "FROM measurements GROUP BY 1, 2, 3 ORDER BY 1")
-    else:  # SQLite (Tests)
-        sql = ("SELECT strftime('%Y-%m-%dT%H:00:00+00:00', time) AS ts, source, field, avg(value) AS value "
-               "FROM measurements GROUP BY 1, 2, 3 ORDER BY 1")
+    sql = (f"SELECT bucket AS ts, source, field, avg_value AS value FROM {startup.HOURLY_TABLE} "
+           f"ORDER BY bucket")
     result = await session.stream(text(sql))
     async for row in result:
-        ts = row.ts.isoformat() if hasattr(row.ts, "isoformat") else str(row.ts)
-        yield {"k": "m", "t": ts, "s": row.source, "f": row.field, "v": round(float(row.value), 3)}
+        when = parse_ts(row.ts)
+        if when is None or row.value is None:
+            continue
+        yield {"k": "m", "t": when.isoformat(), "s": row.source, "f": row.field, "v": round(float(row.value), 3)}
 
 
 async def run_data_dump() -> Path:
@@ -404,6 +429,12 @@ async def run_data_dump() -> Path:
     cfg = get_settings()
     directory = _backup_dir()
     path = _free_name(directory, _DATA_PREFIX, _DATA_SUFFIX)
+    from .. import startup
+
+    if not startup.TIMESCALE:
+        from . import hourly
+
+        await hourly.refresh()  # die jüngsten Stunden mitnehmen
     writer = _LineWriter(path)
     try:
         async with async_session() as session:
@@ -583,7 +614,14 @@ async def storage_status() -> dict[str, Any]:
         if usage.free < _FREE_MIN_BYTES or share < _FREE_MIN_SHARE:
             out["warning"] = (f"Speicherplatz knapp: {usage.free / 1024 ** 3:.1f} GB frei "
                               f"({share * 100:.0f} %) auf {directory}")
-    if engine.dialect.name == "postgresql":
+    db_file = sqlite_path()
+    if db_file is not None:
+        try:
+            out["database_bytes"] = sum(p.stat().st_size for p in
+                                        (db_file, db_file.with_name(db_file.name + "-wal")) if p.exists())
+        except OSError as exc:
+            log.debug("Datenbankgröße nicht lesbar: %s", exc)
+    elif engine.dialect.name == "postgresql":
         try:
             async with async_session() as session:
                 out["database_bytes"] = int(await session.scalar(text("SELECT pg_database_size(current_database())")))
