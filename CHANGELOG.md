@@ -4,6 +4,25 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
+## 3.7.0 (2026-12-17)
+
+### Neu
+- Große Temperaturanzeige bei Warmwasser, Wärmepumpe und Klima wie der Ladestand beim Auto: große Zahl, Leiste mit Ziel-Markierung, von weitem lesbar
+- Einstellungen am Handy als übersichtliche Liste in Gruppen (Energie & Geräte, App, Zugang & System) mit Symbol und Kurzbeschreibung, ein Bereich öffnet sich mit Zurück-Knopf
+- Bilder in der Übersicht in Blender gerendert, im bisherigen Design, mit Licht und Schatten
+
+### Geändert
+- Gerätebilder einheitlich: jedes Gerät steht auf der blau-grünen Platte, das Auto in einer offenen Garage mit Wallbox an der Wand
+- Neues Auto: flaches, rundes E-Auto ohne Markenbezug, Reifen stehen auf dem Boden, Spiegel, Lichter, Ladeklappe und Ladestecker sitzen am Blech, Ladestand als Leiste auf dem Dach
+- Wärmepumpe ohne Pufferspeicher, nur das Außengerät mit Lüfter, Anzeige und Vor-/Rücklauf
+- Klimaanlage über einem Sofa an der Wand
+- Speicher mit einer einzigen Ladestands-Leiste statt vier Modulen
+- Live-Effekte liegen im Modell: Wasser, Bläschen und Heizstab im Sichtfenster des Speichers, Lüfterrad hinter dem Gitter und die Ladestands-Leisten sind im Bild ausgespart und werden darunter gezeichnet, Strom und Strömung folgen genau den gerenderten Kabeln und Rohren
+- Render-Maße stehen in einer gemeinsamen Datei (frontend/src/assets/scenes/layout.json) für Blender und App
+
+### Behoben
+- Auswahlknöpfe mit Zusatztext (z. B. „10 s empfohlen“) brechen auf schmalen Handys nicht mehr mitten in der Zahl um
+
 ## 3.6.0 (2026-12-17)
 
 ### Neu
