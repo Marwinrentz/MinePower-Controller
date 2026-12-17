@@ -95,9 +95,17 @@ KI-Assistenten sind nur als SHA-256-Hash gespeichert.
 
 - **Token im Browser-Speicher.** Üblich für Oberflächen ohne Cookies. Die
   Content-Security-Policy ist der Schutz dagegen.
-- **Standardpasswort der Datenbank** (`minepower`), wenn keine `.env`
-  existiert. Die Datenbank hat keinen veröffentlichten Port und ist nur aus
-  dem Compose-Netz erreichbar. Für den Betrieb `POSTGRES_PASSWORD` setzen.
+- **Datenbank als Datei** (seit 3.6). Wer Lesezugriff auf `/app/data` hat,
+  liest Konten (Passwort-Hashes) und Einstellungen. Zugangsdaten der Geräte
+  und OAuth-Tokens liegen dort nur verschlüsselt; der Schlüssel liegt aber
+  im selben Ordner (und im Sicherungsordner). Wer das trennen will, setzt
+  `MINEPOWER_SECRET_KEY` und bindet den Ordner nur für den Container ein.
+- **Sicherungsauswahl ohne Anmeldung.** Solange die Anlage leer ist (kein
+  Konto, kein Gerät), listet die Startseite gefundene Sicherungen und spielt
+  eine ein. Das gibt niemandem Zugang: Angemeldet wird danach mit den
+  Konten aus der Sicherung. Sobald ein Konto existiert, antworten beide
+  Endpunkte mit 403.
+- **Gerätesuche** nur für Admins, nur private IPv4-Netze, höchstens /24.
 - **Schlüsseldatei im Sicherungsordner.** Der Schlüssel für Zugangsdaten
   liegt in beiden Volumes, damit er ein Update überlebt, bei dem nur eines
   eingebunden ist (Fehler in 3.1.0). Wer die Volumes lesen kann, kann die

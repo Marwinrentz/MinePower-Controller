@@ -1,44 +1,19 @@
 # MinePower – Plug & Play: `docker compose up -d` reicht, keine .env nötig.
-# Das JWT-Secret wird beim Erststart erzeugt, die Datenbank ist nur intern
-# erreichbar. Für den Produktivbetrieb trotzdem POSTGRES_PASSWORD in einer
-# .env setzen – siehe .env.example.
+#
+# Seit 3.6 ein einziger Container: Die Datenbank (SQLite, gemeinfrei, ohne
+# Lizenzbedingungen) liegt als Datei im Volume app_data. Kein eigener
+# Datenbank-Container mehr, das JWT-Secret wird beim Erststart erzeugt.
+#
+# Umstieg von 3.5 oder älter (mit db-Container): siehe docs/unraid.md,
+# Abschnitt „Umzug auf 3.6“. Kurz: beim ersten Start den alten db-Dienst und
+# DATABASE_URL noch stehen lassen, MinePower übernimmt alles selbst; danach
+# beides entfernen.
 #
 # Abweichende Aufbauten (Unraid-Bind-Mount, OCPP-Port, Headless-Konfiguration)
 # sind in der README unter „Betrieb" beschrieben.
 name: minepower
 
 services:
-  db:
-    image: timescale/timescaledb:latest-pg16
-    restart: unless-stopped
-    # Haltbarkeit ausdrücklich festlegen, statt sich auf Vorgaben zu
-    # verlassen: Jede bestätigte Transaktion liegt auf der Platte (fsync,
-    # synchronous_commit), und eine beim Stromausfall halb geschriebene Seite
-    # wird aus dem WAL wiederhergestellt (full_page_writes). Mit diesen drei
-    # Schaltern übersteht PostgreSQL einen harten Abbruch ohne Datenverlust –
-    # sofern der Datenträger fsync ehrlich beantwortet.
-    command: ["postgres", "-c", "fsync=on", "-c", "synchronous_commit=on", "-c", "full_page_writes=on"]
-    # Zeit für einen sauberen Abschluss (Checkpoint) beim Stoppen und Update;
-    # die Docker-Vorgabe von 10 s endet sonst im harten Abbruch.
-    stop_grace_period: 60s
-    environment:
-      POSTGRES_USER: minepower
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-minepower}
-      POSTGRES_DB: minepower
-      # Nur bei einer frischen Datendatei wirksam (initdb-Zeitpunkt):
-      # Prüfsummen auf jeder Seite, damit eine Beschädigung nach einem
-      # Stromausfall als klarer Fehler auffällt statt als stille
-      # Dateninkonsistenz. Bestehende Installationen bekommen das erst nach
-      # einem Dump/Restore in ein neu initialisiertes Datenverzeichnis.
-      POSTGRES_INITDB_ARGS: "--data-checksums"
-    volumes:
-      - db_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U minepower -d minepower"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
   app:
     # Lokaler Build als Vorgabe; ein fertiges Image lässt sich über
     # MINEPOWER_IMAGE übersteuern.
@@ -49,23 +24,23 @@ services:
     # Zwangsmodus auf Eigenverbrauch zurück, bevor es sich beendet. Die
     # Docker-Vorgabe von 10 s ist mit einem trägen WiNet-S-Dongle knapp.
     stop_grace_period: 30s
-    depends_on:
-      db:
-        condition: service_healthy
     ports:
       - "${HTTP_PORT:-8080}:8000"
     environment:
-      DATABASE_URL: postgresql+asyncpg://minepower:${POSTGRES_PASSWORD:-minepower}@db:5432/minepower
+      # Leer = eingebaute Datenbank /app/data/minepower.db. Nur für den
+      # einmaligen Umzug von 3.5: die alte postgresql-Adresse eintragen.
+      DATABASE_URL: ${DATABASE_URL:-}
       JWT_SECRET: ${JWT_SECRET:-}          # leer = automatisch erzeugen & persistieren
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       CONTROL_INTERVAL_S: ${CONTROL_INTERVAL_S:-3}
       DEMO_MODE: ${DEMO_MODE:-false}
       HEADLESS_CONFIG: ${HEADLESS_CONFIG:-}
       MQTT_URL: ${MQTT_URL:-}
-      # Automatische lokale Sicherung (Geräte, Einstellungen, Konten) auf
-      # einem eigenen Volume – überlebt einen Stromausfall auch dann, wenn
-      # die Postgres-Datendatei danach neu angelegt werden muss. Siehe
-      # backend/app/services/backup.py.
+      # Automatische lokale Sicherung (Geräte, Einstellungen, Konten,
+      # OAuth-Tokens – Zugangsdaten verschlüsselt) auf einem eigenen Volume,
+      # Kopie zusätzlich in app_data. Fehlt die Datenbank, spielt MinePower
+      # die letzte Sicherung selbst ein; andere lassen sich auf der
+      # Startseite wählen. Siehe backend/app/services/backup.py.
       BACKUP_INTERVAL_H: ${BACKUP_INTERVAL_H:-6}
       BACKUP_KEEP: ${BACKUP_KEEP:-30}
       # Datensicherung (Stundenwerte, Ladevorgänge, Ereignisse) und
@@ -87,9 +62,16 @@ services:
       # Hinter einem Reverse-Proxy (Nginx Proxy Manager, SWAG, Traefik):
       # dessen Adresse/Netz, damit die Login-Sperre die echte Client-IP sieht.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    # Pflicht: Beide Ordner MÜSSEN Volumes oder Bind-Mounts sein. In
+    # app_data liegen Datenbank, Schlüssel für Zugangsdaten und OAuth-Tokens;
+    # ohne Volume sind sie nach dem nächsten Update weg.
     volumes:
       - backup_data:/app/backups
       - app_data:/app/data
+    # Gerätesuche per mDNS (Shelly, Homey, Home Assistant …) braucht das
+    # Heimnetz direkt. Im Standard-Netz findet die Suche Geräte trotzdem per
+    # Abfrage des Netzes; für mDNS stattdessen:
+    # network_mode: host
     # Härtung: Die Anwendung läuft ohne root (der Start übergibt nur die
     # Datenordner und gibt dann alle Rechte ab, siehe docker-entrypoint.sh).
     # Das Dateisystem des Containers ist nur lesbar – geschrieben wird
@@ -125,7 +107,6 @@ services:
       - mqtt_data:/mosquitto/data
 
 volumes:
-  db_data:
   backup_data:
   app_data:
   mqtt_data:

@@ -21,6 +21,7 @@ BACKEND (Python)
   uvicorn              0.52.1     BSD-3-Clause
   SQLAlchemy           2.0.51     MIT
   asyncpg              0.31.0     Apache-2.0
+  aiosqlite            0.22.1     MIT
   alembic              1.18.5     MIT
   pydantic             2.13.4     MIT
   pydantic-settings    2.14.2     MIT
@@ -77,18 +78,17 @@ LAUFZEITUMGEBUNG / RUNTIME IMAGES
       Python itself: PSF License. The Debian base contains packages under
       various free licenses; texts under /usr/share/doc/*/copyright.
 
-  timescale/timescaledb:latest-pg16   (per docker-compose bezogen, nicht Teil
-                                       dieses Projekts / pulled by
-                                       docker-compose, not part of this project)
-      PostgreSQL: PostgreSQL License.
-      TimescaleDB: Apache-2.0 für den Kern, Timescale License (TSL) für
-      zusätzliche Funktionen. Die TSL untersagt insbesondere, TimescaleDB als
-      Datenbank-as-a-Service anzubieten. Für den Eigenbetrieb, für den
-      MinePower gedacht ist, spielt das keine Rolle.
-      TimescaleDB: Apache-2.0 for the core, Timescale License (TSL) for
-      additional features. The TSL notably prohibits offering TimescaleDB as a
-      database-as-a-service. Irrelevant for the self-hosted use MinePower
-      targets.
+  SQLite (über Pythons sqlite3, im Image enthalten / bundled via Python's sqlite3)
+      Gemeinfrei (public domain), keine Lizenzbedingungen – auch kommerziell
+      ohne Einschränkung nutzbar. Seit 3.6 die Datenbank von MinePower.
+      Public domain, no license terms – usable commercially without
+      restriction. MinePower's database since 3.6.
+
+  PostgreSQL/TimescaleDB werden seit 3.6 nicht mehr mitgebracht. Nur wer
+  KEEP_POSTGRES=true setzt, betreibt sie selbst (PostgreSQL License; Kern von
+  TimescaleDB Apache-2.0, Zusatzfunktionen Timescale License).
+  PostgreSQL/TimescaleDB are no longer shipped since 3.6; only operators who
+  set KEEP_POSTGRES=true run them themselves.
 
   eclipse-mosquitto:2   (optional, nur mit --profile mqtt)
       EPL-2.0 / EDL-1.0.

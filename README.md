@@ -20,8 +20,8 @@ nach einer frei sortierbaren Prioritätskette auf die steuerbaren Verbraucher
 im Haus. Ziel ist eine Einspeisung möglichst nahe an 0 W, ohne Komfort oder
 Anlagensicherheit zu opfern.
 
-Die Anwendung läuft als Docker-Stack (FastAPI-Backend, React-Frontend,
-TimescaleDB), braucht keine Cloud-Anbindung und keinen Smart-Home-Hub. Geräte
+Die Anwendung läuft als ein Docker-Container (FastAPI-Backend, React-Frontend,
+eingebaute SQLite-Datenbank), braucht keine Cloud-Anbindung und keinen Smart-Home-Hub. Geräte
 werden über eine Plugin-Architektur angebunden; ein neuer Treiber ist eine
 einzelne Python-Datei ohne Änderungen am Kern.
 
@@ -279,8 +279,7 @@ docker pull marwinrentz1/minepower:latest
 
 | Dienst | Port | Zweck |
 |---|---|---|
-| `app` | `${HTTP_PORT:-8080}` → 8000 | Web-Oberfläche, REST-API, WebSocket; Volume `backup_data` (Sicherung) |
-| `db` | intern 5432 | TimescaleDB, Volume `db_data` |
+| `app` | `${HTTP_PORT:-8080}` → 8000 | Web-Oberfläche, REST-API, WebSocket; Volumes `app_data` (Datenbank, Schlüssel) und `backup_data` (Sicherung) |
 | `mqtt` (optional) | 1883 | `docker compose --profile mqtt up -d` |
 
 Eine fertige Compose-Datei für Unraid liegt unter [docs/unraid.md](docs/unraid.md).
@@ -315,49 +314,33 @@ git pull
 docker compose up -d --build
 ```
 
-**Sichern.** Für die Konfiguration genügt der Export unter Einstellungen →
-Sicherung als JSON. Für ein vollständiges Backup inklusive Messwert-Historie:
+**Datenbank.** Seit 3.6 eine SQLite-Datei unter `/app/data/minepower.db`
+(gemeinfrei, keine Lizenzbedingungen, auch kommerziell). Jede bestätigte
+Änderung ist per `fsync` auf der Platte (WAL, `synchronous=FULL`), ein
+Absturz oder Stromausfall verliert keine bestätigten Daten. Stundenwerte
+rechnet MinePower selbst und behält sie unbegrenzt, Rohmesswerte
+`RAW_RETENTION_DAYS` (90) Tage. Umzug von älteren Versionen mit
+PostgreSQL/TimescaleDB: automatisch, siehe [docs/unraid.md](docs/unraid.md).
 
-```bash
-docker compose exec db pg_dump -U minepower -d minepower --no-owner --no-privileges > backup.sql
-```
+**Wichtig:** `/app/data` muss ein Volume oder Bind-Mount sein. Sonst ist bei
+jedem Update alles weg. MinePower warnt in der Diagnose, wenn das fehlt.
 
-**Wiederherstellen.** Konfigurations-JSON über die Oberfläche importieren, oder
-für ein vollständiges Restore:
+**Sichern.** Automatisch alle sechs Stunden (Konfiguration, Konten,
+Zugangsschlüssel, OAuth-Tokens; Zugangsdaten nur verschlüsselt) und täglich
+der Verlauf, nach `/app/backups` und als Kopie nach `/app/data/backups`.
+Unter Einstellungen → Sicherung lassen sich Sicherungen anlegen,
+herunterladen und einspielen. Für eine vollständige Kopie samt Rohdaten
+genügt es, `/app/data` bei gestopptem Container zu kopieren.
 
-```bash
-docker compose up -d db
-docker compose exec -T db psql -U minepower -d minepower -c "SELECT timescaledb_pre_restore();"
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U minepower -d minepower < backup.sql
-docker compose exec -T db psql -U minepower -d minepower -c "SELECT timescaledb_post_restore();"
-docker compose up -d app
-```
+**Wiederherstellen.** Findet MinePower beim Start keine Daten, aber eine
+Sicherung, spielt es die jüngste selbst ein. Lässt sich keine automatisch
+einspielen, zeigt die Startseite alle gefundenen Sicherungen zur Auswahl,
+bevor ein neues Konto angelegt wird.
 
-Die App zuletzt starten: Sie legt beim Start nur dann Standardwerte an, wenn
-die Datenbank leer ist.
-
-**Stromausfall.** Ein harter Stromausfall kann die Postgres-Datendatei so
-beschädigen, dass sie sich nicht mehr reparieren lässt — das ist keine
-MinePower-Eigenheit, sondern trifft jede Datenbank auf Speicher, der `fsync`
-nicht ehrlich beantwortet (bei Consumer-SSDs und USB-Datenträgern ohne
-Power-Loss-Protection die Regel, nicht die Ausnahme). Für genau diesen Fall
-schreibt die App alle sechs Stunden automatisch eine Sicherung von Geräten,
-Einstellungen und Konten auf ein **eigenes** Volume
-(`backup_data:/app/backups`, unabhängig von `db_data`). Findet sie beim
-Start eine leere Datenbank vor, obwohl eine solche Sicherung existiert,
-spielt sie diese automatisch zurück — keine manuelle Wiederherstellung
-nötig. Bleibt die Postgres-Datendatei nach dem Ausfall komplett
-unbrauchbar (der `db`-Dienst startet gar nicht erst), das Datenverzeichnis
-löschen und den Stack neu hochfahren: Die App füllt sich beim nächsten
-Start selbst wieder aus der letzten lokalen Sicherung.
-
-Für maximale Widerstandsfähigkeit `backup_data` per Bind-Mount auf eine
-**andere** physische Platte legen als `db_data` — beide auf demselben
-Datenträger schützen nicht vor einem kompletten Laufwerksausfall. Der
-Status (Zeitpunkt und Anzahl der Sicherungen) steht unter
-`/api/system/backup-status`. Ein Stromausfall ist trotzdem kein Ersatz für
-eine USV: Wo möglich, eine mit automatischem, sauberem Container-Shutdown
-verwenden — das vermeidet den harten Kill überhaupt.
+**Ausfallsicherheit.** `backup_data` am besten auf einen anderen Datenträger
+legen als `app_data`. Der Schlüssel für Zugangsdaten liegt in beiden; wer
+`MINEPOWER_SECRET_KEY` setzt, ist von beiden Dateien unabhängig. Eine USV mit
+sauberem Herunterfahren bleibt trotzdem die beste Vorsorge.
 
 **Logs:** `docker compose logs -f app` (Log-Level über `LOG_LEVEL`).
 
@@ -367,19 +350,18 @@ lässt sich dort zeitraumbezogen exportieren.
 
 ### Abweichende Aufbauten
 
-**Unraid.** Statt der benannten Volumes Bind-Mounts auf den Cache-Pool
-verwenden — in `docker-compose.yml` bei den Diensten `db` und `app`:
+**Unraid.** Statt der benannten Volumes Bind-Mounts verwenden, siehe
+[docs/unraid.md](docs/unraid.md):
 
 ```yaml
     volumes:
-      - /mnt/cache/appdata/minepower-db:/var/lib/postgresql/data     # bei db
-      - /mnt/cache/appdata/minepower-backups:/app/backups            # bei app
+      - /mnt/user/appdata/minepower/data:/app/data
+      - /mnt/user/appdata/minepower/backups:/app/backups
 ```
 
-Die Sicherung idealerweise auf einen anderen Datenträger als die
-Datenbank legen (siehe „Stromausfall" oben) — auf dem Cache-Pool reicht
-dafür z. B. ein zweiter, unabhängiger Pfad, sofern der Pool aus mehreren
-Platten besteht.
+**Gerätesuche per mDNS.** Einstellungen → Geräte → Im Netz suchen fragt das
+Heimnetz ohnehin ab. Geräte, die sich nur per mDNS melden, findet MinePower
+nur mit `network_mode: host` (Unraid: `host` oder `br0`).
 
 **OCPP-Wallboxen.** Den Treiber-Port zusätzlich freigeben — beim Dienst `app`:
 
@@ -402,8 +384,8 @@ setzen — beim Dienst `app`:
 
 Einzelheiten unter [docs/headless.md](docs/headless.md).
 
-**Produktivbetrieb.** `.env.example` nach `.env` kopieren und ein eigenes
-`POSTGRES_PASSWORD` setzen.
+**Produktivbetrieb.** `.env.example` nach `.env` kopieren und bei Bedarf
+`MINEPOWER_SECRET_KEY` setzen.
 
 ## KI-Assistent (MCP)
 
@@ -510,8 +492,8 @@ across the controllable loads in the house along a freely sortable priority
 chain. The goal is grid feed-in as close to 0 W as possible, without
 sacrificing comfort or plant safety.
 
-The application runs as a Docker stack (FastAPI backend, React frontend,
-TimescaleDB). No cloud connection and no smart-home hub are required. Devices
+The application runs as a single Docker container (FastAPI backend, React
+frontend, built-in SQLite database). No cloud connection and no smart-home hub are required. Devices
 are integrated through a plugin architecture; a new driver is a single Python
 file with no changes to the core.
 
@@ -718,7 +700,6 @@ docker pull marwinrentz1/minepower:latest
 | Service | Port | Purpose |
 |---|---|---|
 | `app` | `${HTTP_PORT:-8080}` → 8000 | Web interface, REST API, WebSocket; volume `backup_data` (backups) |
-| `db` | internal 5432 | TimescaleDB, volume `db_data` |
 | `mqtt` (optional) | 1883 | `docker compose --profile mqtt up -d` |
 
 A ready-made Compose file for Unraid is in [docs/unraid.md](docs/unraid.md).
@@ -752,45 +733,30 @@ git pull
 docker compose up -d --build
 ```
 
-**Backup.** For configuration only, the JSON export under Settings → Backup is
-enough. For a full backup including the measurement history:
+**Database.** Since 3.6 a SQLite file at `/app/data/minepower.db` (public
+domain, no license terms, commercial use included). Every committed change
+is on disk via `fsync` (WAL, `synchronous=FULL`), so a crash or power cut
+loses no committed data. MinePower computes hourly values itself and keeps
+them indefinitely; raw values stay `RAW_RETENTION_DAYS` (90) days. Upgrading
+from PostgreSQL/TimescaleDB: automatic, see [docs/unraid.md](docs/unraid.md).
 
-```bash
-docker compose exec db pg_dump -U minepower -d minepower --no-owner --no-privileges > backup.sql
-```
+**Important:** `/app/data` must be a volume or bind mount, otherwise every
+update wipes it. MinePower warns in Diagnostics when it isn't.
 
-**Restore.** Import the configuration JSON through the interface, or for a full
-restore:
+**Backup.** Automatic every six hours (configuration, accounts, access keys,
+OAuth tokens; credentials only encrypted) plus the history once a day, to
+`/app/backups` and as a copy to `/app/data/backups`. Settings → Backup creates,
+downloads and restores backups. For a complete copy including raw data, copy
+`/app/data` while the container is stopped.
 
-```bash
-docker compose up -d db
-docker compose exec -T db psql -U minepower -d minepower -c "SELECT timescaledb_pre_restore();"
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U minepower -d minepower < backup.sql
-docker compose exec -T db psql -U minepower -d minepower -c "SELECT timescaledb_post_restore();"
-docker compose up -d app
-```
+**Restore.** If MinePower starts without data but finds a backup, it restores
+the newest one by itself. If that isn't possible, the start page lists all
+backups found before a new account is created.
 
-Start the app last: it only seeds defaults when the database is empty.
-
-**Power outages.** A hard power cut can damage the Postgres data file beyond
-repair — that's not a MinePower quirk, it hits any database on storage that
-doesn't answer `fsync` honestly (the norm, not the exception, for consumer
-SSDs and USB drives without power-loss protection). For exactly this case,
-the app writes an automatic backup of devices, settings and accounts to a
-**separate** volume every six hours (`backup_data:/app/backups`, independent
-of `db_data`). If it finds an empty database at startup even though such a
-backup exists, it restores it automatically — no manual step needed. If the
-Postgres data file is left completely unusable after the outage (the `db`
-service refuses to start at all), delete its data directory and bring the
-stack back up: the app repopulates itself from the last local backup on the
-next start.
-
-For maximum resilience, bind-mount `backup_data` onto a **different**
-physical disk than `db_data` — both on the same drive don't protect against
-a full drive failure. Status (timestamp and count of backups) is available
-at `/api/system/backup-status`. A power outage is still no substitute for a
-UPS: where possible, use one with an automatic, clean container shutdown —
-that avoids the hard kill in the first place.
+**Resilience.** Put `backup_data` on a different disk than `app_data`. The
+credentials key lives in both; setting `MINEPOWER_SECRET_KEY` makes you
+independent of both files. A UPS with a clean shutdown is still the best
+protection.
 
 **Logs:** `docker compose logs -f app` (log level via `LOG_LEVEL`).
 
@@ -800,18 +766,18 @@ can be exported there for a chosen period.
 
 ### Alternative setups
 
-**Unraid.** Use bind mounts onto the cache pool instead of the named volumes —
-in `docker-compose.yml` under services `db` and `app`:
+**Unraid.** Use bind mounts instead of the named volumes, see
+[docs/unraid.md](docs/unraid.md):
 
 ```yaml
     volumes:
-      - /mnt/cache/appdata/minepower-db:/var/lib/postgresql/data     # under db
-      - /mnt/cache/appdata/minepower-backups:/app/backups            # under app
+      - /mnt/user/appdata/minepower/data:/app/data
+      - /mnt/user/appdata/minepower/backups:/app/backups
 ```
 
-Ideally put the backup on a different disk than the database (see "Power
-outages" above) — on the cache pool, a second, independent path is enough
-if the pool spans more than one drive.
+**Device discovery via mDNS.** Settings → Devices → Search network probes the
+home network anyway. Devices that only announce themselves via mDNS are found
+only with `network_mode: host` (Unraid: `host` or `br0`).
 
 **OCPP wallboxes.** Expose the driver port as well — under service `app`:
 
@@ -834,8 +800,8 @@ service `app`:
 
 Details in [docs/headless.md](docs/headless.md).
 
-**Production.** Copy `.env.example` to `.env` and set your own
-`POSTGRES_PASSWORD`.
+**Production.** Copy `.env.example` to `.env` and set
+`MINEPOWER_SECRET_KEY` if you like.
 
 ## AI assistant (MCP)
 

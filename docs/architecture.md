@@ -30,10 +30,11 @@
 │    ├── mypv.py · generic_modbus.py · ocpp_driver.py             │
 │    └── registry.py     @register + /app/plugins-Discovery       │
 └──────────────┬──────────────────────────────────────────────────┘
-               │ SQLAlchemy async (asyncpg)
+               │ SQLAlchemy async (aiosqlite)
 ┌──────────────┴──────────────────────────────────────────────────┐
-│  db: TimescaleDB (PostgreSQL) – Config relational,              │
-│  measurements als Hypertable (Retention 90 Tage)                │
+│  SQLite /app/data/minepower.db (WAL, synchronous=FULL) –        │
+│  Config relational, measurements (Rohdaten 90 Tage),            │
+│  hourly_values (Stundenwerte, unbegrenzt)                       │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -199,18 +200,16 @@ Budgetrechnung zu berücksichtigen.
 
 ## Downsampling
 
-Rohdaten werden 90 Tage gehalten (`add_retention_policy`). Für längere
-Zeiträume empfiehlt sich eine Timescale *Continuous Aggregate*, z. B.:
+Rohdaten bleiben `RAW_RETENTION_DAYS` (90) Tage. `services/hourly.py` rechnet
+alle 15 Minuten die Stunden ab der zuletzt berechneten in die Tabelle
+`hourly_values` (Mittel, Min, Max, Anteile positiv/negativ, Anzahl, erster
+und letzter Zeitpunkt) und löscht einmal täglich Rohwerte jenseits der
+Aufbewahrung – erst, nachdem ihre Stunden berechnet sind. Verlauf und
+Statistik lesen Zeiträume ab 30 Tagen aus den Stundenwerten.
 
-```sql
-CREATE MATERIALIZED VIEW measurements_hourly
-WITH (timescaledb.continuous) AS
-SELECT time_bucket('1 hour', time) AS bucket, source, field, avg(value) AS value
-FROM measurements GROUP BY bucket, source, field;
-SELECT add_continuous_aggregate_policy('measurements_hourly',
-  start_offset => INTERVAL '3 days', end_offset => INTERVAL '1 hour',
-  schedule_interval => INTERVAL '1 hour');
-```
+Mit `KEEP_POSTGRES=true` und TimescaleDB übernimmt wie bis 3.5 das
+fortlaufende Aggregat `measurements_hourly` diese Aufgabe
+(`startup.HOURLY_TABLE`).
 
 ## Frontend-Design-System
 
