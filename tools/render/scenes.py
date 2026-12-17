@@ -101,9 +101,9 @@ def reset():
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
     bg.inputs[0].default_value = hexcol("#f1f4f8")
-    bg.inputs[1].default_value = 0.9
+    bg.inputs[1].default_value = 0.55
     sun_d = bpy.data.lights.new("sun", "SUN")
-    sun_d.energy = 3.4
+    sun_d.energy = 3.8
     sun_d.angle = math.radians(10)
     sun = bpy.data.objects.new("sun", sun_d)
     sc.collection.objects.link(sun)
@@ -111,7 +111,7 @@ def reset():
     d = Vector((1.0, 0.35, 1.3)).normalized()  # Blender (y, x, z) – Richtung ZUR Sonne
     sun.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
     fill_d = bpy.data.lights.new("fill", "AREA")
-    fill_d.energy = 7000
+    fill_d.energy = 4500
     fill_d.size = 140
     fill = bpy.data.objects.new("fill", fill_d)
     sc.collection.objects.link(fill)
@@ -198,7 +198,10 @@ def pattern_mat(name, kind, c1, c2, scale, rough=0.5, mortar=0.03, brick_w=1.0, 
     return m
 
 
-def obj_from_bm(bm, name, mats, smooth=True):
+def obj_from_bm(bm, name, mats, smooth=True, closed=True):
+    # V() tauscht x/y (Spiegelung) – Normalen danach neu nach außen richten
+    if closed:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -227,6 +230,7 @@ def rbox(x, y, z, dx, dy, dz, m, bevel=0.6, segs=4, name="box", top=None):
         cx, cy, cz = v.co.x + 0.5, v.co.y + 0.5, v.co.z + 0.5
         v.co = V(x + cx * dx, y + cy * dy, z + cz * dz)
     mats = [m]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if top is not None:
         mats.append(top)
         for f in bm.faces:
@@ -325,8 +329,7 @@ def decal(target, plane, u0, u1, v0, v1, at, m, offset=0.04, thick=0.06, name="d
     for i in range(nu):
         for j in range(nv):
             bm.faces.new((vs[i][j], vs[i + 1][j], vs[i + 1][j + 1], vs[i][j + 1]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    o = obj_from_bm(bm, name, [m], smooth=True)
+    o = obj_from_bm(bm, name, [m], smooth=True, closed=False)
     sw = add_mod(o, "SHRINKWRAP", target=target, offset=offset)
     if project:
         sw.wrap_method = "PROJECT"
@@ -347,6 +350,7 @@ def decal(target, plane, u0, u1, v0, v1, at, m, offset=0.04, thick=0.06, name="d
 def save_anchors(extra: dict):
     from bpy_extras.object_utils import world_to_camera_view
     sc = bpy.context.scene
+    bpy.context.view_layer.update()
     out = {}
     for k, p in extra.items():
         co = world_to_camera_view(sc, sc.camera, V(*p))
@@ -398,7 +402,7 @@ FLOORS = {
     "garden": lambda: mat("fl_grass", "#8fbf5a", rough=0.9),
 }
 WALLS = {
-    "garage": ("#e4e6e9", "#d7dade"),
+    "garage": ("#d9dce0", "#cdd1d6"),
     "utility": ("#f2efe9", "#e8e4dc"),
     "living": ("#ece7df", "#e2dcd2"),
     "garden": ("#f1ece3", "#e6e0d5"),
@@ -487,12 +491,12 @@ def car_body():
             f = bm.faces.new((rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k]))
             if k == n - 1:
                 f.material_index = 2
-            elif gh and steep and k in (4, 5, 6, 7, 8):
-                f.material_index = 1          # Front-/Heckscheibe
-            elif gh and k in (4, 8) and i not in PILLAR:
+            elif gh and steep and k in (5, 6, 7):
+                f.material_index = 1          # Front-/Heckscheibe (A-/C-Säule bleiben Lack)
+            elif gh and not steep and k in (5, 6, 7):
+                f.material_index = 1          # Glasdach
+            elif gh and not steep and k in (4, 8) and i not in PILLAR:
                 f.material_index = 1          # Seitenfenster
-            elif gh and k == 6:
-                f.material_index = 1          # Glasdach, Lack-Rahmen links/rechts
             else:
                 f.material_index = 0
     bm.faces.new(rings[0])
@@ -548,7 +552,7 @@ def car(lights_on: bool):
     lamp = mat("lamp_on" if lights_on else "lamp_off", "#f6f9ff" if lights_on else "#b9c1ca", rough=0.15,
                emit="#eaf3ff" if lights_on else None, emit_strength=8.0 if lights_on else 0)
     rear = mat("rear_on" if lights_on else "rear_off", "#e5484d" if lights_on else "#8c3237", rough=0.25,
-               emit="#ff2d2d" if lights_on else None, emit_strength=4.0 if lights_on else 0)
+               emit="#ff2d2d" if lights_on else None, emit_strength=1.2 if lights_on else 0)
     # Front: dunkles Band mit Lichtleiste, darunter Lufteinlass
     decal(body, "x", -7.0, 7.0, 4.9, 5.75, 30, dark, offset=0.02, thick=0.05, name="lampband")
     decal(body, "x", -6.6, 6.6, 5.15, 5.45, 30, lamp, offset=0.06, thick=0.04, name="headlight")
@@ -572,10 +576,9 @@ def car(lights_on: bool):
           thick=0.04, name="port", nu=6, nv=4)
     # Spiegel an der A-Säule
     for sg in (1, -1):
-        yb = sg * (w - 0.3)
-        rbox(9.2, yb if sg > 0 else yb - 0.8, 10.2, 1.2, 0.8, 0.6, dark, bevel=0.2, name="mstalk")
-        rbox(8.6, sg * (w + 0.4) - (0 if sg > 0 else 1.7), 10.4, 2.4, 1.7, 1.5, MATS["paint"], bevel=0.55,
-             name="mirror")
+        y0m = w - 0.5 if sg > 0 else -w - 1.1
+        rbox(8.4, y0m, 10.0, 2.6, 1.6, 1.5, MATS["paint"], bevel=0.6, name="mirror")
+        rbox(8.35, y0m + (0.9 if sg > 0 else 0.0), 10.25, 0.2, 0.7, 1.0, dark, bevel=0.08, name="mirrorglass")
     OFF[:] = [0, 0, 0]
 
 
@@ -647,7 +650,7 @@ def tank(cx, cy, r, z0, z1, win, m_body, m_frame):
                    bm.verts.new(V(cx + rr * math.cos(a), cy + rr * math.sin(a), wz1))))
     for i in range(n):
         bm.faces.new((vs[i][0], vs[i + 1][0], vs[i + 1][1], vs[i][1]))
-    obj_from_bm(bm, "window", [holdout()], smooth=True)
+    obj_from_bm(bm, "window", [holdout()], smooth=True, closed=False)
     # Rahmen
     pts = []
     rf = r + 0.2
