@@ -11,6 +11,7 @@ import { type BoilerMark } from "../components/Boiler";
 import { WaterDayChart } from "../components/charts";
 import { ClimateScene, HeatPumpScene, WaterScene } from "../components/SceneArt";
 import { ScheduleEditor } from "../components/ScheduleEditor";
+import { HeroMeter } from "../components/HeroMeter";
 import { Icon } from "../components/icons";
 import {
   ActionButton, Badge, Button, Callout, Card, CardHead, Disclosure, Empty, Field, NumberInput, PageHead,
@@ -101,6 +102,8 @@ function WaterDetail({ dev }: { dev: SnapshotDevice }) {
             </Badge>
             <span className="num heat-power">{fmtW(power)}</span>
           </div>
+          <HeroMeter label={t("heat.meterTank")} value={temp} unit="°C" min={15} max={80} target={target}
+                     targetText={t("heat.meterTarget", { temp: fmtTemp(target) })} active={power > 50} />
           {/* Läuft ein Boost, sagt die Boost-Karte darunter schon alles */}
           {!boost && <p className={`heat-status tone-${s.tone}`} aria-live="polite">{s.text}</p>}
 
@@ -313,8 +316,16 @@ function HeatPumpDetail({ dev }: { dev: SnapshotDevice }) {
               {t(`heatState.${status}`)}
             </Badge>
             <span className="num heat-power">{fmtW(power)}</span>
-            {temp != null && <span className="num hp-temp"><Icon name="thermo" size={16} /> {fmtTemp(temp)}</span>}
           </div>
+          {kind === "climate" ? (
+            <HeroMeter label={t("heat.meterRoom")} value={temp} unit="°C" min={10} max={35} tone={isCooling(dev) ? "cool" : "heat"}
+                       target={dev.target_temp_c ?? null} active={power > 50}
+                       targetText={dev.target_temp_c != null ? t("heat.meterTarget", { temp: fmtTemp(dev.target_temp_c) }) : null} />
+          ) : (
+            <HeroMeter label={t("heat.meterTemp")} value={temp} unit="°C" min={15} max={70} active={power > 50}
+                       target={dev.target_temp_c ?? null}
+                       targetText={dev.target_temp_c != null ? t("heat.meterTarget", { temp: fmtTemp(dev.target_temp_c) }) : null} />
+          )}
           <p className={`heat-status tone-${s.tone}`} aria-live="polite">{s.text}</p>
           <div className={`boost-xl ${boost ? "on" : ""}`}>
             {boost ? (

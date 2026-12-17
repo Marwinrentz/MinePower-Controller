@@ -420,13 +420,23 @@ def car(lights_on: bool):
     glass = mat("glass", "#2c3542", rough=0.05, coat=1.0)
     dark = mat("trim", "#1d2229", rough=0.45)
     zb = 2.6
-    s = math.asin((az - zb) / AR)
-    # Unterbau (Seitenprofil): flach, vorn leicht abfallende Haube
-    poly = [(21.0, zb), (21.4, 5.0), (21.2, 9.4), (19.6, 10.9), (10.0, 11.4), (-20.0, 11.4), (-21.2, 10.4),
-            (-21.4, 4.4), (-20.8, zb)]
-    poly += [(rx - AR * math.cos(s), zb)] + arc(rx, az, AR, math.pi + s, -s)[1:-1] + [(rx + AR * math.cos(s), zb)]
-    poly += [(fx - AR * math.cos(s), zb)] + arc(fx, az, AR, math.pi + s, -s)[1:-1] + [(fx + AR * math.cos(s), zb)]
-    profile_body(poly, -w, w, paint, bevel=2.2, segs=8, name="body")
+    # Unterbau: runder Quader, Radläufe per Boolean, gewichtete Normalen -> glatte, ebene Flanken
+    body = rbox(-21.4, -w, zb, 42.8, 2 * w, 11.4 - zb, paint, bevel=2.4, segs=8, name="body")
+    for mo in list(body.modifiers):
+        if mo.type == "WEIGHTED_NORMAL":
+            body.modifiers.remove(mo)
+    for wx in (rx, fx):
+        cut = cyl_axis("y", (wx, az), -w - 2, AR, 2 * w + 4, dark, bevel=0, verts=96, name="archcut")
+        cut.hide_render = True
+        cut.display_type = "WIRE"
+        bo = add_mod(body, "BOOLEAN", operation="DIFFERENCE", solver="EXACT")
+        bo.object = cut
+    add_mod(body, "WEIGHTED_NORMAL", keep_sharp=True, weight=100, mode="FACE_AREA")
+    # dunkle Schwellerleiste und Stoßfänger unten rundum
+    for sy in (w - 0.25, -w - 0.25):
+        rbox(rx + AR + 0.3, sy, zb + 0.1, fx - rx - 2 * AR - 0.6, 0.5, 1.4, dark, bevel=0.4, name="sill")
+        rbox(fx + AR + 0.3, sy, zb + 0.1, 21.0 - fx - AR - 0.6, 0.5, 1.4, dark, bevel=0.4, name="bumpF")
+        rbox(-21.0 + 0.3, sy, zb + 0.1, rx - AR + 21.0 - 0.6, 0.5, 1.4, dark, bevel=0.4, name="bumpR")
     # Kabine: Glas rundum, schräge Frontscheibe
     cab = [(10.6, 11.0), (3.4, 18.0), (-13.4, 18.0), (-14.6, 11.0)]
     profile_body(cab, -w + 1.0, w - 1.0, glass, bevel=0.9, segs=6, taper=lambda z: 1 - 0.07 * max(0, (z - 11) / 7),
@@ -460,7 +470,7 @@ def car(lights_on: bool):
                              rim_d, bevel=0, verts=20, name="bolt")
         cyl_axis("y", (wx, az), -w + 0.4, AR - 0.1, 2 * w - 0.8, mat("arch", "#121418", rough=0.9), bevel=0,
                  name="archliner")
-        s2 = math.asin((az - zb) / (AR + 0.25))
+        s2 = math.asin(max(-1.0, min(1.0, (az - zb - 1.6) / (AR + 0.25))))
         tube([(wx + (AR + 0.25) * math.cos(t), w - 0.05, az + (AR + 0.25) * math.sin(t))
               for t in [math.pi + s2 + (-math.pi - 2 * s2) * i / 40 for i in range(41)]], 0.32, dark, name="archtrim")
     # Front (Ebene x = 21): gelbe Scheinwerfer, Kühlergrill, Ladedose rechts

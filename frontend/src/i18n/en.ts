@@ -255,6 +255,10 @@ export const en: DeepPartial<Dict> = {
     water: "Hot water",
   },
   heat: {
+    meterTank: "Tank temperature",
+    meterTemp: "Flow/tank",
+    meterRoom: "Room temperature",
+    meterTarget: "Target {temp}",
     sunMark: "Solar",
     none: "No heat device set up",
     deviceTemp: "Measured",

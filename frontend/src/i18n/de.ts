@@ -490,6 +490,10 @@ export const de = {
     water: "Warmwasser",
   },
   heat: {
+    meterTank: "Speichertemperatur",
+    meterTemp: "Vorlauf/Speicher",
+    meterRoom: "Raumtemperatur",
+    meterTarget: "Ziel {temp}",
     sunMark: "Sonne",
     deviceTemp: "Gemessen",
     roomHelp: "Wie das Gerät sie meldet (Raum oder Speicher)",
