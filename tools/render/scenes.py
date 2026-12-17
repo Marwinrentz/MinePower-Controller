@@ -458,12 +458,12 @@ CAR_PROFILE = {
     # Unterkante
     "zb": [(-19.4, 3.2), (-18.0, 2.0), (17.6, 2.0), (19.4, 3.0)],
     # Schulter/Gürtellinie (vorn = Haube)
-    "belt": [(-19.6, 7.6), (-18.6, 8.9), (-12.0, 9.3), (4.0, 9.1), (8.0, 8.7), (14.0, 7.7), (18.4, 6.9), (19.6, 5.6)],
+    "belt": [(-19.6, 8.0), (-18.6, 9.3), (-12.0, 9.6), (4.0, 9.4), (8.0, 9.0), (14.0, 8.2), (18.4, 7.5), (19.6, 6.3)],
     # Dach (nur wo > Gürtel + 0.4 ist Glashaus)
-    "roof": [(-19.6, 7.7), (-18.4, 9.2), (-15.0, 11.7), (-10.0, 13.1), (-7.5, 13.3), (1.5, 13.3), (3.6, 12.6),
-             (6.0, 10.4), (8.2, 8.8), (19.6, 5.7)],
+    "roof": [(-19.6, 8.1), (-18.4, 9.8), (-15.0, 12.4), (-10.0, 13.8), (-7.5, 14.0), (1.5, 14.0), (3.6, 13.2),
+             (6.0, 11.0), (8.4, 9.1), (19.6, 6.4)],
     # halbe Breite
-    "w": [(-19.6, 6.6), (-18.2, 7.7), (-15.0, 8.1), (15.0, 8.1), (18.4, 7.6), (19.6, 6.4)],
+    "w": [(-19.6, 7.0), (-18.2, 7.8), (-15.0, 8.1), (15.0, 8.1), (18.4, 7.7), (19.6, 7.0)],
 }
 
 
@@ -512,15 +512,11 @@ def car(lights_on: bool, roof_slot: bool = True):
             f.material_index = 0
             if k == n - 1:
                 f.material_index = 2  # Unterboden
-            elif gh > 1.6:
-                windshield = 3.4 < xm < 8.0
-                rearwin = -18.6 < xm < -15.4
-                pillar = -4.6 < xm < -3.2 or xm < -15.4 or xm > 3.6
-                if k in side_win and not pillar:
-                    f.material_index = 1
-                elif k in (7, 8, n - 9, n - 8) and (windshield or rearwin):
-                    f.material_index = 1
-                elif k in (7, n - 9) and not pillar and not windshield:
+            elif gh > 1.0 and k in (5, 6, 7, 8, 9, 10, 11):
+                bpillar = -4.4 < xm < -3.2
+                if k == 8:
+                    f.material_index = 1 if (xm > 2.0 or xm < -14.6) else 0
+                elif not (bpillar and k in (5, 6, 10, 11)):
                     f.material_index = 1
     bm.faces.new(rings[0])
     bm.faces.new(list(reversed(rings[-1])))
@@ -555,12 +551,10 @@ def car(lights_on: bool, roof_slot: bool = True):
     # Front: schmales Lichtband auf der Haubenkante, Einlass unten
     lamp = mat("lamp_on" if lights_on else "lamp_off", "#f4f7fb" if lights_on else "#c6ccd3", rough=0.15,
                emit="#eaf2ff" if lights_on else None, emit_strength=5.0 if lights_on else 0)
-    poly_decal(body, "x", [(-6.2, 6.0), (6.2, 6.0), (6.0, 6.45), (-6.0, 6.45)], 30, lamp, offset=0.04, name="head")
+    poly_decal(body, "x", [(-6.2, 6.4), (6.2, 6.4), (6.0, 6.85), (-6.0, 6.85)], 30, lamp, offset=0.04, name="head")
     poly_decal(body, "x", [(-4.8, 3.0), (4.8, 3.0), (4.4, 4.0), (-4.4, 4.0)], 30, dark, offset=0.03, name="intake")
     rear = mat("rear_on" if lights_on else "rear_off", "#e5484d" if lights_on else "#9b3a3e", rough=0.25,
                emit="#ff3b3b" if lights_on else None, emit_strength=1.0 if lights_on else 0)
-    poly_decal(body, "y", [(-19.5, 7.9), (-17.0, 8.3), (-17.0, 8.75), (-19.5, 8.5)], 30, rear, offset=0.04,
-               name="tail")
     # Dunkle Schwellerleiste und Radlaufleisten
     poly_decal(body, "y", [(rx + AR + 0.2, 2.2), (fx - AR - 0.2, 2.2), (fx - AR - 0.2, 3.4), (rx + AR + 0.2, 3.4)], 30,
                dark, offset=0.03, name="sill")
@@ -573,8 +567,8 @@ def car(lights_on: bool, roof_slot: bool = True):
         poly_decal(body, "y", [(hx, 8.0), (hx + 1.8, 8.0), (hx + 1.8, 8.3), (hx, 8.3)], 30, seam, offset=0.03,
                    name="handle", step=0.2, cuts=1)
     for sg in (1, -1):
-        y0m = 7.6 if sg > 0 else -9.2
-        rbox(5.0, y0m, 9.2, 1.9, 1.6, 1.1, paint, bevel=0.5, name="mirror")
+        y0m = 7.0 if sg > 0 else -8.6
+        rbox(3.4, y0m, 9.3, 1.9, 1.6, 1.1, paint, bevel=0.5, name="mirror")
     # Ladeklappe hinten links
     px, pz = C["port"][0], C["port"][2]
     poly_decal(body, "y", [(px - 0.75, pz - 0.55), (px + 0.75, pz - 0.55), (px + 0.75, pz + 0.55), (px - 0.75, pz + 0.55)],
