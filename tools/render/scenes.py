@@ -908,7 +908,7 @@ def icon_house():
         return lerp3(lerp3(rf[0], rf[1], u), lerp3(rf[3], rf[2], u), v)
     a, b = on_roof(0.07, 0.86), on_roof(0.93, 0.86)
     c, d = on_roof(0.93, 0.12), on_roof(0.07, 0.12)
-    a, b, c, d = [(p[0], p[1], p[2] + 0.5) for p in (a, b, c, d)]
+    a, b, c, d = [(p[0], p[1] + 0.5, p[2] + 1.6) for p in (a, b, c, d)]
     solar_panel(a, b, c, d, 6, 2, mat("pvframe", "#dfe5ec", rough=0.35, metal=0.4),
                 mat("pvcell", "#1d3a72", rough=0.12, coat=0.8), thick=0.5)
     # Fenster und Tür
@@ -966,9 +966,9 @@ def icon_heatpump():
     rbox(x0 + 2, y0 + 1, 0, 3, dy - 2, z0, feet, bevel=0.3, name="foot")
     rbox(x0 + dx - 5, y0 + 1, 0, 3, dy - 2, z0, feet, bevel=0.3, name="foot2")
     hot, cold = mat("hot", "#e5484d", rough=0.4), mat("cold", "#3b82f6", rough=0.4)
-    bezier([(x0, y0 + 5, z0 + 8), (x0 - 4, y0 + 5, z0 + 8), (x0 - 8, y0 + 3, z0 + 14), (x0 - 9, -26, z0 + 14)], 0.8, hot,
+    bezier([(x0, y0 + 4, z0 + 9), (x0 - 4, y0 + 4, z0 + 9), (x0 - 5.5, y0 + 4, 3), (x0 - 5.5, y0 + 4, -0.5)], 0.8, hot,
            name="hot")
-    bezier([(x0, y0 + 10, z0 + 5), (x0 - 5, y0 + 10, z0 + 5), (x0 - 10, y0 + 6, z0 + 9), (x0 - 11, -26, z0 + 9)], 0.8,
+    bezier([(x0, y0 + 9, z0 + 5), (x0 - 3, y0 + 9, z0 + 5), (x0 - 4, y0 + 9, 2), (x0 - 4, y0 + 9, -0.5)], 0.8,
            cold, name="cold")
     rbox(x0, y0, z0, dx, dy, dz, mat("unit", "#f3f5f7", rough=0.28, coat=0.4), bevel=1.2, segs=5, name="unit")
     fy = y0 + dy
@@ -998,7 +998,7 @@ def icon_heatpump():
 def icon_climate():
     plate()
     wy0, wy1 = -15, -11
-    rbox(-22, wy0, 0, 44, wy1 - wy0, 46, mat("cwall", "#f1e8da", rough=0.85), bevel=0.4, name="wall",
+    rbox(-22, wy0, 0, 44, wy1 - wy0, 40, mat("cwall", "#f1e8da", rough=0.85), bevel=0.4, name="wall",
          top=mat("cwalltop", "#e2d6c4", rough=0.85))
     u = dict(x0=-16, x1=16, y0=wy1, y1=wy1 + 8, z0=27, z1=38)
     tube([(u["x1"] - 1, u["y0"] + 1, u["z0"]), (u["x1"] - 1, u["y0"] + 1, 0)], 0.6, mat("duct", "#2a2e35", rough=0.5),
