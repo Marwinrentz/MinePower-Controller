@@ -70,7 +70,7 @@ function WaterDetail({ dev }: { dev: SnapshotDevice }) {
 
   const marks: BoilerMark[] = [{ temp: target, label: `${t("heat.target")} ${fmtTemp(target)}`, kind: "target" }];
   if (boost || endMode !== "time") marks.push({ temp: boostTemp, label: `Boost ${fmtTemp(boostTemp)}`, kind: "boost" });
-  if (surplus) marks.push({ temp: surplus, label: `☀ ${fmtTemp(surplus)}`, kind: "buffer" });
+  if (surplus) marks.push({ temp: surplus, label: `${t("heat.sunMark")} ${fmtTemp(surplus)}`, kind: "buffer" });
 
   const boostDraft = useDraft(saved);
 
