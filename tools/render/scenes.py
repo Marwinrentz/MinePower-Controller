@@ -481,8 +481,9 @@ def car(lights_on: bool, roof_slot: bool = True):
     _extrude(bm, lower, -w, w, plan=plan)
     _extrude(bm, cabin, -w + 0.6, w - 0.6, taper=lambda z: 1.0 - 0.17 * max(0.0, (z - 9.0) / 5.0))
     body = obj_from_bm(bm, "body", [paint], smooth=True)
-    add_mod(body, "REMESH", mode="VOXEL", voxel_size=0.2, adaptivity=0.0)
-    add_mod(body, "SMOOTH", factor=1.0, iterations=40)
+    add_mod(body, "BEVEL", width=1.8, segments=6, limit_method="ANGLE", angle_limit=math.radians(20))
+    add_mod(body, "REMESH", mode="VOXEL", voxel_size=0.18, adaptivity=0.0)
+    add_mod(body, "SMOOTH", factor=1.0, iterations=30)
     for wx in (rx, fx):
         cut = cyl_axis("y", (wx, az), -12, AR, 24, dark, bevel=0, verts=96, name="archcut")
         cut.hide_render = True
@@ -515,7 +516,7 @@ def car(lights_on: bool, roof_slot: bool = True):
     poly_decal(body, "y", [(-19.0, 8.0), (-17.4, 8.1), (-17.4, 8.6), (-19.0, 8.6)], 30, rear, offset=0.04,
                name="tailside", step=0.2, cuts=1)
     # Schweller dunkel, Türfugen, Griffe, Ladeklappe
-    poly_decal(body, "y", [(rx + AR + 0.3, 2.3), (fx - AR - 0.3, 2.3), (fx - AR - 0.3, 3.3), (rx + AR + 0.3, 3.3)], 30,
+    poly_decal(body, "y", [(rx + AR + 0.6, 2.9), (fx - AR - 0.6, 2.9), (fx - AR - 0.6, 3.7), (rx + AR + 0.6, 3.7)], 30,
                dark, offset=0.03, name="sill")
     seam = mat("seam", "#aab3bd", rough=0.5)
     for sx in (-4.0, 6.2):
@@ -527,6 +528,11 @@ def car(lights_on: bool, roof_slot: bool = True):
     px, pz = C["port"][0], C["port"][2]
     poly_decal(body, "y", [(px - 0.75, pz - 0.55), (px + 0.75, pz - 0.55), (px + 0.75, pz + 0.55), (px - 0.75, pz + 0.55)],
                30, mat("port", "#4b5563", rough=0.35), offset=0.05, name="port", step=0.2, cuts=1)
+    dg = bpy.context.evaluated_depsgraph_get()
+    hit, loc, *_ = bpy.context.scene.ray_cast(dg, V(px, 30, pz), Vector((-1.0, 0.0, 0.0)))
+    hy = (loc.x - OFF[1]) if hit else C["w"]
+    print("PORTHIT", round(hy, 3))
+    C["_porty"] = hy
     # Spiegel: Fuß steckt in der Tür, Gehäuse nach außen
     for sg in (1, -1):
         yi = w - 1.0
@@ -568,7 +574,7 @@ def garage():
     cap = mat("gcap", "#ffffff", rough=0.6)
     conc = mat("gfloor", "#aeb4bb", rough=0.45, coat=0.15)
     ex = 26.0
-    rbox(x0, y0, 0, ex - x0, ex - y0, 0.35, conc, bevel=0.2, name="gfloor")
+    rbox(x0, y0, -0.3, ex - x0, ex - y0, 0.32, conc, bevel=0.15, name="gfloor")
     rbox(x0, y0 + wt, 0.3, wt, ex - y0 - wt, h, wall, bevel=0.2, name="wallA", top=cap)
     rbox(x0, y0, 0.3, ex - x0, wt, h, wall2, bevel=0.2, name="wallB", top=cap)
     beam = mat("gbeam", "#8f99a4", rough=0.45, metal=0.3)
@@ -587,7 +593,7 @@ def garage():
     line = mat("floorline", "#f3c64b", rough=0.6)
     oy = L["car"]["o"][1]
     for yy in (oy - 11.2, oy + 11.2):
-        rbox(-22, yy - 0.35, 0.36, 44, 0.7, 0.04, line, bevel=0, name="line")
+        rbox(-22, yy - 0.35, 0.02, 44, 0.7, 0.03, line, bevel=0, name="line")
 
 
 def wallbox():
@@ -613,6 +619,12 @@ def scene_car(variant: str):
     if variant != "empty":
         car(lights_on=variant == "on")
         bezier(L["carCable"], 0.42, cable, name="cable")
+        # Ladestecker: Griff am Kabelende, Kopf steckt in der Ladedose
+        e = L["carCable"][-1]
+        plug = mat("plug", "#2a2f36", rough=0.35)
+        cyl_axis("y", (e[0], e[2]), L["car"]["_porty"] - 0.2, 0.55, e[1] - L["car"]["_porty"] + 0.25, plug,
+                 bevel=0.15, verts=32, name="plughead")
+        rbox(e[0] - 0.5, e[1] - 0.1, e[2] - 0.45, 1.0, 1.4, 0.9, plug, bevel=0.35, name="plugbody")
     else:
         bezier([[B["x0"] + 1.8, B["y0"] + B["w"] / 2, B["z0"] - 0.2], [B["x0"] + 3.4, B["y0"] + 2.5, 2.5],
                 [B["x0"] + 3.6, B["y0"] + 7.0, 2.5], [B["x0"] + 2.2, B["y0"] + B["w"] + 0.4, B["z0"] + 0.6]],
