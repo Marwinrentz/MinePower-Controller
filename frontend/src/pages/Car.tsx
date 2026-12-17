@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CarSceneArt } from "../components/FlowArt";
+import { CarScene } from "../components/SceneArt";
 import { Icon } from "../components/icons";
 import {
   ActionButton, Badge, Button, Callout, Card, CardHead, Disclosure, Empty, Field, NumberInput, PageHead,
@@ -305,7 +305,7 @@ function CarDetail({ dev }: { dev: SnapshotDevice }) {
 
         <div className="car-hero-body">
           <figure className="car-stage">
-            <CarSceneArt state={gState} soc={soc} />
+            <CarScene state={gState} soc={soc} />
           </figure>
 
           <div className="car-hero-info">

@@ -7,9 +7,9 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Boiler, type BoilerMark } from "../components/Boiler";
+import { type BoilerMark } from "../components/Boiler";
 import { WaterDayChart } from "../components/charts";
-import { ClimateArt, HeatPumpArt } from "../components/FlowArt";
+import { ClimateScene, HeatPumpScene, WaterScene } from "../components/SceneArt";
 import { ScheduleEditor } from "../components/ScheduleEditor";
 import { Icon } from "../components/icons";
 import {
@@ -27,6 +27,13 @@ import { useDevices } from "../lib/useDevices";
 import { useDraft } from "../lib/useDraft";
 import { useLive } from "../store/live";
 import { boostPlan, boostTooHot } from "./Dashboard";
+
+/** Klimaanlage im Kühlbetrieb? (Betriebsart aus den Gerätedaten) */
+function isCooling(dev: SnapshotDevice): boolean {
+  const extra = dev.data?.extra as Record<string, unknown> | undefined;
+  const mode = String(extra?.["Betriebsart"] ?? dev.data?.operation_mode ?? "").toLowerCase();
+  return mode === "kühlen" || mode === "cooling" || mode === "cool";
+}
 
 type WMode = "pv_only" | "pv_price" | "schedule" | "off";
 const MODES: WMode[] = ["pv_only", "pv_price", "schedule", "off"];
@@ -78,7 +85,14 @@ function WaterDetail({ dev }: { dev: SnapshotDevice }) {
     <>
       <Card className="heat-hero">
         <div className="heat-art">
-          <Boiler temp={temp} power={power} maxPower={maxPower} marks={marks} own={!!own} label={t("heat.tank")} />
+          <figure className="scene-fig" role="img"
+                  aria-label={`${t("heat.tank")}: ${temp != null ? fmtTemp(temp) : "–"}, ${marks.map((m) => m.label).join(", ")}`}>
+            <WaterScene temp={temp} power={power} maxPower={maxPower} own={!!own}
+                        marks={marks.map((m) => ({ temp: m.temp, kind: m.kind }))} />
+            <figcaption className="scene-legend">
+              {marks.map((m) => <span key={m.kind} className={`scene-mark ${m.kind}`}>{m.label}</span>)}
+            </figcaption>
+          </figure>
         </div>
         <div className="heat-main">
           <div className="row wrap tight">
@@ -289,7 +303,9 @@ function HeatPumpDetail({ dev }: { dev: SnapshotDevice }) {
     <>
       <Card className="heat-hero hp-hero">
         <div className="hp-art">
-          {kind === "climate" ? <ClimateArt active={power > 50} /> : <HeatPumpArt active={power > 50} temp={temp} />}
+          {kind === "climate"
+            ? <ClimateScene temp={temp} target={dev.target_temp_c ?? null} power={power} cooling={isCooling(dev)} />
+            : <HeatPumpScene temp={temp} power={power} maxPower={dev.max_power_w ?? 3000} />}
         </div>
         <div className="heat-main">
           <div className="row wrap tight">

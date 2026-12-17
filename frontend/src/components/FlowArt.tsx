@@ -76,7 +76,7 @@ const TILE_COLORS = {
   red: ["#ec4a63", "#6f82d6", "#c23a50", "#5266b4"],
 } as const;
 
-function Tile({ tone }: { tone: keyof typeof TILE_COLORS }) {
+export function Tile({ tone }: { tone: keyof typeof TILE_COLORS }) {
   const id = useId().replace(/:/g, "");
   const [from, to, sideL, sideR] = TILE_COLORS[tone];
   return (
@@ -98,9 +98,9 @@ function Tile({ tone }: { tone: keyof typeof TILE_COLORS }) {
   );
 }
 
-function Art({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Art({ children, className = "", viewBox = "0 0 120 100" }: { children: ReactNode; className?: string; viewBox?: string }) {
   return (
-    <svg className={`fa ${className}`} viewBox="0 0 120 100" aria-hidden="true" focusable="false">
+    <svg className={`fa ${className}`} viewBox={viewBox} aria-hidden="true" focusable="false">
       {children}
     </svg>
   );

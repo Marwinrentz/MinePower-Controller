@@ -14,7 +14,9 @@ und nach einem Update als Hinweisfenster.
 - Sicherungen nach Datenverlust wählbar: Ist die Anlage leer, zeigt die Startseite alle gefundenen Sicherungen mit Datum und Geräten zum Einspielen
 - Gerätesuche unter Einstellungen → Geräte: findet Shelly, Fronius, go-e, Daikin, my-PV, Tasmota, Home Assistant und Modbus-Geräte im Heimnetz und legt sie mit Adresse vorbelegt an
 - mDNS-Suche für Geräte, die sich selbst ankündigen (mit Docker-Netz host oder br0)
-- Auto-Seite neu: dasselbe isometrische Auto wie im Energiefluss, groß und mit Details (Felgen, Türen, Spiegel, Ladedose, Ladestand auf dem Dach, Strom läuft beim Laden übers Kabel), daneben Ladestand mit Ziel und eine ruhige Liste mit Leistung, Ladestrom, geladener Energie, Solaranteil, Kosten und Ende, Zeilen ohne Wert entfallen
+- Gerätebilder neu, in Blender gerendert (weiches Licht, echte Schatten, eigene Modelle ohne fremde Lizenzen): Auto mit Wallbox, Warmwasserspeicher, Wärmepumpe mit Pufferspeicher, Klimaanlage im Raum und Batteriespeicher
+- Zustand direkt im Bild: Ladestand als Leuchtleiste am Auto und auf der Wallbox, Strom läuft beim Laden durchs Kabel; Sichtfenster im Speicher mit Füllhöhe und Farbe nach Temperatur, glühendem Heizstab und Bläschen beim Heizen; Ventilator dreht und Vor-/Rücklauf strömen bei der Wärmepumpe; warme oder kalte Luft und Thermometer bei der Klimaanlage; Module füllen sich beim Speicher
+- Tab-Leiste am Handy als schwebende Glas-Pille wie in iOS: Markierung gleitet zum Ziel, mit dem Finger über die Leiste wischen wechselt die Seite, „Mehr" als runder Knopf daneben
 
 ### Geändert
 - Sicherungen enthalten jetzt auch OAuth-Tokens (z. B. Daikin Onecta), persönliche Einstellungen der Konten und einen Fingerabdruck des Schlüssels, Zugangsdaten nur verschlüsselt

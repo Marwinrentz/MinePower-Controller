@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BatteryGauge, batteryEta, type GaugeMark } from "../components/BatteryGauge";
+import { BatteryScene } from "../components/SceneArt";
 import { SocChart } from "../components/charts";
 import { Icon } from "../components/icons";
 import {
@@ -209,6 +210,7 @@ export function Battery() {
 
       <Card className="bat-hero">
         <div className="bat-head">
+          <div className="bat-art" aria-hidden="true"><BatteryScene soc={soc} power={p} /></div>
           <div className="bat-soc num" aria-hidden="true">{soc != null ? Math.round(soc) : "–"}<small>%</small></div>
           <div className="bat-head-text">
             <p className="bat-status">{status}</p>

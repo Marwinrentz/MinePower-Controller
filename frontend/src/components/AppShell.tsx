@@ -1,7 +1,8 @@
 /** App-Rahmen – eine Oberfläche für alle Bildschirme.
  *
  *  • Breit (Desktop, Tablet quer): Seitenleiste links.
- *  • Handy hochkant: Tab-Leiste unten in der Daumenzone (vier Ziele + 'Mehr").
+ *  • Handy hochkant: schwebende Tab-Leiste (Glas-Pille) unten in der
+ *    Daumenzone, vier Ziele zum Antippen oder Wischen, daneben 'Mehr'.
  *  • Handy quer: schmale Symbolleiste links – eine Leiste unten würde dort ein
  *    Viertel der ohnehin knappen Höhe kosten.
  *
@@ -23,6 +24,7 @@ import { Icon, type IconName } from "./icons";
 import { ConfirmHost } from "./Confirm";
 import { Logo } from "./Logo";
 import { Sheet } from "./Sheet";
+import { TabBar } from "./TabBar";
 import { UpdatePopup } from "./UpdatePopup";
 
 type NavItem = { to: string; icon: IconName; key: string; primary?: boolean };
@@ -227,21 +229,10 @@ export function AppShell() {
         <Outlet />
       </main>
 
-      {/* Tab-Leiste (Handy hochkant) */}
-      <nav className="tabbar" aria-label={t("nav.main")}>
-        {NAV.filter((n) => n.primary).map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === "/"}
-                   className={({ isActive }) => `tab ${isActive ? "active" : ""}`}>
-            <Icon name={n.icon} size={22} />
-            <span>{t(`nav.${n.key}`)}</span>
-          </NavLink>
-        ))}
-        <button type="button" className={`tab ${moreActive ? "active" : ""}`} aria-expanded={more}
-                onClick={() => setMore(true)}>
-          <Icon name="more" size={22} />
-          <span>{t("nav.more")}</span>
-        </button>
-      </nav>
+      {/* Tab-Leiste (Handy hochkant): Glas-Pille, zum Wischen */}
+      <TabBar items={NAV.filter((n) => n.primary).map((n) => ({ to: n.to, icon: n.icon, label: t(`nav.${n.key}`) }))}
+              label={t("nav.main")} moreLabel={t("nav.more")} moreActive={moreActive} moreOpen={more}
+              onMore={() => setMore(true)} />
 
       <MoreSheet open={more} onClose={() => setMore(false)} />
       <ConfirmHost />
