@@ -1235,6 +1235,12 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
   padding: calc(var(--s5) + var(--safe-top)) calc(var(--s4) + var(--safe-right)) calc(var(--s5) + var(--safe-bottom)) calc(var(--s4) + var(--safe-left));
 }
 .login-card { max-width: 420px; width: 100%; }
+/* 3.6: Sicherungen auf der Startseite nach Datenverlust */
+.restore-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.restore-item { display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
+  padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-md, 12px); }
+.restore-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.restore-meta .dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .car-hero-art { min-width: 0; }
 
 

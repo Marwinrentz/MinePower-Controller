@@ -9,6 +9,7 @@ import type { User } from "../lib/types";
 import { useAuth } from "../store/auth";
 
 type SetupState = { needs_admin: boolean; needs_devices: boolean };
+type FoundBackup = { name: string; created_at: string | null; devices: number; device_names: string[]; users: number; key_ok: boolean };
 
 export function Login() {
   const { t } = useI18n();
@@ -20,10 +21,37 @@ export function Login() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [backups, setBackups] = useState<FoundBackup[]>([]);
+  const [restored, setRestored] = useState(false);
+
+  const loadState = () =>
+    get<SetupState>("/api/system/setup-state").then(setSetupState).catch(() => setSetupState({ needs_admin: false, needs_devices: false }));
 
   useEffect(() => {
-    get<SetupState>("/api/system/setup-state").then(setSetupState).catch(() => setSetupState({ needs_admin: false, needs_devices: false }));
+    loadState();
   }, []);
+
+  // Leere Anlage, aber Sicherungen vorhanden (z. B. nach Verlust des
+  // Datenordners): zur Auswahl anbieten statt nur „neu einrichten“.
+  useEffect(() => {
+    if (!setupState?.needs_admin) return;
+    get<{ backups: FoundBackup[] }>("/api/system/setup-backups").then((r) => setBackups(r.backups)).catch(() => setBackups([]));
+  }, [setupState?.needs_admin]);
+
+  const restore = async (name: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      await post(`/api/system/setup-restore/${encodeURIComponent(name)}`, {});
+      setRestored(true);
+      setBackups([]);
+      await loadState();
+    } catch (err) {
+      setError(String((err as Error).message));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,6 +86,30 @@ export function Login() {
         {setupState === null ? (
           <p className="dim">{t("common.loading")}</p>
         ) : (
+          <>
+          {restored && <Banner tone="ok" title={t("login.restoreDone")} />}
+          {isSetup && backups.length > 0 && (
+            <div className="col" style={{ marginBottom: "var(--s4)" }}>
+              <h2>{t("login.restoreTitle")}</h2>
+              <p className="dim">{t("login.restoreText")}</p>
+              <ul className="restore-list">
+                {backups.slice(0, 5).map((b) => (
+                  <li key={b.name} className="restore-item">
+                    <div className="restore-meta">
+                      <strong className="num">{b.created_at ? new Date(b.created_at).toLocaleString() : b.name}</strong>
+                      <span className="dim">
+                        {t("login.restoreDevices", { n: b.devices })}
+                        {b.device_names.length > 0 && ` · ${b.device_names.slice(0, 4).join(", ")}`}
+                      </span>
+                      {!b.key_ok && <span className="field-help">{t("login.restoreKey")}</span>}
+                    </div>
+                    <Button variant="soft" small disabled={busy} onClick={() => restore(b.name)}>{t("login.restoreUse")}</Button>
+                  </li>
+                ))}
+              </ul>
+              <p className="dim">{t("login.restoreOr")}</p>
+            </div>
+          )}
           <form onSubmit={submit} className="col">
             {isSetup && (
               <>
@@ -80,6 +132,7 @@ export function Login() {
               {isSetup ? t("login.createAdmin") : t("login.submit")}
             </Button>
           </form>
+          </>
         )}
       </Card>
     </div>

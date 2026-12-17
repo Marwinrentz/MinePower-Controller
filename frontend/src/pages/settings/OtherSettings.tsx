@@ -281,6 +281,8 @@ type BackupOverview = {
   status: { count: number; latest: string | null; data_count: number; data_latest: string | null };
   storage: { volumes: { name: string; free_bytes: number; total_bytes: number }[]; database_bytes: number | null; warning: string | null };
   measurements: { spool_bytes: number; backlog_rows: number; failures: number } | null;
+  last_restore?: { name: string; automatic: boolean; time: string } | null;
+  migration?: { history_done?: boolean; progress?: { running?: boolean; raw_rows?: number } } | null;
 };
 
 function fmtBytes(bytes: number): string {
@@ -399,6 +401,18 @@ export function BackupSettings() {
         <>
           <h3 className="group-title">{t("set.backup.storage")}</h3>
           {overview.storage.warning && <p className="field-help strong" role="alert">{overview.storage.warning}</p>}
+          {overview.last_restore && (
+            <p className="field-help">
+              {t(overview.last_restore.automatic ? "set.backup.restoredAuto" : "set.backup.restoredManual", {
+                name: overview.last_restore.name, time: new Date(overview.last_restore.time).toLocaleString(),
+              })}
+            </p>
+          )}
+          {overview.migration && !overview.migration.history_done && (
+            <p className="field-help">
+              {t("set.backup.migrating", { n: (overview.migration.progress?.raw_rows ?? 0).toLocaleString() })}
+            </p>
+          )}
           <p className="field-help">
             {volume && t("set.backup.free", { free: fmtBytes(volume.free_bytes), total: fmtBytes(volume.total_bytes) })}
             {volume && overview.storage.database_bytes !== null && " · "}
