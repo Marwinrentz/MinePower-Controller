@@ -311,7 +311,7 @@ function CarDetail({ dev }: { dev: SnapshotDevice }) {
             <div className="car-soc">
               <span className="car-soc-label">{t("car.soc")}</span>
               <span className="car-soc-row">
-                <span className="car-soc-value num">{soc != null ? fmtNum(soc) : "–"}<small>%</small></span>
+                <span className="car-soc-value num">{soc != null ? <>{fmtNum(soc)}<small>%</small></> : "–"}</span>
                 {targetSoc != null && (
                   <span className="car-soc-target num">
                     {t(isTarget ? "car.targetShort" : "car.limitShort", { soc: fmtPct(targetSoc) })}
