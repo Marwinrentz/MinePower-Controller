@@ -483,12 +483,13 @@ def scene_heatpump():
 
 def scene_climate():
     T, H = 27, 31
-    wall_a = mat("wallA", "#ece6db", rough=0.8)
-    wall_b = mat("wallB", "#f5f1ea", rough=0.8)
-    floor = mat("floor", "#e2cfae", rough=0.55)
-    rbox(-T - 2, -T - 2, -3, 2 * T + 2, 2 * T + 2, 3, floor, bevel=0.4, name="floor")
-    tile_edge = rbox(-T - 2, -T - 2, -7, 2 * T + 2, 2 * T + 2, 4, mat("base", "#7ea42b", rough=0.6), bevel=0.4, name="base")
-    tile_edge.hide_render = False
+    wall_a = mat("wallA", "#e3dccf", rough=0.85)
+    wall_b = mat("wallB", "#ebe5da", rough=0.85)
+    floor = mat("floor", "#d9c4a0", rough=0.5)
+    tile()
+    rbox(-T, -T, 0, 2 * T, 2 * T, 0.4, floor, bevel=0.2, name="floor")
+    # Teppich, damit der Raum nicht leer wirkt
+    rbox(-6, -4, 0.4, 22, 16, 0.25, mat("rug", "#c9d3df", rough=0.9), bevel=0.2, name="rug")
     plank = mat("plank", "#d6c19b", rough=0.6)
     for y in (-15, -3, 9, 21):
         rbox(-T, y - 0.08, 0, 2 * T, 0.16, 0.03, plank, bevel=0, name="plank")
@@ -502,7 +503,7 @@ def scene_climate():
     rbox(-T + 0.2, 6.75, 10.8, 0.5, 0.5, 13.4, frame, bevel=0.1, name="winbar")
     u = dict(x0=-13, x1=13, y0=-T, y1=-T + 6, z0=19, z1=26.5)
     rbox(u["x0"], u["y0"], u["z0"], u["x1"] - u["x0"], u["y1"] - u["y0"], u["z1"] - u["z0"],
-         mat("ac", "#fbfcfd", rough=0.3, coat=0.4), bevel=1.4, name="ac")
+         mat("ac", "#fdfdfd", rough=0.22, coat=0.6), bevel=1.6, name="ac")
     rbox(u["x0"] + 1.5, u["y1"] - 0.05, u["z0"] + 0.9, u["x1"] - u["x0"] - 3, 0.2, 1.3, mat("acslot", "#39404a", rough=0.5),
          bevel=0.3, name="acslot")
     rbox(u["x1"] - 2.6, -T + 0.2, 0, 0.8, 0.8, u["z0"], mat("pipe", "#d7dde4", rough=0.5), bevel=0.3, name="pipe")
