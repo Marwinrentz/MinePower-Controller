@@ -69,31 +69,31 @@ export function CarScene({ state, soc }: { state: CarState; soc: number | null }
   const color = socColor(lvl);
   const img = !present ? carEmpty : state === "asleep" ? carSleep : carOn;
   const C = L.car, [ox, oy] = C.o;
-  const side = C.w + oy;                          // linke Wagenflanke (y = const)
-  const S = C.strip;
-  const sx0 = S.x0 + ox, sx1 = S.x1 + ox;
-  const port: V3 = [C.port[0] + ox, side + 0.15, C.port[1]];
+  // Ladestand als Leiste auf dem Dach (wie in der Übersicht), von hinten nach vorn
+  const S = C.roofStrip;
+  const sx0 = S.x0 + ox, sx1 = S.x1 + ox, sy0 = S.y0 + oy, sy1 = S.y1 + oy, sz = S.z + 0.1;
+  const quadZ = (x0: number, x1: number) => pts([[x0, sy0, sz], [x1, sy0, sz], [x1, sy1, sz], [x0, sy1, sz]]);
+  const port: V3 = [C.port[0] + ox + 0.15, C.port[1] + oy, C.port[2]];
   const B = L.wallbox;
   const under = present && (
     <g>
-      <polygon points={quadY(side + 0.2, sx0 - 0.3, sx1 + 0.3, S.z0 - 0.3, S.z1 + 0.3)} fill="#161b21" />
+      <polygon points={quadZ(sx0 - 0.3, sx1 + 0.3)} fill="#161b21" />
       {soc != null && (
         <polygon className={`sa-socstrip ${active ? "on" : ""}`} fill={color}
-                 points={quadY(side + 0.2, sx0, sx0 + (sx1 - sx0) * Math.max(0.03, lvl), S.z0, S.z1)} />
+                 points={quadZ(sx0, sx0 + (sx1 - sx0) * Math.max(0.03, lvl))} />
       )}
     </g>
   );
   return (
-    <Stage img={img} viewBox="10 4 100 91" under={under}
+    <Stage img={img} viewBox="8 4 104 91" under={under}
            className={`sa-car ${active ? "on" : ""} ${state === "asleep" ? "asleep" : ""} ${plugged ? "plugged" : ""}`}>
       {active && <path className="sa-current" d={bez(L.carCable)} />}
-      {present && <circle className="sa-port" cx={iso(port)[0]} cy={iso(port)[1]} r={0.7} />}
-      {/* Anzeige der Wallbox (rechte Front, Ebene x = const) */}
-      <g transform={planeMatrix("x", [B.x0 + B.d + 0.15, B.disp.y1, B.disp.z1])}>
-        <rect x={0.35} y={0.35} width={(B.disp.y1 - B.disp.y0 - 0.7) * (soc == null || !plugged ? 0 : Math.max(0.05, lvl))}
-              height={B.disp.z1 - B.disp.z0 - 0.7} rx={0.25} fill={color} className="sa-boxsoc" />
+      {present && <circle className="sa-port" cx={iso(port)[0]} cy={iso(port)[1]} r={0.6} />}
+      {/* Anzeige der Wallbox (linke Front, Ebene y = const) */}
+      <g transform={planeMatrix("y", [B.disp.x0, B.y0 + B.d + 0.15, B.disp.z1])}>
+        <rect x={0.3} y={0.3} width={(B.disp.x1 - B.disp.x0 - 0.6) * (soc == null || !plugged ? 0 : Math.max(0.05, lvl))}
+              height={B.disp.z1 - B.disp.z0 - 0.6} rx={0.25} fill={color} className="sa-boxsoc" />
       </g>
-      <Led at={[B.x0 + B.d + 0.15, B.y0 + B.w / 2, B.z0 + 1.8]} r={0.55} />
     </Stage>
   );
 }
@@ -122,7 +122,7 @@ function TankInside({ temp, heating, power01, marks = [] }: {
   for (let i = 0; i < n; i++) {
     const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n;
     // leerer Teil: dunkles Glas
-    faces.push({ p: windOut([at(a, zl), at(b, zl), at(b, z1), at(a, z1)], [cx, cy, zl]), c: "#1b222b", gloss: 0.2 });
+    faces.push({ p: windOut([at(a, zl), at(b, zl), at(b, z1), at(a, z1)], [cx, cy, zl]), c: "#232b35", flat: true });
     for (let j = 0; j < slices; j++) {
       const za = z0 + ((zl - z0) * j) / slices, zb = z0 + ((zl - z0) * (j + 1)) / slices;
       const tt = temp == null ? null : temp - (1 - (j + 0.5) / slices) * 8;
