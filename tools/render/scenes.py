@@ -494,9 +494,11 @@ def car(lights_on: bool, roof_slot: bool = True):
     add_mod(body, "WEIGHTED_NORMAL", keep_sharp=False)
     bpy.context.view_layer.update()
     # Fenster: Seiten (beide Seiten über y-Projektion), Front- und Heckscheibe (x-Projektion)
-    side = [(8.6, 9.8), (2.8, 13.1), (0.0, 13.4), (-8.0, 13.4), (-13.6, 12.3), (-17.0, 10.0), (-17.0, 9.8)]
+    side = [(7.4, 9.9), (2.9, 12.9), (0.0, 13.2), (-8.0, 13.2), (-13.4, 12.1), (-16.4, 10.1), (-16.4, 9.9)]
     # nur die sichtbare Seite (y+); die andere sieht man nicht, Projektion ins Leere gäbe Streifen
     poly_decal(body, "y", side, 30, glass, offset=0.03, name="sidewin", step=0.3)
+    # A-Säule und Fensterrahmen dunkel abgesetzt
+    poly_decal(body, "y", [(9.0, 9.4), (8.2, 9.4), (2.9, 13.25), (0.0, 13.55), (-8.0, 13.55), (-13.6, 12.45), (-17.2, 9.9), (-17.2, 9.4), (-16.4, 9.4), (-16.4, 9.9), (-13.4, 12.1), (-8.0, 13.2), (0.0, 13.2), (2.9, 12.9), (7.4, 9.9), (7.4, 9.4)], 30, dark, offset=0.02, name="winframe", step=0.25)
     poly_decal(body, "y", [(-4.3, 9.9), (-3.3, 9.9), (-3.3, 13.2), (-4.3, 13.2)], 30, paint, offset=0.06,
                name="bpillar", step=0.2, cuts=1)
     poly_decal(body, "x", [(-5.6, 9.7), (5.6, 9.7), (4.6, 13.3), (-4.6, 13.3)], 30, glass, offset=0.03,
