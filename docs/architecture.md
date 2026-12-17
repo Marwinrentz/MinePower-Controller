@@ -207,6 +207,7 @@ und letzter Zeitpunkt) und löscht einmal täglich Rohwerte jenseits der
 Aufbewahrung – erst, nachdem ihre Stunden berechnet sind. Verlauf und
 Statistik lesen Zeiträume ab 30 Tagen aus den Stundenwerten.
 
+Mit `KEEP_POSTGRES=true` und TimescaleDB übernimmt wie bis 3.5 das
 fortlaufende Aggregat `measurements_hourly` diese Aufgabe
 (`startup.HOURLY_TABLE`).
 

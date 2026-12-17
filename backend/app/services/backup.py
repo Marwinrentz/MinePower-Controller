@@ -569,6 +569,7 @@ async def run_data_dump() -> Path:
     path = _free_name(directory, _DATA_PREFIX, _DATA_SUFFIX)
     from .. import startup
 
+    if not startup.TIMESCALE:
         from . import hourly
 
         await hourly.refresh()  # die jüngsten Stunden mitnehmen

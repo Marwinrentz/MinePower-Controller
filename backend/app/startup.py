@@ -154,9 +154,11 @@ async def maybe_restore_from_backup() -> bool:
 
 #: Gibt es Stundenwerte? Verlauf und Kennzahlen über lange Zeiträume lesen
 #: daraus (siehe api/history.py, api/statistics.py). Seit 3.6 immer: entweder
+#: das TimescaleDB-Aggregat oder die eigene Tabelle ``hourly_values``.
 HOURLY_VIEW = True
 #: Tabelle bzw. Sicht mit den Stundenwerten (gleiche Spalten)
 HOURLY_TABLE = "hourly_values"
+#: Übernimmt TimescaleDB Stundenwerte und Aufbewahrung? Sonst rechnet
 #: services/hourly.py beides selbst.
 TIMESCALE = False
 
@@ -175,6 +177,7 @@ async def init_db() -> None:
        ``alembic_version``. Alle Revisionen prüfen selbst, was schon da ist,
        und ergänzen nur – ältere Programmversionen laufen mit dem neueren
        Schema weiter.
+    4. TimescaleDB: Hypertable, Aufbewahrung, Kompression, Stundenaggregat –
        jeder Schritt einzeln abgesichert, damit ein fehlender Baustein (reines
        PostgreSQL, Apache-Lizenz ohne Kompression) nichts anderes mitreißt.
     """
@@ -278,6 +281,7 @@ async def _migrate_schema(current: str | None, head: str | None) -> None:
 async def _try(conn, sql: str, what: str, params: dict | None = None) -> bool:
     """Eine Anweisung in einem Savepoint ausführen. Ein Fehlschlag macht in
     PostgreSQL sonst die ganze Transaktion unbrauchbar – und nahm früher auf
+    einer Datenbank ohne TimescaleDB das frisch angelegte Schema mit."""
     try:
         async with conn.begin_nested():
             await conn.execute(text(sql), params or {})
@@ -288,6 +292,8 @@ async def _try(conn, sql: str, what: str, params: dict | None = None) -> bool:
 
 
 async def setup_timeseries() -> None:
+    """TimescaleDB einrichten, soweit vorhanden (nur PostgreSQL mit
+    ``KEEP_POSTGRES``). Idempotent. Ohne TimescaleDB rechnet
     services/hourly.py Stundenwerte und Aufbewahrung selbst."""
     global HOURLY_VIEW, HOURLY_TABLE, TIMESCALE
     HOURLY_VIEW, HOURLY_TABLE, TIMESCALE = True, "hourly_values", False
@@ -295,6 +301,8 @@ async def setup_timeseries() -> None:
         return
     days = max(7, int(get_settings().raw_retention_days))
     async with engine.begin() as conn:
+        if not await _try(conn, "CREATE EXTENSION IF NOT EXISTS timescaledb", "TimescaleDB"):
+            log.info("TimescaleDB nicht verfügbar – Stundenwerte und Aufbewahrung übernimmt MinePower selbst")
             return
         if not await _try(conn, "SELECT create_hypertable('measurements', 'time', if_not_exists => TRUE, "
                                 "migrate_data => TRUE)", "Hypertable"):
@@ -309,6 +317,7 @@ async def setup_timeseries() -> None:
                             "timescaledb.compress_orderby = 'time DESC')", "Kompression"):
             await _try(conn, "SELECT add_compression_policy('measurements', INTERVAL '7 days', "
                              "if_not_exists => TRUE)", "Kompression")
+        log.info("TimescaleDB-Hypertable aktiv (Rohdaten %d Tage)", days)
     await _setup_hourly_view(days)
 
 
@@ -359,6 +368,7 @@ async def _setup_hourly_view(retention_days: int) -> None:
                 f"schedule_interval => INTERVAL '30 minutes', if_not_exists => TRUE)"))
         HOURLY_TABLE, TIMESCALE = "measurements_hourly", True
     except Exception as exc:  # noqa: BLE001
+        log.warning("TimescaleDB-Stundenwerte nicht verfügbar (%s) – MinePower rechnet sie selbst",
                     str(exc).splitlines()[0][:200])
 
 
@@ -366,6 +376,7 @@ async def refresh_hourly_view() -> None:
     """Stundenwerte über den ganzen Bestand neu berechnen – nach dem
     Einspielen einer Datensicherung, bevor die Aufbewahrung die alten
     Rohwerte wieder entfernt."""
+    if not TIMESCALE:
         from .services import hourly
 
         try:

@@ -320,6 +320,7 @@ docker compose up -d --build
 Absturz oder Stromausfall verliert keine bestätigten Daten. Stundenwerte
 rechnet MinePower selbst und behält sie unbegrenzt, Rohmesswerte
 `RAW_RETENTION_DAYS` (90) Tage. Umzug von älteren Versionen mit
+PostgreSQL/TimescaleDB: automatisch, siehe [docs/unraid.md](docs/unraid.md).
 
 **Wichtig:** `/app/data` muss ein Volume oder Bind-Mount sein. Sonst ist bei
 jedem Update alles weg. MinePower warnt in der Diagnose, wenn das fehlt.
@@ -737,6 +738,7 @@ domain, no license terms, commercial use included). Every committed change
 is on disk via `fsync` (WAL, `synchronous=FULL`), so a crash or power cut
 loses no committed data. MinePower computes hourly values itself and keeps
 them indefinitely; raw values stay `RAW_RETENTION_DAYS` (90) days. Upgrading
+from PostgreSQL/TimescaleDB: automatic, see [docs/unraid.md](docs/unraid.md).
 
 **Important:** `/app/data` must be a volume or bind mount, otherwise every
 update wipes it. MinePower warns in Diagnostics when it isn't.

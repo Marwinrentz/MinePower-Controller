@@ -193,6 +193,7 @@ Jetzt:
 3. **forecast.solar und aWATTar:** Die kostenlosen Zugänge sind
    Fair-Use-Angebote. Ob sie für ein kommerzielles Produkt zulässig sind,
    ist mit den Anbietern zu klären.
+4. **TimescaleDB:** Die Timescale License (TSL) erlaubt den Eigenbetrieb
    beim Kunden. Eine gehostete MinePower-Variante, bei der Datenbank-
    funktionen als Dienst angeboten werden, wäre nicht abgedeckt.
 5. **Testdatensatz:** `diagnose_7d.json` enthält den echten Leistungsverlauf

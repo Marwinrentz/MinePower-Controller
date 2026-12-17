@@ -5,6 +5,7 @@ Auftrag: Security-Audit, Stabilität, Treiber-Verifikation und
 offen. Ausgangsstand: Version 3.2.0 (Commit cec25a7), 2382 Backend-Tests.
 
 Prüfumgebung: Backend-Tests mit SQLite, zusätzlich ein eigener Docker-Stack
+(`mp-audit`, TimescaleDB wie im Betrieb) für alles, was SQLite nicht zeigt.
 Nichts wurde an echten Geräten geprüft.
 
 ## Phase 1 – Security
@@ -83,6 +84,7 @@ weder Konfiguration noch Verlauf verloren, und niemand muss neu einrichten.
   fehlten bis zu 15 s.
 - Das Schreiben lief im Takt des Regelkreises, ohne Zeitlimit. Eine
   Datenbank, die annimmt, aber nicht antwortet, hätte die Regelung angehalten.
+- Auf PostgreSQL ohne TimescaleDB startete die Anwendung nicht: Der
   fehlgeschlagene Versuch, die Erweiterung zu laden, rollte das frisch
   angelegte Schema mit zurück. Bestätigt am bisherigen Image
   (`relation "settings" does not exist`).
@@ -116,6 +118,7 @@ weder Konfiguration noch Verlauf verloren, und niemand muss neu einrichten.
 - `db.py`: Zeitlimits für Verbindungsaufbau (10 s) und Anfragen (60 s).
 - `startup.py`: wartet auf die Datenbank; Alembic hebt das Schema beim Start
   (`alembic_version`), vorher Rohsicherung der Konfigurationstabellen;
+  TimescaleDB-Schritte einzeln in Savepoints; Kompression der Rohdaten nach
   7 Tagen; Stundenaggregat `measurements_hourly` (Mittel, Minimum, Maximum,
   Anteile für Bezug und Einspeisung), das über die Aufbewahrung der Rohdaten
   hinaus bleibt.
@@ -143,6 +146,7 @@ Datenbank neuer als das Programm, meldet der Start das und arbeitet weiter.
 
 ### Stromausfall-Versuche
 
+Am Test-Stack (TimescaleDB pg16, Demo-Anlage, Takt 10 s), jeweils mit
 `docker kill -s KILL`, also ohne Gelegenheit zum Aufräumen.
 
 | Versuch | Ergebnis |
@@ -151,6 +155,7 @@ Datenbank neuer als das Programm, meldet der Start das und arbeitet weiter.
 | Anwendung abgeschossen und neu gestartet | 5 Geräte, 1 Konto, 8 Einstellungsabschnitte unverändert. |
 | Beide gleichzeitig abgeschossen (Stromausfall) | PostgreSQL: `database system was interrupted … redo done … ready`. Anwendung wartete und startete ohne Neustart-Schleife. Konfiguration vollständig, Schema-Stand 0005, größter Abstand im Verlauf 11 s, kein Duplikat. |
 | Datenbank-Volume gelöscht | Beim Start automatisch eingespielt: 5 Geräte, Konto, Einstellungen, dazu 52 Stundenwerte und 11 Ereignisse aus der Datensicherung. Die Anmeldung mit dem bisherigen Token blieb gültig. |
+| Reines PostgreSQL 16 ohne TimescaleDB | Startet, legt das Schema an, schreibt Messwerte. Das bisherige Image bricht hier ab. |
 | Bestehende Datenbank ohne Alembic-Stand | Sicherung `pre-migration-base-to-0005-…json` geschrieben, Revisionen 0001–0005 gelaufen, Hypertable, Kompression und Stundenwerte eingerichtet. |
 
 **Grenzen (nicht behebbar oder bewusst):**
@@ -290,6 +295,7 @@ Tests abgedeckt und wurde nicht Zeile für Zeile neu geprüft.
 - Docker-Healthcheck nutzt `/api/system/ready`.
 
 **Geprüft:** 2489 Backend-Tests grün, davon 13 neu
+(`tests/test_operations.py`). Am Test-Stack mit TimescaleDB: Statistik über
 Rohdaten und Stundenwerte, Tagesbilanz, CSV, Protokoll, ZIP-Export (keine
 Klarnamen, keine Adressen), Healthcheck.
 

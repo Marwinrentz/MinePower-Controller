@@ -1,3 +1,4 @@
+"""Umzug von PostgreSQL/TimescaleDB nach SQLite (seit 3.6).
 
 Bis 3.5 lagen alle Daten in einem eigenen Datenbank-Container
 (``timescale/timescaledb``). Seit 3.6 nutzt MinePower eine eingebaute
@@ -167,11 +168,13 @@ async def import_config() -> bool:
 
 
 async def _copy_hourly(src_session) -> int:
+    """Stundenwerte aus dem TimescaleDB-Aggregat übernehmen (reichen weiter
     zurück als die Rohdaten)."""
     try:
         result = await src_session.stream(text(
             "SELECT bucket, source, field, avg_value, min_value, max_value, avg_pos, avg_neg, "
             "samples, first_time, last_time FROM measurements_hourly ORDER BY bucket"))
+    except Exception:  # noqa: BLE001 – ohne TimescaleDB gibt es kein Aggregat
         await src_session.rollback()
         return 0
     table = HourlyValue.__table__

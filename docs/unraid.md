@@ -75,6 +75,7 @@ Der Umzug liest die alte Datenbank nur, er verändert sie nicht. Zurück zu
 3.5 geht mit dem alten Image und unverändertem db-Container.
 
 Wer bei PostgreSQL bleiben will: `KEEP_POSTGRES=true` setzen. Dann arbeitet
+MinePower wie bisher auf PostgreSQL (mit TimescaleDB, wenn vorhanden).
 
 ## Nach einem Ausfall
 
