@@ -311,6 +311,39 @@ def tube(points, r, m, cyclic=False, name="tube"):
     return o
 
 
+def poly_decal(target, plane, poly, at, m, offset=0.04, thick=0.05, name="pdecal", step=0.35, cuts=2):
+    """Aufkleber mit beliebigem Umriss (poly in (u, v) der Ebene) auf gekrümmter Fläche.
+    plane 'x': (y=u, z=v) bei x=at; 'y': (x=u, z=v) bei y=at; 'z': (x=u, y=v) bei z=at."""
+    bm = bmesh.new()
+    def P3(u, v):
+        return V(at, u, v) if plane == "x" else V(u, at, v) if plane == "y" else V(u, v, at)
+    vs = []
+    for i in range(len(poly)):
+        (u0, v0), (u1, v1) = poly[i], poly[(i + 1) % len(poly)]
+        n = max(1, int(math.hypot(u1 - u0, v1 - v0) / step))
+        for k in range(n):
+            t = k / n
+            vs.append(bm.verts.new(P3(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t)))
+    bm.faces.new(vs)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+    for _ in range(cuts):
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
+    o = obj_from_bm(bm, name, [m], smooth=True, closed=False)
+    sw = add_mod(o, "SHRINKWRAP", target=target, offset=offset)
+    sw.wrap_method = "PROJECT"
+    if plane == "x":
+        sw.use_project_y = True
+    elif plane == "y":
+        sw.use_project_x = True
+    else:
+        sw.use_project_z = True
+    sw.use_negative_direction = True
+    sw.use_positive_direction = True
+    if thick:
+        add_mod(o, "SOLIDIFY", thickness=thick, offset=1.0)
+    return o
+
+
 def save_anchors(extra: dict):
     from bpy_extras.object_utils import world_to_camera_view
     sc = bpy.context.scene
@@ -404,103 +437,154 @@ def arc(cx, cz, r, a0, a1, n=18):
 
 # ------------------------------------------------------------------- Auto
 #
-# Vorbild ist das Auto aus der Übersicht (FlowArt): kompakter Wagen mit
-# flachem Unterbau, Glaskabine mit weißem Dach und weißen Säulen, schräger
-# Frontscheibe, gelben Scheinwerfern, Ladedose vorn rechts und Ladestand als
-# Leiste auf dem Dach. Hier als echte Körper mit runden Kanten.
+# Neutrales, flaches E-Crossover: lange flache Haube, schräge Frontscheibe,
+# fließendes Dach (Fastback), runde Flanken. Als Loft aus Querschnitten mit
+# Subdivision – keine harten Kanten. Fenster als Materialbereiche im Netz.
+
+def _smooth(x, pts):
+    """Stückweise lineare Interpolation über (x, wert)-Paare (absteigend sortiert egal)."""
+    pts = sorted(pts)
+    if x <= pts[0][0]:
+        return pts[0][1]
+    for (x0, v0), (x1, v1) in zip(pts, pts[1:]):
+        if x <= x1:
+            t = (x - x0) / (x1 - x0)
+            t = t * t * (3 - 2 * t)
+            return v0 + (v1 - v0) * t
+    return pts[-1][1]
+
+
+CAR_PROFILE = {
+    # Unterkante
+    "zb": [(-19.4, 3.2), (-18.0, 2.0), (17.6, 2.0), (19.4, 3.0)],
+    # Schulter/Gürtellinie (vorn = Haube)
+    "belt": [(-19.6, 7.6), (-18.6, 8.9), (-12.0, 9.3), (4.0, 9.1), (8.0, 8.7), (14.0, 7.7), (18.4, 6.9), (19.6, 5.6)],
+    # Dach (nur wo > Gürtel + 0.4 ist Glashaus)
+    "roof": [(-19.6, 7.7), (-18.4, 9.2), (-15.0, 11.7), (-10.0, 13.1), (-7.5, 13.3), (1.5, 13.3), (3.6, 12.6),
+             (6.0, 10.4), (8.2, 8.8), (19.6, 5.7)],
+    # halbe Breite
+    "w": [(-19.6, 6.6), (-18.2, 7.7), (-15.0, 8.1), (15.0, 8.1), (18.4, 7.6), (19.6, 6.4)],
+}
+
 
 def car(lights_on: bool, roof_slot: bool = True):
     C = L["car"]
     OFF[:] = [C["o"][0], C["o"][1], 0]
-    w, R, AR = C["w"], C["wheelR"], C["archR"]
-    az = R
+    R, AR, az = C["wheelR"], C["archR"], C["wheelR"]
     rx, fx = C["wheels"]
-    paint = mat("paint", "#f6f7f9", rough=0.2, coat=1.0)
-    paint_r = mat("paint_r", "#f6f7f9", rough=0.2, coat=1.0)
-    glass = mat("glass", "#2c3542", rough=0.05, coat=1.0)
+    paint = mat("paint", "#eef1f5", rough=0.2, coat=1.0)
+    glass = mat("glass", "#1a2029", rough=0.04, coat=1.0)
     dark = mat("trim", "#1d2229", rough=0.45)
-    zb = 2.6
-    # Unterbau: runder Quader, Radläufe per Boolean, gewichtete Normalen -> glatte, ebene Flanken
-    body = rbox(-21.4, -w, zb, 42.8, 2 * w, 11.4 - zb, paint, bevel=2.4, segs=8, name="body")
-    for mo in list(body.modifiers):
-        if mo.type == "WEIGHTED_NORMAL":
-            body.modifiers.remove(mo)
+    xs = [-19.6 + i * 0.7 for i in range(57)]
+    if xs[-1] < 19.6:
+        xs.append(19.6)
+    bm = bmesh.new()
+    rings, info = [], []
+    for x in xs:
+        zb = _smooth(x, CAR_PROFILE["zb"])
+        belt = _smooth(x, CAR_PROFILE["belt"])
+        roof = max(_smooth(x, CAR_PROFILE["roof"]), belt + 0.05)
+        w = _smooth(x, CAR_PROFILE["w"])
+        gh = roof - belt
+        wr = w * 0.74
+        def half(sg):
+            return [
+                (x, sg * w * 0.86, zb), (x, sg * w * 0.98, zb + 0.9), (x, sg * w, zb + 2.4),
+                (x, sg * w, belt - 1.6), (x, sg * w * 0.985, belt - 0.4), (x, sg * (w * 0.93), belt + 0.1),
+                (x, sg * (w * 0.9 - (w * 0.9 - wr) * 0.45), belt + gh * 0.5),
+                (x, sg * wr, roof - min(0.6, gh * 0.3)), (x, sg * wr * 0.6, roof),
+            ]
+        pts = half(-1) + list(reversed(half(1)))
+        rings.append([bm.verts.new(V(*p)) for p in pts])
+        info.append((x, gh))
+    n = len(rings[0])
+    # Indizes der Seitenfenster-Bänder (zwischen Punkt 5→6→7) und des Daches
+    side_win = {5, 6, n - 8, n - 7}
+    top = {8, n - 10, n - 9}  # Dachfläche (zwischen den beiden Dachpunkten)
+    for i in range(len(rings) - 1):
+        xa, gha = info[i]
+        xb, ghb = info[i + 1]
+        xm = (xa + xb) / 2
+        gh = min(gha, ghb)
+        for k in range(n):
+            k2 = (k + 1) % n
+            f = bm.faces.new((rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k]))
+            f.material_index = 0
+            if k == n - 1:
+                f.material_index = 2  # Unterboden
+            elif gh > 1.6:
+                windshield = 3.4 < xm < 8.0
+                rearwin = -18.6 < xm < -15.4
+                pillar = -4.6 < xm < -3.2 or xm < -15.4 or xm > 3.6
+                if k in side_win and not pillar:
+                    f.material_index = 1
+                elif k in (7, 8, n - 9, n - 8) and (windshield or rearwin):
+                    f.material_index = 1
+                elif k in (7, n - 9) and not pillar and not windshield:
+                    f.material_index = 1
+    bm.faces.new(rings[0])
+    bm.faces.new(list(reversed(rings[-1])))
+    body = obj_from_bm(bm, "body", [paint, glass, mat("under", "#15181c", rough=0.9)], smooth=True)
+    add_mod(body, "SUBSURF", levels=2, render_levels=3)
     for wx in (rx, fx):
-        cut = cyl_axis("y", (wx, az), -w - 2, AR, 2 * w + 4, dark, bevel=0, verts=96, name="archcut")
+        cut = cyl_axis("y", (wx, az), -12, AR, 24, dark, bevel=0, verts=96, name="archcut")
         cut.hide_render = True
         cut.display_type = "WIRE"
         bo = add_mod(body, "BOOLEAN", operation="DIFFERENCE", solver="EXACT")
         bo.object = cut
-    add_mod(body, "WEIGHTED_NORMAL", keep_sharp=True, weight=100, mode="FACE_AREA")
-    # dunkle Schwellerleiste und Stoßfänger unten rundum
-    for sy in (w - 0.25, -w - 0.25):
-        rbox(rx + AR + 0.3, sy, zb + 0.1, fx - rx - 2 * AR - 0.6, 0.5, 1.4, dark, bevel=0.4, name="sill")
-        rbox(fx + AR + 0.3, sy, zb + 0.1, 21.0 - fx - AR - 0.6, 0.5, 1.4, dark, bevel=0.4, name="bumpF")
-        rbox(-21.0 + 0.3, sy, zb + 0.1, rx - AR + 21.0 - 0.6, 0.5, 1.4, dark, bevel=0.4, name="bumpR")
-    # Kabine: Glas rundum, schräge Frontscheibe
-    cab = [(10.6, 11.0), (3.4, 18.0), (-13.4, 18.0), (-14.6, 11.0)]
-    profile_body(cab, -w + 1.0, w - 1.0, glass, bevel=0.9, segs=6, taper=lambda z: 1 - 0.07 * max(0, (z - 11) / 7),
-                 name="cabin")
-    # Weißes Dach, etwas überstehend
-    roof = [(3.9, 17.7), (3.2, 18.7), (-13.6, 18.7), (-14.0, 17.7)]
-    profile_body(roof, -w + 1.2, w - 1.2, paint, bevel=0.45, segs=5, name="roof")
-    # Säulen (weiß): C hinten, B Mitte, A entlang der Scheibenkante
-    for sg in (1, -1):
-        yo = (w - 1.0 - 0.45) if sg > 0 else (-w + 1.0 - 0.05)
-        rbox(-14.4, yo - 0.05 * sg, 11.0, 2.3, 0.6, 7.2, paint, bevel=0.25, name="cpillar")
-        rbox(-5.0, yo - 0.05 * sg, 11.0, 1.4, 0.6, 7.2, paint, bevel=0.25, name="bpillar")
-        ya = (w - 1.15) if sg > 0 else (-w + 1.15)
-        tube([(10.4, ya, 11.1), (3.5, ya, 17.9)], 0.42, paint, name="apillar")
-    # Räder
+        cyl_axis("y", (wx, az), -7.2, AR - 0.05, 14.4, mat("arch", "#121418", rough=0.9), bevel=0, name="liner")
+    # Räder (Aero-Felgen)
     tire = mat("tire", "#1d2025", rough=0.8)
-    rim = mat("rim", "#c3c9d1", rough=0.22, metal=0.8)
-    rim_d = mat("rimdark", "#5a636e", rough=0.4, metal=0.4)
+    rim = mat("rim", "#bfc6ce", rough=0.25, metal=0.8)
+    rim_d = mat("rimdark", "#3a414a", rough=0.4, metal=0.4)
+    wy = 8.1
     for wx in (rx, fx):
         for side in (1, -1):
-            width = 2.6
-            y0 = w - 0.15 - width if side == 1 else -w + 0.15
-            cyl_axis("y", (wx, az), y0, R, width, tire, bevel=0.9, verts=96, name="tire")
+            width = 2.4
+            y0 = wy - 0.5 - width if side == 1 else -wy + 0.5
+            cyl_axis("y", (wx, az), y0, R, width, tire, bevel=0.85, verts=96, name="tire")
             if side == 1:
                 face = y0 + width
-                cyl_axis("y", (wx, az), face - 0.12, R * 0.62, 0.2, rim, bevel=0.12, name="rim")
-                cyl_axis("y", (wx, az), face - 0.02, R * 0.22, 0.14, rim_d, bevel=0.05, name="hub")
+                cyl_axis("y", (wx, az), face - 0.15, R * 0.7, 0.22, rim, bevel=0.15, name="rim")
                 for k in range(5):
                     a = k / 5 * 2 * math.pi + 0.3
-                    cyl_axis("y", (wx + math.cos(a) * R * 0.4, az + math.sin(a) * R * 0.4), face, R * 0.1, 0.1,
-                             rim_d, bevel=0, verts=20, name="bolt")
-        cyl_axis("y", (wx, az), -w + 0.4, AR - 0.1, 2 * w - 0.8, mat("arch", "#121418", rough=0.9), bevel=0,
-                 name="archliner")
-    # Front (Ebene x = 21): gelbe Scheinwerfer, Kühlergrill, Ladedose rechts
-    lamp = mat("lamp_on" if lights_on else "lamp_off", "#f3cf5a" if lights_on else "#e3d6a6", rough=0.15,
-               emit="#ffcf3a" if lights_on else None, emit_strength=0.7 if lights_on else 0)
-    for ys in (-6.2, 2.4):
-        rbox(21.15, ys - 0.25, 7.7, 0.5, 4.3, 2.0, dark, bevel=0.35, name="headhouse")
-        rbox(21.35, ys, 7.95, 0.45, 3.8, 1.5, lamp, bevel=0.3, name="head")
-    rbox(21.1, -2.4, 4.6, 0.5, 4.0, 1.6, dark, bevel=0.35, name="grille")
-    rbox(20.8, -8.0, 2.8, 0.9, 16.0, 1.0, dark, bevel=0.35, name="bumper")
-    px, py, pz = C["port"]
-    rbox(px - 0.5, py - 1.0, pz - 0.8, 0.6, 2.0, 1.6, mat("port", "#4b5563", rough=0.35), bevel=0.3, name="port")
-    # Seite: Türfugen, Griffe, Spiegel, Rückleuchte
-    seam = mat("seam", "#b5bdc7", rough=0.5)
-    for sx in (-4.4, 6.0):
-        rbox(sx - 0.06, w - 0.02, 4.0, 0.12, 0.1, 7.0, seam, bevel=0, name="seam")
-    for hx in (-12.0, -1.2):
-        rbox(hx, w - 0.1, 9.2, 2.4, 0.3, 0.45, seam, bevel=0.12, name="handle")
-    for sg in (1, -1):
-        y0m = w - 0.6 if sg > 0 else -w - 1.6
-        rbox(6.6, y0m, 11.0, 2.0, 2.2, 1.6, paint, bevel=0.55, name="mirror")
+                    tube([(wx + math.cos(a) * R * 0.18, face + 0.1, az + math.sin(a) * R * 0.18),
+                          (wx + math.cos(a + 0.5) * R * 0.62, face + 0.1, az + math.sin(a + 0.5) * R * 0.62)],
+                         0.22, rim_d, name="spoke")
+                cyl_axis("y", (wx, az), face - 0.02, R * 0.16, 0.16, rim_d, bevel=0.04, name="hub")
+    # Front: schmales Lichtband auf der Haubenkante, Einlass unten
+    lamp = mat("lamp_on" if lights_on else "lamp_off", "#f4f7fb" if lights_on else "#c6ccd3", rough=0.15,
+               emit="#eaf2ff" if lights_on else None, emit_strength=5.0 if lights_on else 0)
+    poly_decal(body, "x", [(-6.2, 6.0), (6.2, 6.0), (6.0, 6.45), (-6.0, 6.45)], 30, lamp, offset=0.04, name="head")
+    poly_decal(body, "x", [(-4.8, 3.0), (4.8, 3.0), (4.4, 4.0), (-4.4, 4.0)], 30, dark, offset=0.03, name="intake")
     rear = mat("rear_on" if lights_on else "rear_off", "#e5484d" if lights_on else "#9b3a3e", rough=0.25,
-               emit="#ff3b3b" if lights_on else None, emit_strength=0.8 if lights_on else 0)
-    rbox(-19.8, w - 0.15, 8.6, 2.8, 0.35, 1.4, rear, bevel=0.3, name="tailL")
-    # Ladestands-Leiste auf dem Dach (Holdout) mit dunklem Rand
-    S = C["roofStrip"]
-    if not roof_slot:
-        OFF[:] = [0, 0, 0]
-        return
-    rbox(S["x0"] - 0.45, S["y0"] - 0.45, S["z"] - 0.3, S["x1"] - S["x0"] + 0.9, S["y1"] - S["y0"] + 0.9, 0.38, dark,
-         bevel=0.3, name="roofslot")
-    rbox(S["x0"], S["y0"], S["z"] + 0.06, S["x1"] - S["x0"], S["y1"] - S["y0"], 0.05, holdout(), bevel=0,
-         name="roofstrip")
+               emit="#ff3b3b" if lights_on else None, emit_strength=1.0 if lights_on else 0)
+    poly_decal(body, "y", [(-19.5, 7.9), (-17.0, 8.3), (-17.0, 8.75), (-19.5, 8.5)], 30, rear, offset=0.04,
+               name="tail")
+    # Dunkle Schwellerleiste und Radlaufleisten
+    poly_decal(body, "y", [(rx + AR + 0.2, 2.2), (fx - AR - 0.2, 2.2), (fx - AR - 0.2, 3.4), (rx + AR + 0.2, 3.4)], 30,
+               dark, offset=0.03, name="sill")
+    # Türfugen, Griffe (bündig), Spiegel
+    seam = mat("seam", "#b0b8c2", rough=0.5)
+    for sx in (-4.0, 4.4):
+        poly_decal(body, "y", [(sx - 0.05, 3.6), (sx + 0.05, 3.6), (sx + 0.05, 9.0), (sx - 0.05, 9.0)], 30, seam,
+                   offset=0.02, name="seam", step=0.25, cuts=1)
+    for hx in (-10.0, 0.4):
+        poly_decal(body, "y", [(hx, 8.0), (hx + 1.8, 8.0), (hx + 1.8, 8.3), (hx, 8.3)], 30, seam, offset=0.03,
+                   name="handle", step=0.2, cuts=1)
+    for sg in (1, -1):
+        y0m = 7.6 if sg > 0 else -9.2
+        rbox(5.0, y0m, 9.2, 1.9, 1.6, 1.1, paint, bevel=0.5, name="mirror")
+    # Ladeklappe hinten links
+    px, pz = C["port"][0], C["port"][2]
+    poly_decal(body, "y", [(px - 0.75, pz - 0.55), (px + 0.75, pz - 0.55), (px + 0.75, pz + 0.55), (px - 0.75, pz + 0.55)],
+               30, mat("port", "#4b5563", rough=0.35), offset=0.04, name="port", step=0.2, cuts=1)
+    if roof_slot:
+        S = C["roofStrip"]
+        rbox(S["x0"] - 0.45, S["y0"] - 0.45, S["z"] - 0.6, S["x1"] - S["x0"] + 0.9, S["y1"] - S["y0"] + 0.9, 0.62, dark,
+             bevel=0.25, name="roofslot")
+        rbox(S["x0"], S["y0"], S["z"] + 0.03, S["x1"] - S["x0"], S["y1"] - S["y0"], 0.04, holdout(), bevel=0,
+             name="roofstrip")
     OFF[:] = [0, 0, 0]
 
 
@@ -521,32 +605,32 @@ def garage():
     rbox(x0, ex - 1.2, 0.3, 1.2, 1.2, h, beam, bevel=0.2, name="post2")
     rbox(x0, y0, h - 0.3, ex - x0, 1.2, 1.2, beam, bevel=0.2, name="beamB")
     rbox(x0, y0, h - 0.3, 1.2, ex - y0, 1.2, beam, bevel=0.2, name="beamA")
-    rbox(ex - 1.2, y0, h - 0.3, 1.2, 14, 1.2, beam, bevel=0.2, name="beamR")
-    rbox(-24, y0 + wt, h - 3.0, 30, 0.5, 0.7, mat("walllight", "#ffffff", rough=0.3, emit="#fff6e5",
+    rbox(-18, y0 + wt, h - 3.0, 30, 0.5, 0.7, mat("walllight", "#ffffff", rough=0.3, emit="#fff6e5",
                                                   emit_strength=2.5), bevel=0.2, name="lightbar")
-    # Regal mit Kisten an der linken Wand hinten
+    # Regal mit Kisten an der hinteren Wand rechts
     shelf = mat("shelf", "#9a7650", rough=0.6)
-    rbox(x0 + wt, -22, 13, 3.4, 12, 0.5, shelf, bevel=0.1, name="shelf")
-    for i, (by, col) in enumerate(((-21, "#5b8fd1"), (-16.8, "#e7a33b"), (-13.2, "#7a8794"))):
-        rbox(x0 + wt + 0.3, by, 13.5, 2.8, 3.2, 2.6 + (i % 2) * 0.8, mat(f"crate{i}", col, rough=0.6), bevel=0.25,
+    rbox(8, y0 + wt, 12, 14, 3.4, 0.5, shelf, bevel=0.1, name="shelf")
+    for i, (bx, col) in enumerate(((9, "#5b8fd1"), (13.4, "#e7a33b"), (17.4, "#7a8794"))):
+        rbox(bx, y0 + wt + 0.3, 12.5, 3.4, 2.8, 2.6 + (i % 2) * 0.8, mat(f"crate{i}", col, rough=0.6), bevel=0.25,
              name="crate")
-    # Stellplatz-Markierung
     line = mat("floorline", "#f3c64b", rough=0.6)
-    for yy in (-12.2, 12.2):
-        rbox(-24, yy - 0.35, 0.36, 48, 0.7, 0.04, line, bevel=0, name="line")
+    oy = L["car"]["o"][1]
+    for yy in (oy - 11.2, oy + 11.2):
+        rbox(-22, yy - 0.35, 0.36, 44, 0.7, 0.04, line, bevel=0, name="line")
 
 
 def wallbox():
+    """Wallbox an der linken Garagenwand (Ebene x = const, Front zeigt nach +x)."""
     B = L["wallbox"]
     white = mat("wbwhite", "#f6f7f9", rough=0.25, coat=0.5)
     dark = mat("wbdark", "#161a20", rough=0.2)
-    x0, x1, y0, d, z0, z1 = B["x0"], B["x1"], B["y0"], B["d"], B["z0"], B["z1"]
-    rbox(x0, y0, z0, x1 - x0, d, z1 - z0, white, bevel=1.0, segs=6, name="wb")
+    x0, d, y0, w, z0, h = B["x0"], B["d"], B["y0"], B["w"], B["z0"], B["h"]
+    rbox(x0, y0, z0, d, w, h, white, bevel=0.9, segs=6, name="wb")
     D = B["disp"]
-    rbox(D["x0"], y0 + d - 0.1, D["z0"], D["x1"] - D["x0"], 0.22, D["z1"] - D["z0"], dark, bevel=0.15, name="wbdisp")
-    rbox((x0 + x1) / 2 - 1.0, y0 + d - 0.1, z1 - 2.6, 2.0, 0.22, 0.4,
+    rbox(x0 + d - 0.1, D["y0"], D["z0"], 0.22, D["y1"] - D["y0"], D["z1"] - D["z0"], dark, bevel=0.15, name="wbdisp")
+    rbox(x0 + d - 0.1, y0 + w / 2 - 0.9, z0 + h - 2.0, 0.2, 1.8, 0.35,
          mat("wbled", "#9be7b0", rough=0.3, emit="#5fd37a", emit_strength=1.0), bevel=0.1, name="wbled")
-    rbox((x0 + x1) / 2 - 0.9, y0 + d - 0.5, z0 - 0.6, 1.8, 0.9, 0.9, dark, bevel=0.3, name="wbgland")
+    rbox(x0 + d - 0.7, y0 + w / 2 - 0.9, z0 - 0.5, 0.9, 1.8, 0.8, dark, bevel=0.3, name="wbgland")
 
 
 def scene_car(variant: str):
@@ -557,14 +641,11 @@ def scene_car(variant: str):
     B = L["wallbox"]
     if variant != "empty":
         car(lights_on=variant == "on")
-        bezier(L["carCable"], 0.45, cable, name="cable")
-        e = L["carCable"][-1]
-        rbox(e[0] - 0.2, e[1] - 0.6, e[2] - 0.6, 1.4, 1.2, 1.2, mat("plug", "#2a2f36", rough=0.4), bevel=0.35,
-             name="plug")
+        bezier(L["carCable"], 0.42, cable, name="cable")
     else:
-        cx = (B["x0"] + B["x1"]) / 2
-        bezier([[cx, B["y0"] + B["d"] - 0.2, B["z0"] - 0.4], [cx - 2.5, B["y0"] + 5, 2.0], [cx + 3.5, B["y0"] + 5, 2.0],
-                [B["x1"] - 0.3, B["y0"] + B["d"] + 0.3, B["z0"] + 1.0]], 0.45, cable, name="cable")
+        bezier([[B["x0"] + 1.8, B["y0"] + B["w"] / 2, B["z0"] - 0.2], [B["x0"] + 3.4, B["y0"] + 2.5, 2.5],
+                [B["x0"] + 3.6, B["y0"] + 7.0, 2.5], [B["x0"] + 2.2, B["y0"] + B["w"] + 0.4, B["z0"] + 0.6]],
+               0.42, cable, name="cable")
     C = L["car"]
     S = C["roofStrip"]
     save_anchors({"port": tuple(C["port"]), "roof0": (S["x0"], S["y0"], S["z"])})
