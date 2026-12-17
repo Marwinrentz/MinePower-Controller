@@ -4,7 +4,7 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
-## 3.8.0 (unveröffentlicht)
+## 3.7.1 (2026-12-17)
 
 ### Geändert
 - Batterie-Seite im selben Aufbau wie Warmwasser: Bild links, große %-Anzeige mit Reserve-Markierung rechts
