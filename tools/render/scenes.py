@@ -342,7 +342,7 @@ def car(lights_on: bool):
         cyl_y(wx, -8.6, 4.25, 5.0, 17.2, under, bevel=0, name="arch")
     # Räder
     tire = mat("tire", "#1d1f23", rough=0.85)
-    rim = mat("rim", "#c3c9d0", rough=0.25, metal=1.0)
+    rim = mat("rim", "#d5dae0", rough=0.3, metal=0.0, coat=0.6)
     rim_dark = mat("rimdark", "#4b525b", rough=0.4, metal=0.6)
     for wx in (-13.0, 13.4):
         for side in (1, -1):
@@ -365,7 +365,8 @@ def car(lights_on: bool):
     rear = mat("rear_on" if lights_on else "rear_off", "#e5484d" if lights_on else "#8f3438", rough=0.3,
                emit="#ff3b3b" if lights_on else None, emit_strength=3.0 if lights_on else 0)
     # Lichtband über die ganze Front, knapp vor der (geglätteten) Haube
-    rbox(21.1, -6.6, 6.55, 1.25, 13.2, 0.45, lamp, bevel=0.2, name="head")
+    rbox(20.6, -6.4, 6.2, 1.9, 12.8, 0.55, lamp, bevel=0.2, name="head")
+    rbox(20.9, -5.0, 3.6, 1.7, 10.0, 1.3, mat("grille", "#2a2f36", rough=0.5), bevel=0.4, name="grille")
     rbox(-23.0, -7.6, 8.3, 0.9, 15.2, 0.55, rear, bevel=0.2, name="tail")
     # Schweller-Leiste für den Ladestand (dunkel, Füllung kommt live)
     rbox(-8.4, 8.55, 3.95, 17.0, 0.45, 1.15, mat("slot", "#23272d", rough=0.5), bevel=0.15, name="slot")
@@ -483,13 +484,24 @@ def scene_heatpump():
 
 def scene_climate():
     T, H = 27, 31
-    wall_a = mat("wallA", "#e3dccf", rough=0.85)
-    wall_b = mat("wallB", "#ebe5da", rough=0.85)
-    floor = mat("floor", "#d9c4a0", rough=0.5)
+    wall_a = mat("wallA", "#cfd6de", rough=0.85)
+    wall_b = mat("wallB", "#dde2e8", rough=0.85)
+    floor = mat("floor", "#c89f6e", rough=0.45)
     tile()
     rbox(-T, -T, 0, 2 * T, 2 * T, 0.4, floor, bevel=0.2, name="floor")
     # Teppich, damit der Raum nicht leer wirkt
-    rbox(-6, -4, 0.4, 22, 16, 0.25, mat("rug", "#c9d3df", rough=0.9), bevel=0.2, name="rug")
+    rbox(-8, -6, 0.4, 24, 18, 0.3, mat("rug", "#eef0f2", rough=0.95), bevel=0.25, name="rug")
+    # Sessel, damit man die Größe des Raums einschätzen kann
+    chair = mat("chair", "#5b6b7d", rough=0.7)
+    rbox(4, 6, 0.7, 9, 9, 4.2, chair, bevel=1.0, name="seat")
+    rbox(4, 6, 0.7, 2.6, 9, 9.5, chair, bevel=1.0, name="back")
+    rbox(4, 6, 0.7, 9, 2.2, 6.5, chair, bevel=0.9, name="armL")
+    rbox(4, 12.8, 0.7, 9, 2.2, 6.5, chair, bevel=0.9, name="armR")
+    pot = mat("pot", "#e9e4dc", rough=0.5)
+    leaf = mat("leaf", "#5f9b55", rough=0.6)
+    cyl_z(-20, 18, 0.4, 2.8, 5, pot, bevel=0.4, name="pot")
+    for i, (dx, dy, h) in enumerate(((0, 0, 9), (1.2, 0.8, 7), (-1, 1, 7.5), (0.6, -1.2, 6.5))):
+        cyl_z(-20 + dx, 18 + dy, 5, 1.2, h, leaf, bevel=0.5, verts=24, name=f"leaf{i}")
     plank = mat("plank", "#d6c19b", rough=0.6)
     for y in (-15, -3, 9, 21):
         rbox(-T, y - 0.08, 0, 2 * T, 0.16, 0.03, plank, bevel=0, name="plank")
