@@ -197,6 +197,17 @@ STATS = {"range": "24h", "pv_kwh": 38.4, "grid_import_kwh": 6.2, "grid_export_kw
          "wasted_kwh": 1.4, "wasted_pct": 3.6, "wasted_value_eur": 0.42}
 
 
+def tibber_prices() -> dict:
+    """36 h Stundenpreise ab Mitternacht (Tagesgang mit günstiger Mittagszeit)."""
+    start = datetime.fromisoformat(f"{DAY}T00:00:00+02:00")
+    prices = []
+    for h in range(36):
+        hh = h % 24
+        ct = 27 + 6 * math.sin((hh - 13) / 24 * 2 * math.pi) - (9 if 11 <= hh <= 15 else 0)
+        prices.append({"start": (start + timedelta(hours=h)).isoformat(), "minutes": 60, "price_ct": round(ct, 2)})
+    return {"provider": "tibber", "current_ct": 21.3, "cheap_limit_ct": 20.0, "prices": prices}
+
+
 class Mock:
     def __init__(self, page, name: str = "sun", theme: str | None = None, freeze_time: bool = True,
                  unseen: bool = False):
@@ -204,6 +215,7 @@ class Mock:
         self.unseen = unseen
         self.tokens: list[dict] = [{"id": 1, "name": "Claude Desktop", "prefix": "mp_Qx7k", "role": "user",
                                      "created_at": NOON, "last_used_at": NOON}]
+        self.name = name
         self.snapshot = scenario(name)
         self.writes: list[tuple[str, str, object]] = []
         self.sockets: list = []
@@ -250,6 +262,8 @@ class Mock:
             return route.fulfill(json=_history(fields, hours))
         if path == "statistics":
             return route.fulfill(json=STATS)
+        if path == "statistics/tariff" and self.name == "tibber":
+            return route.fulfill(json=tibber_prices())
         if path == "mcp/tokens":
             return route.fulfill(json=self.tokens)
         if path == "mcp/tools":
