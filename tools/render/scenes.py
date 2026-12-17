@@ -470,16 +470,13 @@ def car(lights_on: bool):
                              rim_d, bevel=0, verts=20, name="bolt")
         cyl_axis("y", (wx, az), -w + 0.4, AR - 0.1, 2 * w - 0.8, mat("arch", "#121418", rough=0.9), bevel=0,
                  name="archliner")
-        s2 = math.asin(max(-1.0, min(1.0, (az - zb - 1.6) / (AR + 0.25))))
-        tube([(wx + (AR + 0.25) * math.cos(t), w - 0.05, az + (AR + 0.25) * math.sin(t))
-              for t in [math.pi + s2 + (-math.pi - 2 * s2) * i / 40 for i in range(41)]], 0.32, dark, name="archtrim")
     # Front (Ebene x = 21): gelbe Scheinwerfer, Kühlergrill, Ladedose rechts
     lamp = mat("lamp_on" if lights_on else "lamp_off", "#f3cf5a" if lights_on else "#e3d6a6", rough=0.15,
                emit="#ffcf3a" if lights_on else None, emit_strength=0.7 if lights_on else 0)
-    for ys in (-7.0, 2.8):
-        rbox(21.0, ys - 0.3, 7.6, 0.75, 4.8, 2.5, dark, bevel=0.45, name="headhouse")
-        rbox(21.35, ys, 7.9, 0.6, 4.2, 1.9, lamp, bevel=0.35, name="head")
-    rbox(21.0, -2.4, 4.4, 0.6, 4.8, 1.8, dark, bevel=0.35, name="grille")
+    for ys in (-6.2, 2.4):
+        rbox(21.15, ys - 0.25, 7.7, 0.5, 4.3, 2.0, dark, bevel=0.35, name="headhouse")
+        rbox(21.35, ys, 7.95, 0.45, 3.8, 1.5, lamp, bevel=0.3, name="head")
+    rbox(21.1, -2.4, 4.6, 0.5, 4.0, 1.6, dark, bevel=0.35, name="grille")
     rbox(20.8, -8.0, 2.8, 0.9, 16.0, 1.0, dark, bevel=0.35, name="bumper")
     px, py, pz = C["port"]
     rbox(px - 0.5, py - 1.0, pz - 0.8, 0.6, 2.0, 1.6, mat("port", "#4b5563", rough=0.35), bevel=0.3, name="port")
@@ -494,8 +491,7 @@ def car(lights_on: bool):
         rbox(6.6, y0m, 11.0, 2.0, 2.2, 1.6, paint, bevel=0.55, name="mirror")
     rear = mat("rear_on" if lights_on else "rear_off", "#e5484d" if lights_on else "#9b3a3e", rough=0.25,
                emit="#ff3b3b" if lights_on else None, emit_strength=0.8 if lights_on else 0)
-    rbox(-21.3, w - 2.6, 8.4, 2.6, 2.7, 1.6, rear, bevel=0.45, name="tailL")
-    rbox(-21.3, -w - 0.1, 8.4, 2.6, 2.7, 1.6, rear, bevel=0.45, name="tailR")
+    rbox(-19.8, w - 0.15, 8.6, 2.8, 0.35, 1.4, rear, bevel=0.3, name="tailL")
     # Ladestands-Leiste auf dem Dach (Holdout) mit dunklem Rand
     S = C["roofStrip"]
     rbox(S["x0"] - 0.45, S["y0"] - 0.45, S["z"] - 0.3, S["x1"] - S["x0"] + 0.9, S["y1"] - S["y0"] + 0.9, 0.38, dark,
