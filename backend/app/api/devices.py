@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,6 +53,47 @@ def _out(device: Device) -> DeviceOut:
     """Antwort mit maskierten Zugangsdaten (nie im Klartext ausliefern)."""
     out = DeviceOut.model_validate(device)
     return out.model_copy(update={"config": mask_config(device.driver_id, device.config or {})})
+
+
+@router.post("/discover")
+async def discover_devices(
+    request: Request,
+    body: dict | None = None,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    """Geräte im Heimnetz suchen (mDNS + Abfrage des /24-Netzes). Dauert
+    einige Sekunden. ``network`` (optional): IP oder Netz wie 192.168.1.0/24,
+    sonst das Netz, aus dem die Oberfläche aufgerufen wird."""
+    import ipaddress
+
+    from ..services import discovery
+
+    hint = str((body or {}).get("network") or "").strip()
+    if hint and discovery.network_for(hint) is None:
+        raise HTTPException(422, "Nur private Netze (z. B. 192.168.1.0/24)")
+    if not hint:
+        host = (request.headers.get("host") or "").rsplit(":", 1)[0].strip("[]")
+        for candidate in (host, request.client.host if request.client else ""):
+            try:
+                ip = ipaddress.ip_address(candidate)
+            except ValueError:
+                continue
+            if ip.version == 4 and ip.is_private and not ip.is_loopback \
+                    and ip not in ipaddress.ip_network("172.16.0.0/12"):
+                hint = candidate
+                break
+    configured: set[str] = set()
+    for dev in (await db.scalars(select(Device))).all():
+        cfg = dev.config or {}
+        for key in ("host", "url"):
+            value = str(cfg.get(key) or "")
+            if value:
+                configured.add(value.split("//", 1)[-1].split("/", 1)[0].rsplit(":", 1)[0])
+    try:
+        return await asyncio.wait_for(discovery.discover(hint or None, configured), timeout=60)
+    except asyncio.TimeoutError:
+        raise HTTPException(504, "Suche hat zu lange gedauert")
 
 
 @router.get("/limits")
