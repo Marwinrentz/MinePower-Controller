@@ -99,9 +99,9 @@ def reset():
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
     bg.inputs[0].default_value = hexcol("#f1f4f8")
-    bg.inputs[1].default_value = 0.55
+    bg.inputs[1].default_value = 0.42
     sun_d = bpy.data.lights.new("sun", "SUN")
-    sun_d.energy = 3.8
+    sun_d.energy = 3.2
     sun_d.angle = math.radians(10)
     sun = bpy.data.objects.new("sun", sun_d)
     sc.collection.objects.link(sun)
@@ -109,7 +109,7 @@ def reset():
     d = Vector((1.0, 0.35, 1.3)).normalized()  # Blender (y, x, z) – Richtung ZUR Sonne
     sun.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
     fill_d = bpy.data.lights.new("fill", "AREA")
-    fill_d.energy = 4500
+    fill_d.energy = 3500
     fill_d.size = 140
     fill = bpy.data.objects.new("fill", fill_d)
     sc.collection.objects.link(fill)
@@ -422,7 +422,7 @@ def car(lights_on: bool):
     poly += [(rx - AR * math.cos(s), zb)] + arc(rx, az, AR, math.pi + s, -s)[1:-1] + [(rx + AR * math.cos(s), zb)]
     poly += [(fx - AR * math.cos(s), zb)] + arc(fx, az, AR, math.pi + s, -s)[1:-1] + [(fx + AR * math.cos(s), zb)]
     # Reihenfolge so, dass die Unterkante von hinten nach vorn läuft
-    profile_body(poly, -w, w, paint, bevel=1.5, segs=7, name="body")
+    profile_body(poly, -w, w, paint, bevel=2.0, segs=8, name="body")
     # Glashaus (dunkel), schmaler nach oben
     gh = [(10.8, 9.6), (5.6, 14.9), (2.0, 15.7), (-10.5, 15.8), (-14.6, 15.0), (-19.0, 9.9)]
     profile_body(gh, -w + 0.7, w - 0.7, glass, bevel=1.1, segs=6, taper=lambda z: 1 - 0.16 * max(0, (z - 10) / 6),
@@ -489,10 +489,10 @@ def garage(with_car: bool):
     G = L["car"]["garage"]
     wt, h = G["wall"], G["h"]
     x0, y0 = G["x0"], G["y0"]
-    wall = mat("gwall", "#e7e9ec", rough=0.8)
-    wall2 = mat("gwall2", "#dcdfe3", rough=0.8)
+    wall = mat("gwall", "#dde0e4", rough=0.8)
+    wall2 = mat("gwall2", "#cfd3d8", rough=0.8)
     cap = mat("gcap", "#ffffff", rough=0.6)
-    conc = mat("gfloor", "#c9cdd2", rough=0.4, coat=0.2)
+    conc = mat("gfloor", "#a7adb4", rough=0.45, coat=0.15)
     # Boden der Garage (heller Estrich), Platte rundum sichtbar
     rbox(x0, y0, 0, -x0 + 26, -y0 + 26, 0.35, conc, bevel=0.2, name="gfloor")
     rbox(x0, y0 + wt, 0.3, wt, -y0 + 26 - wt, h, wall, bevel=0.2, name="wallA", top=cap)
