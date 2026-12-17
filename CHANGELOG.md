@@ -4,7 +4,7 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
-## 3.7.0 (unveröffentlicht)
+## 3.7.0 (2026-12-17)
 
 ### Neu
 - Große Temperaturanzeige bei Warmwasser, Wärmepumpe und Klima wie der Ladestand beim Auto: große Zahl, Leiste mit Ziel-Markierung, von weitem lesbar
