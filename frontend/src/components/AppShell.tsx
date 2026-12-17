@@ -13,7 +13,7 @@
  */
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { QuickActions } from "../pages/Dashboard";
+import { QuickBar } from "../pages/Dashboard";
 import { useI18n } from "../i18n";
 import { APP_VERSION, useServerVersion } from "../lib/useVersion";
 import { useAuth } from "../store/auth";
@@ -99,7 +99,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Sheet open={open} onClose={onClose} label={t("nav.more")} className="more-sheet">
       <section className="sheet-quick" aria-label={t("home.quick")}>
         <h2 className="sheet-title">{t("home.quick")}</h2>
-        <div className="sheet-quick-list"><QuickActions /></div>
+        <QuickBar />
       </section>
       <nav className="sheet-grid" aria-label={t("nav.more")}>
         {NAV.filter((n) => !n.primary).map((n) => (

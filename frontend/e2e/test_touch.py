@@ -26,16 +26,25 @@ def sheet_open(page) -> bool:
 # ---------------------------------------------------------------- Wischen
 
 def test_swiping_over_home_controls_triggers_nothing(phone):
-    """Übersicht: Schnellzugriff-Karten und die Daumenleiste unten
-    (Boost, Sofort laden, Auto aus) – Wischen löst nie etwas aus."""
+    """Übersicht: Schnellzugriff-Karten – Wischen löst nie etwas aus."""
     ph = phone()
     page = ph.open("/")
-    for sel in (".action-bar .btn >> nth=0", ".action-bar .btn >> nth=1", ".action-bar .btn >> nth=2",
-                ".quick-car .segment button >> nth=1", ".quick-water .btn.primary"):
+    for sel in (".quick-car .segment button >> nth=1", ".quick-water .btn.primary"):
         ph.swipe_over(page.locator(sel), 0, -160)
         ph.swipe_over(page.locator(sel), 6, 140)
     page.wait_for_timeout(500)
     assert page.locator(".msheet").count() == 0
+    assert ph.actions() == []
+
+
+def test_quick_actions_live_in_more_sheet(phone):
+    """Handy (3.8): Daumenleiste nicht über der Übersicht, sondern im Blatt „Mehr“."""
+    ph = phone()
+    page = ph.open("/")
+    assert page.locator(".action-bar").count() == 0
+    page.locator(".tab-more").click()
+    page.wait_for_selector(".msheet .action-bar")
+    assert page.locator(".msheet .action-bar .btn").count() == 3
     assert ph.actions() == []
 
 
@@ -128,10 +137,17 @@ def test_stepper_taps_are_collected_then_sent_once(phone):
 
 # ---------------------------------------------------------------- riskante Aktionen
 
+def open_quick_bar(ph, page):
+    """Daumenleiste liegt seit 3.8 im Blatt „Mehr“."""
+    ph.tap(page.locator(".tab-more"))
+    page.wait_for_selector(".msheet .action-bar")
+    return page.locator(".msheet .action-bar .btn")
+
+
 def test_boost_in_thumb_bar_needs_confirmation(phone):
     ph = phone()
     page = ph.open("/")
-    boost = page.locator(".action-bar .btn").nth(0)
+    boost = open_quick_bar(ph, page).nth(0)
     ph.tap(boost)
     assert page.locator(".confirm-title").inner_text() == "Boost starten?"
     assert device_actions(ph, "boost") == []
@@ -155,7 +171,7 @@ def test_boost_on_water_page_needs_confirmation(phone):
 def test_fast_charge_needs_confirmation(phone):
     ph = phone(scenario="car_asleep")
     page = ph.open("/")
-    ph.tap(page.locator(".action-bar .btn").nth(1))           # 'Sofort laden"
+    ph.tap(open_quick_bar(ph, page).nth(1))           # 'Sofort laden"
     assert page.locator(".confirm-title").is_visible()
     assert device_actions(ph, "fast") == []
     ph.tap(page.locator("[data-confirm=yes]"))

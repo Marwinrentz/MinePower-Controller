@@ -4,6 +4,15 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
+## 3.8.0 (unveröffentlicht)
+
+### Geändert
+- Batterie-Seite im selben Aufbau wie Warmwasser: Bild links, große %-Anzeige mit Reserve-Markierung rechts
+- Energiefluss: Akku, Warmwasser, Wärmepumpe und Klima zeigen dieselben Modelle wie die Detailseiten
+- Energiefluss: Auto etwas größer auf der Platte, Solarmodule mit hellem Rahmen
+- Handy: keine MinePower-Kopfzeile mehr oben
+- Handy: Daumenleiste (Boost, Sofort laden, Auto aus) schwebt nicht mehr über der Übersicht, sondern steht oben im Blatt „Mehr“
+
 ## 3.7.0 (2026-12-17)
 
 ### Neu
