@@ -297,6 +297,23 @@ function ActionBar({ water, car }: { water?: SnapshotDevice; car?: SnapshotDevic
 
 /* ------------------------------------------------------------ Seite */
 
+/** Schnellaktionen: Warmwasser-Boost, Auto, Batterie. Breit neben dem Fluss,
+ *  am Handy im Blatt „Mehr“ (seit 3.8). */
+export function QuickActions() {
+  const snapshot = useLive((s) => s.snapshot);
+  if (!snapshot) return null;
+  const devices = snapshot.devices.filter((d) => d.enabled);
+  const heaters = devices.filter((d) => d.category === "water_heater");
+  return (
+    <>
+      {/* Mehrere Geräte je Klasse: jedes bekommt seine Karte */}
+      {heaters.map((d) => <QuickWater key={d.id} dev={d} named={heaters.length > 1} />)}
+      {devices.filter((d) => d.category === "wallbox").map((d) => <QuickCar key={d.id} dev={d} />)}
+      <QuickBattery snapshot={snapshot} />
+    </>
+  );
+}
+
 export function Dashboard() {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -466,12 +483,8 @@ export function Dashboard() {
           <CardHead title={t("home.flow")} />
           <PowerFlow snapshot={snapshot} />
         </Card>
-        <div className="home-side">
-          {/* Mehrere Geräte je Klasse: jedes bekommt seine Karte */}
-          {heaters.map((d) => <QuickWater key={d.id} dev={d} named={heaters.length > 1} />)}
-          {devices.filter((d) => d.category === "wallbox").map((d) => <QuickCar key={d.id} dev={d} />)}
-          <QuickBattery snapshot={snapshot} />
-        </div>
+        {/* Am Handy (Tab-Leiste) stehen die Schnellaktionen im Blatt „Mehr“ */}
+        <div className="home-side"><QuickActions /></div>
       </div>
 
       {/* 5 – Kennzahlen */}

@@ -29,6 +29,7 @@ import climateImg from "../assets/scenes/climate.webp";
 import batteryImg from "../assets/scenes/battery.webp";
 
 const L = LAYOUT;
+const FULL = "0 0 120 100";
 const P = (p: V3) => iso(p).map((v) => v.toFixed(2)).join(" ");
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const v3 = (a: number[]): V3 => [a[0], a[1], a[2]];
@@ -40,11 +41,12 @@ const quadY = (y: number, x0: number, x1: number, z0: number, z1: number) =>
 const socColor = (lvl: number) => (lvl < 0.15 ? "#f0525a" : lvl < 0.3 ? "#f5a524" : "#5fd37a");
 
 /** Bühne: live-Ebenen unter und über dem gerenderten Bild. */
-function Stage({ img, viewBox, className, under, children }: {
-  img: string; viewBox: string; className: string; under?: ReactNode; children?: ReactNode;
+function Stage({ img, viewBox, className, under, children, full = false }: {
+  img: string; viewBox: string; className: string; under?: ReactNode; children?: ReactNode; full?: boolean;
 }) {
+  // full: ganze Platte (0 0 120 100) – so groß wie die übrigen Bilder im Energiefluss
   return (
-    <svg className={`fa sa ${className}`} viewBox={viewBox} aria-hidden="true" focusable="false">
+    <svg className={`fa sa ${className}`} viewBox={full ? FULL : viewBox} aria-hidden="true" focusable="false">
       {under}
       <image href={img} x={0} y={0} width={120} height={100} preserveAspectRatio="none" />
       {children}
@@ -183,14 +185,14 @@ const tempText = (t: number | null) => (t != null ? `${fmtNum(t, 0)}°` : "–")
 
 /* ============================================================ Warmwasser */
 
-export function WaterScene({ temp, power, maxPower, own = false, marks = [] }: {
-  temp: number | null; power: number; maxPower: number; own?: boolean; marks?: TankMark[];
+export function WaterScene({ temp, power, maxPower, own = false, marks = [], full = false }: {
+  temp: number | null; power: number; maxPower: number; own?: boolean; marks?: TankMark[]; full?: boolean;
 }) {
   const heating = power > 50;
   const p01 = clamp(power / Math.max(500, maxPower));
   const C = L.water.ctrl;
   return (
-    <Stage img={waterImg} viewBox="10 16 100 79" className={`sa-water ${heating ? "on" : ""} ${own ? "own" : ""}`}
+    <Stage full={full} img={waterImg} viewBox="10 16 100 79" className={`sa-water ${heating ? "on" : ""} ${own ? "own" : ""}`}
            under={<TankInside temp={temp} heating={heating} power01={p01} marks={marks} />}>
       <ReadoutX x={C.x1 + 0.12} y0={C.y0 + 0.8} y1={C.y1 - 0.8} z0={C.z1 - 4.4} z1={C.z1 - 1.2} text={tempText(temp)} />
       <Led at={[C.x1 + 0.12, (C.y0 + C.y1) / 2, C.z0 + 2]} />
@@ -216,11 +218,11 @@ function Fan({ center, r, spin }: { center: V3; r: number; spin: boolean }) {
   );
 }
 
-export function HeatPumpScene({ temp, power, maxPower: _max }: { temp: number | null; power: number; maxPower: number }) {
+export function HeatPumpScene({ temp, power, maxPower: _max, full = false }: { temp: number | null; power: number; maxPower: number; full?: boolean }) {
   const on = power > 50;
   const H = L.hp;
   return (
-    <Stage img={heatpumpImg} viewBox="10 22 100 73" className={`sa-hp ${on ? "on" : ""}`}
+    <Stage full={full} img={heatpumpImg} viewBox="10 22 100 73" className={`sa-hp ${on ? "on" : ""}`}
            under={<Fan center={[H.fan.x, H.y1 - 0.3, H.fan.z]} r={H.fan.r} spin={on} />}>
       {on && (
         <g>
@@ -237,8 +239,8 @@ export function HeatPumpScene({ temp, power, maxPower: _max }: { temp: number | 
 
 /* ================================================================= Klima */
 
-export function ClimateScene({ temp, target, power, cooling }: {
-  temp: number | null; target: number | null; power: number; cooling: boolean;
+export function ClimateScene({ temp, target, power, cooling, full = false }: {
+  temp: number | null; target: number | null; power: number; cooling: boolean; full?: boolean;
 }) {
   const id = useId().replace(/:/g, "");
   const on = power > 50;
@@ -250,7 +252,7 @@ export function ClimateScene({ temp, target, power, cooling }: {
   }) : null;
   const tint = !on ? null : cooling ? "#38bdf8" : "#fb923c";
   return (
-    <Stage img={climateImg} viewBox="10 1 100 94" className={`sa-clima ${on ? "on" : ""} ${cooling ? "cooling" : "heating"}`}>
+    <Stage full={full} img={climateImg} viewBox="10 1 100 94" className={`sa-clima ${on ? "on" : ""} ${cooling ? "cooling" : "heating"}`}>
       <defs>
         <radialGradient id={`rg${id}`} cx="0.5" cy="0.4" r="0.6">
           <stop offset="0" stopColor={tint ?? "#000"} stopOpacity={0.22} />
@@ -274,7 +276,7 @@ export function ClimateScene({ temp, target, power, cooling }: {
 
 /* =============================================================== Speicher */
 
-export function BatteryScene({ soc, power }: { soc: number | null; power: number }) {
+export function BatteryScene({ soc, power, full = false }: { soc: number | null; power: number; full?: boolean }) {
   const charging = power > 50, discharging = power < -50;
   const lvl = soc == null ? 0 : clamp(soc / 100);
   const B = L.bat, R = B.bar;
@@ -291,7 +293,7 @@ export function BatteryScene({ soc, power }: { soc: number | null; power: number
     </g>
   );
   return (
-    <Stage img={batteryImg} viewBox="10 15 100 80" under={under}
+    <Stage full={full} img={batteryImg} viewBox="10 15 100 80" under={under}
            className={`sa-bat ${charging ? "on charging" : ""} ${discharging ? "on discharging" : ""}`}>
       {(charging || discharging) && <path d={bez(B.cable)} className={`sa-current ${discharging ? "rev" : ""}`} />}
       <ReadoutY y={B.y1 + 0.2} x0={R.x0 - 3} x1={R.x1 + 3} z0={R.z1 + 1.2} z1={R.z1 + 3.4} dark
