@@ -409,7 +409,7 @@ def arc(cx, cz, r, a0, a1, n=18):
 # Frontscheibe, gelben Scheinwerfern, Ladedose vorn rechts und Ladestand als
 # Leiste auf dem Dach. Hier als echte Körper mit runden Kanten.
 
-def car(lights_on: bool):
+def car(lights_on: bool, roof_slot: bool = True):
     C = L["car"]
     OFF[:] = [C["o"][0], C["o"][1], 0]
     w, R, AR = C["w"], C["wheelR"], C["archR"]
@@ -494,6 +494,9 @@ def car(lights_on: bool):
     rbox(-19.8, w - 0.15, 8.6, 2.8, 0.35, 1.4, rear, bevel=0.3, name="tailL")
     # Ladestands-Leiste auf dem Dach (Holdout) mit dunklem Rand
     S = C["roofStrip"]
+    if not roof_slot:
+        OFF[:] = [0, 0, 0]
+        return
     rbox(S["x0"] - 0.45, S["y0"] - 0.45, S["z"] - 0.3, S["x1"] - S["x0"] + 0.9, S["y1"] - S["y0"] + 0.9, 0.38, dark,
          bevel=0.3, name="roofslot")
     rbox(S["x0"], S["y0"], S["z"] + 0.06, S["x1"] - S["x0"], S["y1"] - S["y0"], 0.05, holdout(), bevel=0,
@@ -759,6 +762,253 @@ def scene_battery():
     save_anchors({"bar0": (R["x0"], y1, R["z0"])})
 
 
+# ======================================================== Übersicht (Icons)
+#
+# Die Bilder im Energiefluss der Übersicht, im selben Design wie die alten
+# SVG-Zeichnungen (FlowArt), aber als echte Körper. Gleiche Koordinaten wie
+# dort, damit die Live-Ebenen (Ladestand, Thermometer, Lüfter, Luft, Strom)
+# passen. Maße: layout.json → "icons".
+
+def plate_tone(tone: str):
+    """Platte in einer anderen Farbe (Netz: rot → blau)."""
+    if tone == "green":
+        return plate()
+    m = plate_mat().copy()
+    m.name = "plate_" + tone
+    ramp = [n for n in m.node_tree.nodes if n.type == "VALTORGB"][0]
+    ramp.color_ramp.elements[0].color = hexcol("#ec4a63")
+    ramp.color_ramp.elements[1].color = hexcol("#6f82d6")
+    rbox(-T, -T, -7, 2 * T, 2 * T, 7, m, bevel=0.6, name="plate")
+
+
+def quad_mesh(p, m, name="quad", thick=0.0):
+    bm = bmesh.new()
+    vs = [bm.verts.new(V(*q)) for q in p]
+    bm.faces.new(vs)
+    o = obj_from_bm(bm, name, [m], smooth=False, closed=False)
+    if thick:
+        add_mod(o, "SOLIDIFY", thickness=thick, offset=-1.0)
+    return o
+
+
+def lerp3(a, b, t):
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+
+
+def solar_panel(a, b, c, d, cols, rows, frame_m, cell_m, thick=1.2):
+    """Modul: heller Rahmen (Platte) und dunkelblaue Zellen mit Fugen."""
+    # Rahmen als dicke Platte
+    quad_mesh([a, b, c, d], frame_m, name="panelframe", thick=thick)
+    inset = 0.08
+    for i in range(cols):
+        for j in range(rows):
+            u0, u1 = i / cols + inset / cols * 2, (i + 1) / cols - inset / cols * 2
+            v0, v1 = j / rows + inset / rows * 2, (j + 1) / rows - inset / rows * 2
+            def P(u, v):
+                return lerp3(lerp3(a, b, u), lerp3(d, c, u), v)
+            # Zellen knapp über der Oberfläche (Normale zeigt nach oben/vorn)
+            p = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]
+            n = Vector(V(*p[1])) - Vector(V(*p[0]))
+            n = n.cross(Vector(V(*p[3])) - Vector(V(*p[0]))).normalized() * 0.06
+            bm = bmesh.new()
+            vs = [bm.verts.new(Vector(V(*q)) + n) for q in p]
+            bm.faces.new(vs)
+            obj_from_bm(bm, "cell", [cell_m], smooth=False, closed=False)
+
+
+def icon_pv():
+    plate()
+    steel = mat("leg", "#9aa3ad", rough=0.4, metal=0.6)
+    for (x, y, h) in ((-14, -10, 23), (14, -10, 23), (-14, 11, 7), (14, 11, 7)):
+        cyl_z(x, y, 0, 0.7, h, steel, bevel=0.2, verts=24, name="leg")
+    a, b, c, d = (-17, 13, 6), (17, 13, 6), (17, -12, 25), (-17, -12, 25)
+    solar_panel(a, b, c, d, 6, 4, mat("pvframe", "#dfe5ec", rough=0.35, metal=0.4),
+                mat("pvcell", "#1d3a72", rough=0.12, coat=0.8))
+
+
+def icon_grid():
+    plate_tone("red")
+    st = mat("steel", "#8b95a1", rough=0.4, metal=0.7)
+    legs = [(-7, -7, 0), (7, -7, 0), (7, 7, 0), (-7, 7, 0)]
+    top = [(-2.2, -2.2, 44), (2.2, -2.2, 44), (2.2, 2.2, 44), (-2.2, 2.2, 44)]
+    at = lambda z: [lerp3(legs[i], top[i], z / 44) for i in range(4)]
+    r = 0.38
+    for i in range(4):
+        tube([legs[i], top[i]], r * 1.3, st, name="leg")
+    zs = [0, 11, 22, 33, 44]
+    for k, z in enumerate(zs):
+        ring = at(z)
+        for i in range(4):
+            tube([ring[i], ring[(i + 1) % 4]], r, st, name="ring")
+        if k < 4:
+            nxt = at(zs[k + 1])
+            for i in range(4):
+                tube([ring[i], nxt[(i + 1) % 4]], r * 0.8, st, name="x")
+                tube([ring[(i + 1) % 4], nxt[i]], r * 0.8, st, name="x")
+    ins = mat("insul", "#7dd3fc", rough=0.2, coat=0.6)
+    wire = mat("wire", "#3b414a", rough=0.5)
+    for z, w in ((38, 17), (46, 12)):
+        tube([(-w, 0, z), (w, 0, z)], r * 1.1, st, name="arm")
+        tube([(-w, 0, z), (-2, 0, z + 4)], r, st, name="armA")
+        tube([(w, 0, z), (2, 0, z + 4)], r, st, name="armB")
+        for x in (-w, w):
+            cyl_z(x, 0, z - 3.5, 0.75, 3.5, ins, bevel=0.2, verts=24, name="ins")
+            bezier([(x, -34, z - 1.5), (x, -20, z - 3.5), (x, -8, z - 3.8), (x, 0, z - 3.5)], 0.18, wire, name="wb")
+            bezier([(x, 0, z - 3.5), (x, 10, z - 5.5), (x, 22, z - 8), (x, 30, z - 9)], 0.18, wire, name="wf")
+    tube([(0, 0, 44), (0, 0, 54)], r, st, name="spike")
+
+
+def icon_battery():
+    plate()
+    I = L["icons"]["battery"]
+    h = 38
+    rbox(-11, -11, 0, 22, 22, h, mat("ibat", "#f3f4f6", rough=0.28, coat=0.4), bevel=1.0, segs=5, name="cab")
+    rbox(-11.05, -11.05, h - 4, 22.1, 22.1, 4.05, mat("ibattop", "#40454e", rough=0.35), bevel=1.0, segs=5,
+         name="band")
+    # Blitz auf dem Deckel
+    bolt = [(2.5, -7), (-4, 1), (0, 1), (-2.5, 7), (4, -1), (0, -1)]
+    bm = bmesh.new()
+    vs = [bm.verts.new(V(x, y, h + 0.02)) for x, y in bolt]
+    bm.faces.new(vs)
+    o = obj_from_bm(bm, "bolt", [mat("bolt", "#f5c518", rough=0.3, emit="#f5c518", emit_strength=0.2)], smooth=False,
+                    closed=False)
+    add_mod(o, "SOLIDIFY", thickness=0.35, offset=1.0)
+    B = I["bar"]
+    rbox(B["x0"] - 0.6, 10.9, B["z0"] - 0.6, B["x1"] - B["x0"] + 1.2, 0.3, B["z1"] - B["z0"] + 1.2,
+         mat("ibarframe", "#cfd5dc", rough=0.4), bevel=0.4, name="barframe")
+    rbox(B["x0"], 11.25, B["z0"], B["x1"] - B["x0"], 0.05, B["z1"] - B["z0"], holdout(), bevel=0, name="bar")
+
+
+def icon_house():
+    plate()
+    W, Dp, H, R, O = 20, 13, 21, 37, 2.5
+    wall = mat("hwall", "#f4f5f7", rough=0.6)
+    rbox(-W, -Dp, 0, 2 * W, 2 * Dp, H, wall, bevel=0.3, name="walls")
+    # Giebel (rechts und links) als Prisma
+    bm = bmesh.new()
+    pr = [(-W, -Dp, H), (-W, Dp, H), (-W, 0, R), (W, -Dp, H), (W, Dp, H), (W, 0, R)]
+    vs = [bm.verts.new(V(*p)) for p in pr]
+    bm.faces.new((vs[0], vs[1], vs[2]))
+    bm.faces.new((vs[3], vs[5], vs[4]))
+    bm.faces.new((vs[0], vs[3], vs[4], vs[1]))
+    bm.faces.new((vs[1], vs[4], vs[5], vs[2]))
+    bm.faces.new((vs[2], vs[5], vs[3], vs[0]))
+    obj_from_bm(bm, "gable", [wall], smooth=False)
+    # Dachflächen (dunkel), mit Überstand
+    roof_m = mat("roof", "#4a505b", rough=0.6)
+    def roof_face(sgn):
+        y_eave = sgn * (Dp + O)
+        z_eave = H - 1.6
+        return [(-W - O, 0, R + 0.6), (W + O, 0, R + 0.6), (W + O, y_eave, z_eave), (-W - O, y_eave, z_eave)]
+    quad_mesh(roof_face(1), roof_m, name="roofF", thick=0.9)
+    quad_mesh(list(reversed(roof_face(-1))), roof_m, name="roofB", thick=0.9)
+    # Module auf der vorderen Dachfläche
+    rf = roof_face(1)
+    def on_roof(u, v):
+        return lerp3(lerp3(rf[0], rf[1], u), lerp3(rf[3], rf[2], u), v)
+    a, b = on_roof(0.07, 0.86), on_roof(0.93, 0.86)
+    c, d = on_roof(0.93, 0.12), on_roof(0.07, 0.12)
+    a, b, c, d = [(p[0], p[1], p[2] + 0.5) for p in (a, b, c, d)]
+    solar_panel(a, b, c, d, 6, 2, mat("pvframe", "#dfe5ec", rough=0.35, metal=0.4),
+                mat("pvcell", "#1d3a72", rough=0.12, coat=0.8), thick=0.5)
+    # Fenster und Tür
+    win = mat("hwin", "#596273", rough=0.1, coat=0.8)
+    frame = mat("hframe", "#ffffff", rough=0.4)
+    for (x0, x1, z0, z1) in ((-16, -9, 9, 17), (-5, 2, 9, 17)):
+        rbox(x0 - 0.5, Dp - 0.1, z0 - 0.5, x1 - x0 + 1, 0.35, z1 - z0 + 1, frame, bevel=0.15, name="wframe")
+        rbox(x0, Dp + 0.1, z0, x1 - x0, 0.2, z1 - z0, win, bevel=0.1, name="win")
+    rbox(8, Dp - 0.05, 0, 6, 0.35, 14, mat("door", "#596273", rough=0.4), bevel=0.15, name="door")
+    for (y0, y1) in ((-6, 0), (3, 8)):
+        rbox(W - 0.1, y0 - 0.5, 7.5, 0.35, y1 - y0 + 1, 8, frame, bevel=0.15, name="wframe2")
+        rbox(W + 0.1, y0, 8, 0.2, y1 - y0, 7, win, bevel=0.1, name="win2")
+
+
+def icon_car(present: bool):
+    plate()
+    steel = mat("post", "#9aa3ad", rough=0.4, metal=0.5)
+    rbox(14, -22, 0, 3, 3, 24, steel, bevel=0.4, name="post")
+    rbox(12, -19, 13, 7, 3, 10, mat("wbwhite", "#f6f7f9", rough=0.25, coat=0.5), bevel=0.8, name="wb")
+    rbox(13, -16.1, 16.5, 5, 0.25, 1.7, mat("wbdark", "#161a20", rough=0.2), bevel=0.15, name="wbdisp")
+    if present:
+        OFF[:] = [0, 0, 0]
+        car(lights_on=True, roof_slot=False)
+        bezier([(15.5, -16.0, 13.5), (20, -12, 0.5), (24, 0, 0.5), (21.6, 5.5, 7.0)], 0.6,
+               mat("cable", "#20242a", rough=0.55), name="cable")
+    else:
+        line = mat("pline", "#ffffff", rough=0.6)
+        for (x0, y0, dx, dy) in ((-21, -9, 42, 0.6), (-21, 8.4, 42, 0.6), (-21, -9, 0.6, 18), (20.4, -9, 0.6, 18)):
+            rbox(x0, y0, 0.0, dx, dy, 0.08, line, bevel=0, name="pline")
+
+
+def icon_water():
+    plate()
+    steel = mat("tankwhite", "#f4f6f9", rough=0.25, coat=0.6)
+    I = L["icons"]["water"]
+    cyl_z(0, 0, 0, 11, 36, steel, bevel=1.4, verts=128, name="tank")
+    cyl_z(0, 0, 36, 4.6, 0.8, mat("dome", "#cfd6de", rough=0.3), bevel=0.3, name="dome")
+    hot, cold = mat("hot", "#e5484d", rough=0.4), mat("cold", "#3b82f6", rough=0.4)
+    bezier([(7.5, 7.5, 3.0), (12, 12, 3.0), (18, 14, 1.0), (22, 16, 0.6)], 0.9, cold, name="cold")
+    bezier([(9.5, 4.0, 26.0), (16, 6, 26.0), (19, 9, 12.0), (19, 10, 0.4)], 0.9, hot, name="hot")
+    # Thermometer vorn (Ebene y = r, Holdout-Säule)
+    Th = I["thermo"]
+    ty = 11.3
+    rbox(Th["x0"] - 0.9, ty - 0.6, Th["z0"] - 0.9, Th["x1"] - Th["x0"] + 1.8, 0.7, Th["z1"] - Th["z0"] + 1.8,
+         mat("thermo", "#e5e9ee", rough=0.3, coat=0.4), bevel=0.8, name="thermo")
+    rbox(Th["x0"], ty + 0.05, Th["z0"], Th["x1"] - Th["x0"], 0.05, Th["z1"] - Th["z0"], holdout(), bevel=0,
+         name="thermocol")
+
+
+def icon_heatpump():
+    plate()
+    x0, y0, z0, dx, dy, dz = -17, -8, 4, 34, 16, 27
+    I = L["icons"]["heatpump"]
+    feet = mat("feet", "#4b5563", rough=0.6)
+    rbox(x0 + 2, y0 + 1, 0, 3, dy - 2, z0, feet, bevel=0.3, name="foot")
+    rbox(x0 + dx - 5, y0 + 1, 0, 3, dy - 2, z0, feet, bevel=0.3, name="foot2")
+    hot, cold = mat("hot", "#e5484d", rough=0.4), mat("cold", "#3b82f6", rough=0.4)
+    bezier([(x0, y0 + 5, z0 + 8), (x0 - 4, y0 + 5, z0 + 8), (x0 - 8, y0 + 3, z0 + 14), (x0 - 9, -26, z0 + 14)], 0.8, hot,
+           name="hot")
+    bezier([(x0, y0 + 10, z0 + 5), (x0 - 5, y0 + 10, z0 + 5), (x0 - 10, y0 + 6, z0 + 9), (x0 - 11, -26, z0 + 9)], 0.8,
+           cold, name="cold")
+    rbox(x0, y0, z0, dx, dy, dz, mat("unit", "#f3f5f7", rough=0.28, coat=0.4), bevel=1.2, segs=5, name="unit")
+    fy = y0 + dy
+    fx, fz = I["fan"]["x"], I["fan"]["z"]
+    shroud = mat("shroud", "#d7dde4", rough=0.3)
+    cyl_axis("y", (fx, fz), fy - 0.1, 10.5, 0.5, shroud, bevel=0.2, verts=96, name="shroud")
+    cyl_axis("y", (fx, fz), fy + 0.42, 9.0, 0.06, holdout(), bevel=0, verts=96, name="fanhole")
+    grille = mat("grille", "#2b3038", rough=0.5, metal=0.3)
+    for rr in (3.0, 6.0):
+        tube([(fx + rr * math.cos(t / 48 * 2 * math.pi), fy + 0.9, fz + rr * math.sin(t / 48 * 2 * math.pi))
+              for t in range(48)], 0.16, grille, cyclic=True, name="ring")
+    for k in range(2):
+        a = k * math.pi / 2 + math.pi / 4
+        tube([(fx - 9 * math.cos(a), fy + 0.9, fz - 9 * math.sin(a)), (fx + 9 * math.cos(a), fy + 0.9, fz + 9 * math.sin(a))],
+             0.16, grille, name="spoke")
+    vent = mat("vent", "#c3cad2", rough=0.45)
+    for i in range(5):
+        rbox(x0 + dx - 0.15, y0 + 3, z0 + 4.4 + i * 4.5, 0.35, dy - 6, 1.0, vent, bevel=0.15, name="vent")
+    rbox(x0 + dx - 9, fy - 0.1, z0 + dz - 9, 6, 0.3, 5, mat("disp", "#1f2937", rough=0.2), bevel=0.2, name="disp")
+    Th = I["thermo"]
+    rbox(Th["x0"] - 0.7, fy - 0.1, Th["z0"] - 0.7, Th["x1"] - Th["x0"] + 1.4, 0.35, Th["z1"] - Th["z0"] + 1.4,
+         mat("thermo", "#e5e9ee", rough=0.3, coat=0.4), bevel=0.5, name="thermo")
+    rbox(Th["x0"], fy + 0.3, Th["z0"], Th["x1"] - Th["x0"], 0.05, Th["z1"] - Th["z0"], holdout(), bevel=0,
+         name="thermocol")
+
+
+def icon_climate():
+    plate()
+    wy0, wy1 = -15, -11
+    rbox(-22, wy0, 0, 44, wy1 - wy0, 46, mat("cwall", "#f1e8da", rough=0.85), bevel=0.4, name="wall",
+         top=mat("cwalltop", "#e2d6c4", rough=0.85))
+    u = dict(x0=-16, x1=16, y0=wy1, y1=wy1 + 8, z0=27, z1=38)
+    tube([(u["x1"] - 1, u["y0"] + 1, u["z0"]), (u["x1"] - 1, u["y0"] + 1, 0)], 0.6, mat("duct", "#2a2e35", rough=0.5),
+         name="duct")
+    rbox(u["x0"], u["y0"], u["z0"], u["x1"] - u["x0"], u["y1"] - u["y0"], u["z1"] - u["z0"],
+         mat("ac", "#fdfdfd", rough=0.18, coat=0.8), bevel=1.8, segs=6, name="ac")
+    rbox(u["x0"] + 2, u["y1"] - 0.1, u["z0"] + 0.8, u["x1"] - u["x0"] - 4, 0.3, 1.8, mat("acslot", "#374151", rough=0.5),
+         bevel=0.3, name="acslot")
+
+
 def main():
     reset()
     if SCENE.startswith("car_"):
@@ -771,6 +1021,12 @@ def main():
         scene_climate()
     elif SCENE == "battery":
         scene_battery()
+    elif SCENE == "icon_car_empty":
+        icon_car(False)
+    elif SCENE == "icon_car":
+        icon_car(True)
+    elif SCENE.startswith("icon_"):
+        globals()[SCENE]()
     else:
         raise SystemExit(f"unbekannte Szene {SCENE}")
     render()
