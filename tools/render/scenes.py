@@ -392,10 +392,9 @@ def profile_body(poly, y0, y1, m, bevel=1.2, segs=6, taper=None, name="prof"):
                           ngon_method="EAR_CLIP")
     o = obj_from_bm(bm, name, [m], smooth=False)
     add_mod(o, "BEVEL", width=bevel, segments=segs, limit_method="ANGLE", angle_limit=math.radians(25),
-            harden_normals=False)
+            harden_normals=True)
     for p in o.data.polygons:
         p.use_smooth = True
-    add_mod(o, "WEIGHTED_NORMAL", keep_sharp=False)
     return o
 
 
@@ -461,11 +460,15 @@ def car(lights_on: bool):
                              rim_d, bevel=0, verts=20, name="bolt")
         cyl_axis("y", (wx, az), -w + 0.4, AR - 0.1, 2 * w - 0.8, mat("arch", "#121418", rough=0.9), bevel=0,
                  name="archliner")
+        s2 = math.asin((az - zb) / (AR + 0.25))
+        tube([(wx + (AR + 0.25) * math.cos(t), w - 0.05, az + (AR + 0.25) * math.sin(t))
+              for t in [math.pi + s2 + (-math.pi - 2 * s2) * i / 40 for i in range(41)]], 0.32, dark, name="archtrim")
     # Front (Ebene x = 21): gelbe Scheinwerfer, Kühlergrill, Ladedose rechts
-    lamp = mat("lamp_on" if lights_on else "lamp_off", "#fde68a" if lights_on else "#efe3b4", rough=0.15,
-               emit="#ffe08a" if lights_on else None, emit_strength=5.0 if lights_on else 0)
-    for ys in (-7.2, 3.0):
-        rbox(20.9, ys, 7.9, 0.8, 4.2, 1.9, lamp, bevel=0.35, name="head")
+    lamp = mat("lamp_on" if lights_on else "lamp_off", "#f5c842" if lights_on else "#e8d9a0", rough=0.15,
+               emit="#ffcf3a" if lights_on else None, emit_strength=1.4 if lights_on else 0)
+    for ys in (-7.0, 2.8):
+        rbox(21.0, ys - 0.3, 7.6, 0.75, 4.8, 2.5, dark, bevel=0.45, name="headhouse")
+        rbox(21.35, ys, 7.9, 0.6, 4.2, 1.9, lamp, bevel=0.35, name="head")
     rbox(21.0, -2.4, 4.4, 0.6, 4.8, 1.8, dark, bevel=0.35, name="grille")
     rbox(20.8, -8.0, 2.8, 0.9, 16.0, 1.0, dark, bevel=0.35, name="bumper")
     px, py, pz = C["port"]
