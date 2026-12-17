@@ -177,7 +177,7 @@ def pattern_mat(name, kind, c1, c2, scale, rough=0.5, mortar=0.03, brick_w=1.0, 
     br.inputs["Row Height"].default_value = row_h
     br.inputs["Color1"].default_value = hexcol(c1)
     br.inputs["Color2"].default_value = hexcol(c2)
-    br.inputs["Mortar"].default_value = hexcol("#9aa0a6" if kind == "tile" else "#7a5b3a")
+    br.inputs["Mortar"].default_value = hexcol("#b9bec4" if kind == "tile" else "#7a5b3a")
     br.offset = 0.5 if kind == "wood" else 0.0
     br.squash = 1.0
     nt.links.new(tc.outputs["Object"], br.inputs["Vector"])
@@ -347,6 +347,39 @@ def decal(target, plane, u0, u1, v0, v1, at, m, offset=0.04, thick=0.06, name="d
     return o
 
 
+def poly_decal(target, plane, poly, at, m, offset=0.04, thick=0.05, name="pdecal", step=0.35, cuts=2):
+    """Aufkleber mit beliebigem Umriss (poly in (u, v) der Ebene) auf gekrümmter Fläche.
+    plane 'x': (y=u, z=v) bei x=at; 'y': (x=u, z=v) bei y=at; 'z': (x=u, y=v) bei z=at."""
+    bm = bmesh.new()
+    def P3(u, v):
+        return V(at, u, v) if plane == "x" else V(u, at, v) if plane == "y" else V(u, v, at)
+    vs = []
+    for i in range(len(poly)):
+        (u0, v0), (u1, v1) = poly[i], poly[(i + 1) % len(poly)]
+        n = max(1, int(math.hypot(u1 - u0, v1 - v0) / step))
+        for k in range(n):
+            t = k / n
+            vs.append(bm.verts.new(P3(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t)))
+    bm.faces.new(vs)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+    for _ in range(cuts):
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
+    o = obj_from_bm(bm, name, [m], smooth=True, closed=False)
+    sw = add_mod(o, "SHRINKWRAP", target=target, offset=offset)
+    sw.wrap_method = "PROJECT"
+    if plane == "x":
+        sw.use_project_y = True
+    elif plane == "y":
+        sw.use_project_x = True
+    else:
+        sw.use_project_z = True
+    sw.use_negative_direction = True
+    sw.use_positive_direction = True
+    if thick:
+        add_mod(o, "SOLIDIFY", thickness=thick, offset=1.0)
+    return o
+
+
 def save_anchors(extra: dict):
     from bpy_extras.object_utils import world_to_camera_view
     sc = bpy.context.scene
@@ -399,7 +432,7 @@ FLOORS = {
     "utility": lambda: pattern_mat("fl_util", "tile", "#dcdfe2", "#d3d7db", scale=6.0, rough=0.35, mortar=0.025),
     "living": lambda: pattern_mat("fl_wood", "wood", "#c9a06f", "#b98d5c", scale=3.0, rough=0.45, mortar=0.01,
                                   brick_w=6.0, row_h=1.0, noise=0.25),
-    "garden": lambda: mat("fl_grass", "#8fbf5a", rough=0.9),
+    "garden": lambda: pattern_mat("fl_grass", "tile", "#9cbf78", "#93b86f", scale=60.0, rough=0.9, mortar=0.0, noise=0.35),
 }
 WALLS = {
     "garage": ("#d9dce0", "#cdd1d6"),
@@ -493,10 +526,6 @@ def car_body():
                 f.material_index = 2
             elif gh and steep and k in (5, 6, 7):
                 f.material_index = 1          # Front-/Heckscheibe (A-/C-Säule bleiben Lack)
-            elif gh and not steep and k in (5, 6, 7):
-                f.material_index = 1          # Glasdach
-            elif gh and not steep and k in (4, 8) and i not in PILLAR:
-                f.material_index = 1          # Seitenfenster
             else:
                 f.material_index = 0
     bm.faces.new(rings[0])
@@ -558,12 +587,23 @@ def car(lights_on: bool):
     decal(body, "x", -6.6, 6.6, 5.15, 5.45, 30, lamp, offset=0.06, thick=0.04, name="headlight")
     decal(body, "x", -4.6, 4.6, 3.5, 4.3, 30, dark, offset=0.02, thick=0.05, name="intake")
     # Heck: durchgehende Rückleuchte
-    decal(body, "x", -7.2, 7.2, 7.55, 8.15, -30, rear, offset=0.03, thick=0.05, name="tail")
+    # Rückleuchte: von hinten nicht sichtbar, nur die Ecke auf der Seite
+    poly_decal(body, "y", [(-22.4, 7.6), (-20.6, 7.7), (-20.6, 8.2), (-22.6, 8.2)], 30, rear, offset=0.03,
+               name="tailside")
     # Schweller (dunkel) mit Ladestands-Leiste (Holdout)
     S = C["strip"]
     decal(body, "y", S["x0"] - 0.6, S["x1"] + 0.6, 2.35, 5.1, 30, dark, offset=0.02, thick=0.04, name="sill", nu=40)
     decal(body, "y", S["x0"], S["x1"], S["z0"], S["z1"], 30, holdout(), offset=0.07, thick=0.02, name="socstrip",
           nu=40, nv=2)
+    # Seitenfenster (sichtbare Seite y+): vorderes und hinteres Fenster, B-Säule dazwischen
+    glass = MATS["glass"]
+    poly_decal(body, "y", [(8.6, 10.45), (5.2, 15.0), (-3.9, 15.55), (-3.9, 10.45)], 30, glass, offset=0.03,
+               name="winF")
+    poly_decal(body, "y", [(-5.0, 10.45), (-5.0, 15.55), (-14.6, 15.2), (-18.6, 10.45)], 30, glass, offset=0.03,
+               name="winR")
+    # Glasdach: dunkle Fläche mit Lackrand
+    poly_decal(body, "z", [(5.4, -6.0), (5.4, 6.0), (-15.0, 6.0), (-15.0, -6.0)], 30, glass, offset=0.03,
+               name="roofglass", step=0.6)
     # Türfugen und Griffe (nur sichtbare Seite)
     seam = mat("seam", "#b7bec7", rough=0.5)
     for sx in (-4.2, 8.4):
@@ -576,9 +616,8 @@ def car(lights_on: bool):
           thick=0.04, name="port", nu=6, nv=4)
     # Spiegel an der A-Säule
     for sg in (1, -1):
-        y0m = w - 0.5 if sg > 0 else -w - 1.1
-        rbox(8.4, y0m, 10.0, 2.6, 1.6, 1.5, MATS["paint"], bevel=0.6, name="mirror")
-        rbox(8.35, y0m + (0.9 if sg > 0 else 0.0), 10.25, 0.2, 0.7, 1.0, dark, bevel=0.08, name="mirrorglass")
+        y0m = w - 1.2 if sg > 0 else -w - 0.4
+        rbox(6.6, y0m, 10.3, 2.2, 1.6, 1.3, MATS["paint"], bevel=0.55, name="mirror")
     OFF[:] = [0, 0, 0]
 
 
@@ -713,17 +752,15 @@ def scene_heatpump():
     unit = rbox(x0, y0, z0, x1 - x0, y1 - y0, z1 - z0, mat("unit", "#f3f5f7", rough=0.3, coat=0.35), bevel=1.2,
                 name="unit")
     F = P["fan"]
-    cut = cyl_axis("y", (F["x"], F["z"]), y1 - F["depth"], F["r"] + 0.4, 3, feet, bevel=0, verts=96, name="fancut")
-    cut.hide_render = True
-    b = add_mod(unit, "BOOLEAN", operation="DIFFERENCE", solver="EXACT")
-    b.object = cut
-    unit.modifiers.move(len(unit.modifiers) - 1, 0)
-    # Hintergrund der Öffnung: Holdout (Lüfter dreht live darunter)
-    cyl_axis("y", (F["x"], F["z"]), y1 - F["depth"] - 0.3, F["r"] + 0.45, 0.3, holdout(), bevel=0, verts=96,
-             name="fanhole")
+    # Öffnung: Holdout-Scheibe knapp vor der Front (Lüfter dreht live darunter), Einfassung als Ring
+    cyl_axis("y", (F["x"], F["z"]), y1 - 0.02, F["r"] + 0.3, 0.1, holdout(), bevel=0, verts=128, name="fanhole")
+    shroud = mat("shroud", "#d9dee4", rough=0.35)
+    tube([(F["x"] + (F["r"] + 0.55) * math.cos(t / 96 * 2 * math.pi), y1 + 0.15,
+           F["z"] + (F["r"] + 0.55) * math.sin(t / 96 * 2 * math.pi)) for t in range(96)], 0.45, shroud, cyclic=True,
+         name="shroud")
     # Gitter vor dem Lüfter
     grille = mat("grille", "#2b3038", rough=0.5, metal=0.3)
-    gy = y1 - 0.25
+    gy = y1 + 0.55
     for rr in (2.2, 4.4, 6.6, F["r"] + 0.25):
         tube([(F["x"] + rr * math.cos(t / 48 * 2 * math.pi), gy, F["z"] + rr * math.sin(t / 48 * 2 * math.pi))
               for t in range(48)], 0.11, grille, cyclic=True, name="ring")
