@@ -558,9 +558,18 @@ def car(lights_on: bool, roof_slot: bool = True):
                 cyl_axis("y", (wx, az), face - 0.02, R * 0.16, 0.16, rim_d, bevel=0.04, name="hub")
     if roof_slot:
         S = C["roofStrip"]
-        rbox(S["x0"] - 0.45, S["y0"] - 0.45, S["z"] - 0.8, S["x1"] - S["x0"] + 0.9, S["y1"] - S["y0"] + 0.9, 0.82, dark,
+        # Höchster Dachpunkt im Bereich der Leiste (Raycast nach unten) – die Leiste liegt knapp darüber
+        top = 0.0
+        for xx in (S["x0"], S["x1"]):
+            for yy in (S["y0"] - 0.45, S["y1"] + 0.45, 0.0):
+                ok, loc, *_ = bpy.context.scene.ray_cast(dg, V(xx, yy, 40), Vector((0.0, 0.0, -1.0)))
+                if ok:
+                    top = max(top, loc.z)
+        print("ROOFHIT", round(top, 3))
+        z = top + 0.05
+        rbox(S["x0"] - 0.45, S["y0"] - 0.45, z - 1.0, S["x1"] - S["x0"] + 0.9, S["y1"] - S["y0"] + 0.9, 1.0, dark,
              bevel=0.25, name="roofslot")
-        rbox(S["x0"], S["y0"], S["z"] + 0.03, S["x1"] - S["x0"], S["y1"] - S["y0"], 0.04, holdout(), bevel=0,
+        rbox(S["x0"], S["y0"], z + 0.01, S["x1"] - S["x0"], S["y1"] - S["y0"], 0.03, holdout(), bevel=0,
              name="roofstrip")
     OFF[:] = [0, 0, 0]
 
