@@ -14,7 +14,7 @@ B=./blender-4.5.18-linux-x64/blender
 SAMPLES=${SAMPLES:-128}
 SIZE=${SIZE:-1440}
 mkdir -p out
-for s in ${SCENES:-car_on car_sleep car_empty water heatpump climate battery}; do
+for s in ${SCENES:-car_on car_sleep car_empty water heatpump climate battery icon_pv icon_grid icon_battery icon_house icon_car icon_car_empty icon_water icon_heatpump icon_climate}; do
   $B -b --factory-startup -P scenes.py -- "$s" "out/$s.png" --layout layout.json --samples "$SAMPLES" --size "$SIZE" \
     > "out/$s.log" 2>&1 || { echo "FEHLER $s"; grep -E "Error|Traceback|line " "out/$s.log" | tail -8; }
   grep -h ANCHORS "out/$s.log" || true

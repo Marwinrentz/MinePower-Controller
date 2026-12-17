@@ -89,9 +89,9 @@ export function CarScene({ state, soc }: { state: CarState; soc: number | null }
            className={`sa-car ${active ? "on" : ""} ${state === "asleep" ? "asleep" : ""} ${plugged ? "plugged" : ""}`}>
       {active && <path className="sa-current" d={bez(L.carCable)} />}
       {present && <circle className="sa-port" cx={iso(port)[0]} cy={iso(port)[1]} r={0.6} />}
-      {/* Anzeige der Wallbox (linke Front, Ebene y = const) */}
-      <g transform={planeMatrix("y", [B.disp.x0, B.y0 + B.d + 0.15, B.disp.z1])}>
-        <rect x={0.3} y={0.3} width={(B.disp.x1 - B.disp.x0 - 0.6) * (soc == null || !plugged ? 0 : Math.max(0.05, lvl))}
+      {/* Anzeige der Wallbox (rechte Front, Ebene x = const) */}
+      <g transform={planeMatrix("x", [B.x0 + B.d + 0.15, B.disp.y1, B.disp.z1])}>
+        <rect x={0.3} y={0.3} width={(B.disp.y1 - B.disp.y0 - 0.6) * (soc == null || !plugged ? 0 : Math.max(0.05, lvl))}
               height={B.disp.z1 - B.disp.z0 - 0.6} rx={0.25} fill={color} className="sa-boxsoc" />
       </g>
     </Stage>
@@ -288,12 +288,6 @@ export function BatteryScene({ soc, power }: { soc: number | null; power: number
         <polygon className={`sa-batfill ${charging || discharging ? "edge" : ""}`} fill={color}
                  points={quadY(y, R.x0, R.x1, R.z0, zt)} />
       )}
-      {/* Skalenstriche alle 25 % */}
-      {[0.25, 0.5, 0.75].map((f) => {
-        const z = R.z0 + (R.z1 - R.z0) * f;
-        const a = iso([R.x0, y, z]), b = iso([R.x1, y, z]);
-        return <line key={f} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className="sa-tick" />;
-      })}
     </g>
   );
   return (
