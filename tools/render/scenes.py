@@ -475,14 +475,14 @@ def car(lights_on: bool, roof_slot: bool = True):
     # Grundkörper
     lower = [(19.4, 2.4), (20.0, 4.6), (19.8, 6.6), (18.2, 7.7), (12.0, 8.7), (8.0, 9.3), (-14.0, 9.6),
              (-18.6, 9.4), (-19.9, 8.0), (-20.0, 3.6), (-19.2, 2.2), (18.6, 2.2)]
-    cabin = [(9.4, 8.9), (3.6, 13.4), (1.0, 14.1), (-8.5, 14.1), (-13.5, 13.2), (-18.4, 9.2)]
+    cabin = [(9.6, 8.9), (2.8, 13.5), (0.0, 13.9), (-8.0, 13.9), (-14.0, 12.6), (-18.8, 9.3)]
     plan = lambda x: 1.0 - 0.13 * max(0.0, (abs(x) - 15.0) / 5.0) ** 2
     bm = bmesh.new()
     _extrude(bm, lower, -w, w, plan=plan)
     _extrude(bm, cabin, -w + 0.6, w - 0.6, taper=lambda z: 1.0 - 0.17 * max(0.0, (z - 9.0) / 5.0))
     body = obj_from_bm(bm, "body", [paint], smooth=True)
     add_mod(body, "REMESH", mode="VOXEL", voxel_size=0.2, adaptivity=0.0)
-    add_mod(body, "SMOOTH", factor=1.0, iterations=22)
+    add_mod(body, "SMOOTH", factor=1.0, iterations=40)
     for wx in (rx, fx):
         cut = cyl_axis("y", (wx, az), -12, AR, 24, dark, bevel=0, verts=96, name="archcut")
         cut.hide_render = True
@@ -494,16 +494,13 @@ def car(lights_on: bool, roof_slot: bool = True):
     add_mod(body, "WEIGHTED_NORMAL", keep_sharp=False)
     bpy.context.view_layer.update()
     # Fenster: Seiten (beide Seiten über y-Projektion), Front- und Heckscheibe (x-Projektion)
-    side = [(8.6, 9.7), (3.4, 13.2), (1.0, 13.6), (-8.6, 13.6), (-13.2, 12.8), (-16.8, 10.0), (-16.8, 9.7)]
-    for at in (30, -30):
-        poly_decal(body, "y", side, at, glass, offset=0.03, name="sidewin", step=0.3)
-    for at in (30, -30):
-        poly_decal(body, "y", [(-4.3, 9.6), (-3.3, 9.6), (-3.3, 13.8), (-4.3, 13.8)], at, paint, offset=0.06,
-                   name="bpillar", step=0.2, cuts=1)
-    poly_decal(body, "x", [(-5.6, 9.6), (5.6, 9.6), (4.6, 13.4), (-4.6, 13.4)], 30, glass, offset=0.03,
+    side = [(8.6, 9.8), (2.8, 13.1), (0.0, 13.4), (-8.0, 13.4), (-13.6, 12.3), (-17.0, 10.0), (-17.0, 9.8)]
+    # nur die sichtbare Seite (y+); die andere sieht man nicht, Projektion ins Leere gäbe Streifen
+    poly_decal(body, "y", side, 30, glass, offset=0.03, name="sidewin", step=0.3)
+    poly_decal(body, "y", [(-4.3, 9.9), (-3.3, 9.9), (-3.3, 13.2), (-4.3, 13.2)], 30, paint, offset=0.06,
+               name="bpillar", step=0.2, cuts=1)
+    poly_decal(body, "x", [(-5.6, 9.7), (5.6, 9.7), (4.6, 13.3), (-4.6, 13.3)], 30, glass, offset=0.03,
                name="windshield", step=0.3)
-    poly_decal(body, "x", [(-5.4, 10.0), (5.4, 10.0), (4.4, 12.6), (-4.4, 12.6)], -30, glass, offset=0.03,
-               name="rearwin", step=0.3)
     # Lichter: Front-Lichtband, Rücklichtband (mit Ecke auf der Seite)
     lamp = mat("lamp_on" if lights_on else "lamp_off", "#f4f7fb" if lights_on else "#cfd5dc", rough=0.15,
                emit="#eaf2ff" if lights_on else None, emit_strength=6.0 if lights_on else 0)
@@ -515,8 +512,7 @@ def car(lights_on: bool, roof_slot: bool = True):
     poly_decal(body, "x", [(3.4, 6.62), (6.3, 6.62), (6.3, 6.92), (3.4, 6.92)], 30, lamp, offset=0.06, name="headR",
                step=0.2, cuts=1)
     poly_decal(body, "x", [(-4.6, 3.2), (4.6, 3.2), (4.2, 4.3), (-4.2, 4.3)], 30, dark, offset=0.03, name="intake")
-    poly_decal(body, "x", [(-6.4, 8.0), (6.4, 8.0), (6.4, 8.6), (-6.4, 8.6)], -30, rear, offset=0.04, name="tail")
-    poly_decal(body, "y", [(-19.6, 8.0), (-18.0, 8.1), (-18.0, 8.6), (-19.6, 8.6)], 30, rear, offset=0.04,
+    poly_decal(body, "y", [(-19.0, 8.0), (-17.4, 8.1), (-17.4, 8.6), (-19.0, 8.6)], 30, rear, offset=0.04,
                name="tailside", step=0.2, cuts=1)
     # Schweller dunkel, Türfugen, Griffe, Ladeklappe
     poly_decal(body, "y", [(rx + AR + 0.3, 2.3), (fx - AR - 0.3, 2.3), (fx - AR - 0.3, 3.3), (rx + AR + 0.3, 3.3)], 30,
