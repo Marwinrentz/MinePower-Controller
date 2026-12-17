@@ -14,12 +14,15 @@ und nach einem Update als Hinweisfenster.
 - Sicherungen nach Datenverlust wählbar: Ist die Anlage leer, zeigt die Startseite alle gefundenen Sicherungen mit Datum und Geräten zum Einspielen
 - Gerätesuche unter Einstellungen → Geräte: findet Shelly, Fronius, go-e, Daikin, my-PV, Tasmota, Home Assistant und Modbus-Geräte im Heimnetz und legt sie mit Adresse vorbelegt an
 - mDNS-Suche für Geräte, die sich selbst ankündigen (mit Docker-Netz host oder br0)
+- Auto-Seite im Stil der Übersicht: Ladestand groß mit Balken und Ziel, Kennzahlen zu Leistung, Strom, geladener Energie, Solaranteil, Kosten und Ende
 
 ### Geändert
 - Sicherungen enthalten jetzt auch OAuth-Tokens (z. B. Daikin Onecta), persönliche Einstellungen der Konten und einen Fingerabdruck des Schlüssels, Zugangsdaten nur verschlüsselt
 - Jede Sicherung liegt zusätzlich als Kopie im Datenordner, fehlt einer der beiden Ordner, findet MinePower sie im anderen
 - Nach einer automatischen Wiederherstellung steht unter Einstellungen → Sicherung, aus welcher Sicherung sie kam
 - Compose und Unraid-Anleitung auf einen Container mit zwei Ordnern umgestellt
+- Ruhigere Gestaltung: leichtere Schriftstärken, gleich breite Ziffern, einheitliche Abstände, keine Farbwolken und kein pulsierender Status-Punkt
+- Kürzere, klarere Texte, z. B. „Sonne“ statt Symbol und „MinePower einrichten“ statt „Willkommen bei MinePower“
 
 ### Behoben
 - Nach einem Absturz oder Stromausfall gehen keine bestätigten Daten mehr verloren: jede Änderung ist per fsync auf der Platte, bevor sie gilt
