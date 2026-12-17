@@ -4,6 +4,28 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
+## 3.6.0 (2026-12-17)
+
+### Neu
+- Eingebaute Datenbank: MinePower speichert alles in einer SQLite-Datei unter /app/data, ein eigener Datenbank-Container ist nicht mehr nötig
+- SQLite ist gemeinfrei und darf ohne Lizenz und ohne Bedingungen auch kommerziell genutzt werden, TimescaleDB mit seiner eigenen Lizenz entfällt
+- Umzug von PostgreSQL/TimescaleDB läuft beim ersten Start von selbst: Konfiguration sofort, Verlauf im Hintergrund, die alte Datenbank wird nur gelesen
+- Stundenwerte rechnet MinePower selbst und behält sie unbegrenzt, Rohwerte weiter 90 Tage
+- Sicherungen nach Datenverlust wählbar: Ist die Anlage leer, zeigt die Startseite alle gefundenen Sicherungen mit Datum und Geräten zum Einspielen
+- Gerätesuche unter Einstellungen → Geräte: findet Shelly, Fronius, go-e, Daikin, my-PV, Tasmota, Home Assistant und Modbus-Geräte im Heimnetz und legt sie mit Adresse vorbelegt an
+- mDNS-Suche für Geräte, die sich selbst ankündigen (mit Docker-Netz host oder br0)
+
+### Geändert
+- Sicherungen enthalten jetzt auch OAuth-Tokens (z. B. Daikin Onecta), persönliche Einstellungen der Konten und einen Fingerabdruck des Schlüssels, Zugangsdaten nur verschlüsselt
+- Jede Sicherung liegt zusätzlich als Kopie im Datenordner, fehlt einer der beiden Ordner, findet MinePower sie im anderen
+- Nach einer automatischen Wiederherstellung steht unter Einstellungen → Sicherung, aus welcher Sicherung sie kam
+- Compose und Unraid-Anleitung auf einen Container mit zwei Ordnern umgestellt
+
+### Behoben
+- Nach einem Absturz oder Stromausfall gehen keine bestätigten Daten mehr verloren: jede Änderung ist per fsync auf der Platte, bevor sie gilt
+- Nach einer Wiederherstellung fehlten OAuth-Anmeldungen, weil das eingetragene Token längst verbraucht war
+- Fehlt die Einbindung von /app/data, warnen Diagnose und Sicherungsseite jetzt, statt dass beim nächsten Update still alles verloren geht
+
 ## 3.5.5 (2026-11-26)
 
 ### Behoben
