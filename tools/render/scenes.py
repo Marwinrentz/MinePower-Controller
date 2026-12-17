@@ -365,7 +365,9 @@ def car(lights_on: bool):
     rear = mat("rear_on" if lights_on else "rear_off", "#e5484d" if lights_on else "#8f3438", rough=0.3,
                emit="#ff3b3b" if lights_on else None, emit_strength=3.0 if lights_on else 0)
     # Lichtband über die ganze Front, knapp vor der (geglätteten) Haube
-    rbox(20.6, -6.4, 6.2, 1.9, 12.8, 0.55, lamp, bevel=0.2, name="head")
+    # dunkles Gehäuse, darin ein schmaler Lichtstreifen (weiß auf weiß wäre unsichtbar)
+    rbox(20.4, -6.8, 5.7, 2.2, 13.6, 1.25, mat("lamphouse", "#1b2027", rough=0.15, coat=1.0), bevel=0.45, name="lamphouse")
+    rbox(20.75, -6.2, 6.15, 2.0, 12.4, 0.32, lamp, bevel=0.12, name="head")
     rbox(20.9, -5.0, 3.6, 1.7, 10.0, 1.3, mat("grille", "#2a2f36", rough=0.5), bevel=0.4, name="grille")
     rbox(-23.0, -7.6, 8.3, 0.9, 15.2, 0.55, rear, bevel=0.2, name="tail")
     # Schweller-Leiste für den Ladestand (dunkel, Füllung kommt live)
