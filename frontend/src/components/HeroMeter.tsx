@@ -12,7 +12,7 @@ export function HeroMeter({ label, value, unit, min, max, target, targetText, to
   max: number;
   target?: number | null;
   targetText?: string | null;
-  tone?: "heat" | "cool" | "car" | "battery";
+  tone?: "heat" | "cool" | "car" | "battery" | "cheap" | "expensive";
   active?: boolean;
   decimals?: number;
   /** weitere Markierungen (z. B. Batterie-Vorrang), gestrichelt */

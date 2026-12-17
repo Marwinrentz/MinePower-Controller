@@ -868,25 +868,35 @@ def lerp3(a, b, t):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
 
-def solar_panel(a, b, c, d, cols, rows, frame_m, cell_m, thick=1.2):
-    """Modul: heller Rahmen (Platte) und dunkelblaue Zellen mit Fugen."""
-    # Rahmen als dicke Platte
-    quad_mesh([a, b, c, d], frame_m, name="panelframe", thick=thick)
-    inset = 0.08
+def solar_panel(a, b, c, d, cols, rows, frame_m, cell_m, thick=1.2, rim=0.45, gap=0.18):
+    """Modul: schmaler, runder Alu-Rahmen, dunkle Rückseite und gleich große
+    Zellen mit gleich breiten Fugen (Maße in Weltkoordinaten, nicht in
+    Bruchteilen der Kante – sonst werden Ränder und Fugen ungleich)."""
+    A, B, Dd = Vector(a), Vector(b), Vector(d)
+    eu, ev = B - A, Dd - A
+    lu, lv = eu.length, ev.length
+    # Normale wie früher im Blender-Raum bestimmen (zeigt nach oben/vorn), dann zurück
+    nb = (V(*b) - V(*a)).cross(V(*d) - V(*a)).normalized()
+    nrm = Vector((nb.y, nb.x, nb.z))
+    # Rückseite/Fugen: dunkelgrau, damit die Fugen fein wirken statt weiß
+    back = mat("pvback", "#2a3444", rough=0.5)
+    quad_mesh([a, b, c, d], back, name="panelback", thick=thick)
+    # Rahmen: Rohr knapp innerhalb der Kante, leicht erhaben
+    r = rim * 0.5
+    def W(u, v, h=0.0):
+        p = A + eu * (u / lu) + ev * (v / lv) + nrm * h
+        return p
+    ring = [W(r, r, r * 0.6), W(lu - r, r, r * 0.6), W(lu - r, lv - r, r * 0.6), W(r, lv - r, r * 0.6)]
+    tube([tuple(q) for q in ring], r, frame_m, cyclic=True, name="panelrim")
+    cw = (lu - 2 * rim - (cols - 1) * gap) / cols
+    ch = (lv - 2 * rim - (rows - 1) * gap) / rows
+    bm = bmesh.new()
     for i in range(cols):
         for j in range(rows):
-            u0, u1 = i / cols + inset / cols * 2, (i + 1) / cols - inset / cols * 2
-            v0, v1 = j / rows + inset / rows * 2, (j + 1) / rows - inset / rows * 2
-            def P(u, v):
-                return lerp3(lerp3(a, b, u), lerp3(d, c, u), v)
-            # Zellen knapp über der Oberfläche (Normale zeigt nach oben/vorn)
-            p = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]
-            n = Vector(V(*p[1])) - Vector(V(*p[0]))
-            n = n.cross(Vector(V(*p[3])) - Vector(V(*p[0]))).normalized() * 0.06
-            bm = bmesh.new()
-            vs = [bm.verts.new(Vector(V(*q)) + n) for q in p]
-            bm.faces.new(vs)
-            obj_from_bm(bm, "cell", [cell_m], smooth=False, closed=False)
+            u0 = rim + i * (cw + gap); v0 = rim + j * (ch + gap)
+            q = [W(u0, v0, 0.05), W(u0 + cw, v0, 0.05), W(u0 + cw, v0 + ch, 0.05), W(u0, v0 + ch, 0.05)]
+            bm.faces.new([bm.verts.new(V(*x)) for x in q])
+    obj_from_bm(bm, "cells", [cell_m], smooth=False, closed=False)
 
 
 def icon_pv():

@@ -1530,4 +1530,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .action-bar.inline { backdrop-filter: none; background: none; border: 0; box-shadow: none; left: auto; padding: 0; position: static; right: auto; }
 .sheet-quick:not(:has(.action-bar)) { display: none; }
 @media (min-width: 1024px) { .main { padding-top: var(--s8); } }
-.bat-hero .heat-art .fa { max-width: 380px; width: 100%; }
+.bat-hero .heat-art .fa, .price-scene .heat-art .fa { max-width: 380px; width: 100%; }
+.hero-meter.tone-cheap .hero-meter-fill { background: var(--c-pv); }
+.hero-meter.tone-expensive .hero-meter-fill { background: var(--warn); opacity: 0.85; }

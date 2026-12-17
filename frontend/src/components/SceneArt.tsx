@@ -27,6 +27,7 @@ import waterImg from "../assets/scenes/water.webp";
 import heatpumpImg from "../assets/scenes/heatpump.webp";
 import climateImg from "../assets/scenes/climate.webp";
 import batteryImg from "../assets/scenes/battery.webp";
+import gridImg from "../assets/icons/grid.webp";
 
 const L = LAYOUT;
 const FULL = "0 0 120 100";
@@ -300,5 +301,15 @@ export function BatteryScene({ soc, power, full = false }: { soc: number | null;
                 text={soc != null ? `${Math.round(soc)} %` : "–"} />
       <Led at={[B.x1 - 2, B.y1 + 0.2, B.z1 - 3.4]} r={0.5} />
     </Stage>
+  );
+}
+
+/* ================================================================ Netz/Tarif */
+
+/** Strommast (dasselbe Modell wie im Energiefluss) für die Tarif-Seite. */
+export function GridScene({ cheap }: { cheap: boolean | null }) {
+  return (
+    <Stage full img={gridImg} viewBox="0 0 120 100"
+           className={`sa-grid ${cheap === true ? "cheap" : cheap === false ? "expensive" : ""}`} />
   );
 }
