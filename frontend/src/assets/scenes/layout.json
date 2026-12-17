@@ -206,6 +206,7 @@
   ]
  },
  "icons": {
+  "carScale": 1.18,
   "battery": {
    "bar": {
     "x0": -6,

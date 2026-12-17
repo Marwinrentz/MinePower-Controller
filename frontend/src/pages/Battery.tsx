@@ -8,7 +8,8 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { BatteryGauge, batteryEta, type GaugeMark } from "../components/BatteryGauge";
+import { batteryEta, type GaugeMark } from "../components/BatteryGauge";
+import { HeroMeter } from "../components/HeroMeter";
 import { BatteryScene } from "../components/SceneArt";
 import { SocChart } from "../components/charts";
 import { Icon } from "../components/icons";
@@ -208,19 +209,18 @@ export function Battery() {
     <div className="page">
       <PageHead title={t("bat.title")} sub={t("bat.sub")} />
 
-      <Card className="bat-hero">
-        <div className="bat-head">
-          <div className="bat-art" aria-hidden="true"><BatteryScene soc={soc} power={p} /></div>
-          <div className="bat-soc num" aria-hidden="true">{soc != null ? Math.round(soc) : "–"}<small>%</small></div>
-          <div className="bat-head-text">
-            <p className="bat-status">{status}</p>
-            <div className="row wrap tight">
-              <Badge tone={plan && plan.intent !== "auto" ? "accent" : undefined}>{plan?.label ?? t("bat.act.auto")}</Badge>
-              {snapshot.battery_manual && <Badge tone="info">{t("bat.manualBadge")}</Badge>}
-            </div>
+      <Card className="heat-hero bat-hero">
+        <div className="heat-art" aria-hidden="true"><BatteryScene soc={soc} power={p} /></div>
+        <div className="heat-main">
+          <div className="row wrap tight">
+            <Badge tone={plan && plan.intent !== "auto" ? "accent" : undefined}>{plan?.label ?? t("bat.act.auto")}</Badge>
+            {snapshot.battery_manual && <Badge tone="info">{t("bat.manualBadge")}</Badge>}
+            <span className="num heat-power">{fmtW(Math.abs(p))}</span>
           </div>
-        </div>
-        <BatteryGauge soc={soc} power={p} gridCharging={snapshot.battery_grid_charging} marks={marks} label={t("bat.title")} />
+          <HeroMeter label={t("bat.title")} value={soc} unit="%" min={0} max={100} tone="battery"
+                     target={reserve} targetText={`${t("bat.reserve")} ${reserve} %`} active={Math.abs(p) > 30}
+                     ticks={marks.filter((m) => m.kind !== "reserve").map((m) => ({ at: m.soc, title: m.label }))} />
+          <p className="heat-status" aria-live="polite">{status}</p>
         <div className="bat-main">
           {planText && <p className="bat-plan">{planText}</p>}
           <p className="field-help">{snapshot.battery_gate_reason}</p>
@@ -240,6 +240,7 @@ export function Battery() {
                       ? t("bat.reserveSplit", { inv: Math.round(dev.inverter_reserve), reserve }) : undefined} />
             )}
           </div>
+        </div>
         </div>
       </Card>
 

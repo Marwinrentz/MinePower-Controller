@@ -13,6 +13,7 @@
  */
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { QuickBar } from "../pages/Dashboard";
 import { useI18n } from "../i18n";
 import { APP_VERSION, useServerVersion } from "../lib/useVersion";
 import { useAuth } from "../store/auth";
@@ -96,6 +97,10 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   return (
     <Sheet open={open} onClose={onClose} label={t("nav.more")} className="more-sheet">
+      <section className="sheet-quick" aria-label={t("home.quick")}>
+        <h2 className="sheet-title">{t("home.quick")}</h2>
+        <QuickBar />
+      </section>
       <nav className="sheet-grid" aria-label={t("nav.more")}>
         {NAV.filter((n) => !n.primary).map((n) => (
           <NavLink key={n.to} to={n.to} className="sheet-item" onClick={onClose}>
@@ -192,15 +197,6 @@ export function AppShell() {
           <span className="side-version">{APP_VERSION}</span>
         </div>
       </aside>
-
-      {/* Kopfzeile (Handy hochkant) */}
-      <header className="topbar">
-        <div className="brand">
-          <Logo size={24} />
-          <span className="brand-name">MinePower</span>
-        </div>
-        <LiveDot connected={connected} stale={stale} />
-      </header>
 
       <main id="main" className="main" tabIndex={-1}>
         {outdated && (

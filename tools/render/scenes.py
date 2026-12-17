@@ -868,25 +868,35 @@ def lerp3(a, b, t):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
 
-def solar_panel(a, b, c, d, cols, rows, frame_m, cell_m, thick=1.2):
-    """Modul: heller Rahmen (Platte) und dunkelblaue Zellen mit Fugen."""
-    # Rahmen als dicke Platte
-    quad_mesh([a, b, c, d], frame_m, name="panelframe", thick=thick)
-    inset = 0.08
+def solar_panel(a, b, c, d, cols, rows, frame_m, cell_m, thick=1.2, rim=0.45, gap=0.18):
+    """Modul: schmaler, runder Alu-Rahmen, dunkle Rückseite und gleich große
+    Zellen mit gleich breiten Fugen (Maße in Weltkoordinaten, nicht in
+    Bruchteilen der Kante – sonst werden Ränder und Fugen ungleich)."""
+    A, B, Dd = Vector(a), Vector(b), Vector(d)
+    eu, ev = B - A, Dd - A
+    lu, lv = eu.length, ev.length
+    # Normale wie früher im Blender-Raum bestimmen (zeigt nach oben/vorn), dann zurück
+    nb = (V(*b) - V(*a)).cross(V(*d) - V(*a)).normalized()
+    nrm = Vector((nb.y, nb.x, nb.z))
+    # Rückseite/Fugen: dunkelgrau, damit die Fugen fein wirken statt weiß
+    back = mat("pvback", "#2a3444", rough=0.5)
+    quad_mesh([a, b, c, d], back, name="panelback", thick=thick)
+    # Rahmen: Rohr knapp innerhalb der Kante, leicht erhaben
+    r = rim * 0.5
+    def W(u, v, h=0.0):
+        p = A + eu * (u / lu) + ev * (v / lv) + nrm * h
+        return p
+    ring = [W(r, r, r * 0.6), W(lu - r, r, r * 0.6), W(lu - r, lv - r, r * 0.6), W(r, lv - r, r * 0.6)]
+    tube([tuple(q) for q in ring], r, frame_m, cyclic=True, name="panelrim")
+    cw = (lu - 2 * rim - (cols - 1) * gap) / cols
+    ch = (lv - 2 * rim - (rows - 1) * gap) / rows
+    bm = bmesh.new()
     for i in range(cols):
         for j in range(rows):
-            u0, u1 = i / cols + inset / cols * 2, (i + 1) / cols - inset / cols * 2
-            v0, v1 = j / rows + inset / rows * 2, (j + 1) / rows - inset / rows * 2
-            def P(u, v):
-                return lerp3(lerp3(a, b, u), lerp3(d, c, u), v)
-            # Zellen knapp über der Oberfläche (Normale zeigt nach oben/vorn)
-            p = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]
-            n = Vector(V(*p[1])) - Vector(V(*p[0]))
-            n = n.cross(Vector(V(*p[3])) - Vector(V(*p[0]))).normalized() * 0.06
-            bm = bmesh.new()
-            vs = [bm.verts.new(Vector(V(*q)) + n) for q in p]
-            bm.faces.new(vs)
-            obj_from_bm(bm, "cell", [cell_m], smooth=False, closed=False)
+            u0 = rim + i * (cw + gap); v0 = rim + j * (ch + gap)
+            q = [W(u0, v0, 0.05), W(u0 + cw, v0, 0.05), W(u0 + cw, v0 + ch, 0.05), W(u0, v0 + ch, 0.05)]
+            bm.faces.new([bm.verts.new(V(*x)) for x in q])
+    obj_from_bm(bm, "cells", [cell_m], smooth=False, closed=False)
 
 
 def icon_pv():
@@ -895,7 +905,7 @@ def icon_pv():
     for (x, y, h) in ((-14, -10, 23), (14, -10, 23), (-14, 11, 7), (14, 11, 7)):
         cyl_z(x, y, 0, 0.7, h, steel, bevel=0.2, verts=24, name="leg")
     a, b, c, d = (-17, 13, 6), (17, 13, 6), (17, -12, 25), (-17, -12, 25)
-    solar_panel(a, b, c, d, 6, 4, mat("pvframe", "#dfe5ec", rough=0.35, metal=0.4),
+    solar_panel(a, b, c, d, 6, 4, mat("pvframe", "#f1f4f8", rough=0.4, coat=0.3),
                 mat("pvcell", "#1d3a72", rough=0.12, coat=0.8))
 
 
@@ -982,7 +992,7 @@ def icon_house():
     a, b = on_roof(0.07, 0.86), on_roof(0.93, 0.86)
     c, d = on_roof(0.93, 0.12), on_roof(0.07, 0.12)
     a, b, c, d = [(p[0], p[1] + 0.5, p[2] + 1.6) for p in (a, b, c, d)]
-    solar_panel(a, b, c, d, 6, 2, mat("pvframe", "#dfe5ec", rough=0.35, metal=0.4),
+    solar_panel(a, b, c, d, 6, 2, mat("pvframe", "#f1f4f8", rough=0.4, coat=0.3),
                 mat("pvcell", "#1d3a72", rough=0.12, coat=0.8), thick=0.5)
     # Fenster und Tür
     win = mat("hwin", "#596273", rough=0.1, coat=0.8)
@@ -1004,8 +1014,17 @@ def icon_car(present: bool):
     rbox(13, -16.1, 16.5, 5, 0.25, 1.7, mat("wbdark", "#161a20", rough=0.2), bevel=0.15, name="wbdisp")
     if present:
         OFF[:] = [0, 0, 0]
+        before = set(bpy.data.objects)
         car(lights_on=True, roof_slot=False)
-        bezier([(15.5, -16.0, 13.5), (20, -12, 0.5), (23.5, -4, 0.5), (19.9, -3.0, 5.2)], 0.6,
+        k = L["icons"]["carScale"]
+        piv = bpy.data.objects.new("carpivot", None)
+        bpy.context.scene.collection.objects.link(piv)
+        for o in set(bpy.data.objects) - before:
+            if o.parent is None and o is not piv:
+                o.parent = piv
+        piv.scale = (k, k, k)
+        # Kabel nicht skaliert: vom Wallbox-Stecker zur (skalierten) Nase
+        bezier([(15.5, -16.0, 13.5), (20, -12, 0.5), (23.5 * k, -4 * k, 0.5), (19.9 * k, -3.0 * k, 5.2 * k)], 0.6,
                mat("cable", "#20242a", rough=0.55), name="cable")
     else:
         line = mat("pline", "#ffffff", rough=0.6)

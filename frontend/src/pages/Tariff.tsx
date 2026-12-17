@@ -9,7 +9,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PriceCurve } from "../components/charts";
+import { HeroMeter } from "../components/HeroMeter";
 import { Icon } from "../components/icons";
+import { GridScene } from "../components/SceneArt";
 import { SaveBar } from "../components/SaveBar";
 import {
   ActionButton, Badge, Callout, Card, CardHead, Field, NumberInput, PageHead, Segment, Slider, ToggleRow,
@@ -76,6 +78,8 @@ export function Tariff() {
   const now = snapshot?.price_ct ?? info?.current_ct ?? null;
   const cheapNow = now != null && now <= limit;
   const win = useMemo(() => nextWindow(prices, limit), [prices, limit]);
+  // Leiste bis knapp über den höchsten Preis der Kurve (mind. 40 ct)
+  const meterMax = Math.max(40, limit * 1.5, ...prices.map((p) => p.price_ct), now ?? 0);
 
   const surcharge = tariff.num("grid_fees_ct", 0) + tariff.num("levies_ct", 0) + tariff.num("supplier_margin_ct", 0);
   const vat = tariff.num("vat_pct", 0);
@@ -90,17 +94,18 @@ export function Tariff() {
     <div className="page">
       <PageHead title={t("tariff.title")} sub={t("tariff.sub")} />
 
-      <Card className="price-hero">
-        <div className="price-now">
-          <span className="price-now-label">{t("tariff.now")}</span>
+      <Card className="heat-hero price-scene">
+        <div className="heat-art" aria-hidden="true"><GridScene cheap={now != null ? cheapNow : null} /></div>
+        <div className="heat-main">
+          <div className="row wrap tight">
+            {now != null && <Badge tone={cheapNow ? "ok" : "warn"}>{cheapNow ? t("tariff.cheap") : t("tariff.expensive")}</Badge>}
+          </div>
           {now != null
-            ? <span className={`price-now-value num ${cheapNow ? "t-pv" : ""}`}>{fmtCt(now)}</span>
-            : <span className="price-now-none">{t("tariff.noPriceNow")}</span>}
-          {now != null && <Badge tone={cheapNow ? "ok" : "warn"}>{cheapNow ? t("tariff.cheap") : t("tariff.expensive")}</Badge>}
-        </div>
-        <div className="price-now-side">
-          <span className="price-limit-chip">{t("tariff.limit", { limit: fmtCt(limit) })}</span>
-          <p className="price-next">
+            ? <HeroMeter label={t("tariff.now")} value={now} unit="ct" decimals={1} min={Math.min(0, now, limit)}
+                         max={meterMax} target={limit} targetText={t("tariff.limit", { limit: fmtCt(limit) })}
+                         tone={cheapNow ? "cheap" : "expensive"} />
+            : <p className="price-now-none">{t("tariff.noPriceNow")}</p>}
+          <p className={`heat-status ${cheapNow ? "tone-pv" : ""}`} aria-live="polite">
             {provider === "none" || prices.length === 0 ? t("tariff.noPrices")
               : win?.now ? t("tariff.cheapNow", { to: fmtClock(win.to) })
               : win ? t("tariff.nextCheap", { from: fmtClock(win.from), to: fmtClock(win.to), price: fmtCt(win.min) })

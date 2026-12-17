@@ -11,15 +11,12 @@
  */
 import { useId, type ReactNode } from "react";
 import LAYOUT from "../assets/scenes/layout.json";
+import { BatteryScene, ClimateScene, HeatPumpScene, WaterScene } from "./SceneArt";
 import iconPv from "../assets/icons/pv.webp";
 import iconGrid from "../assets/icons/grid.webp";
-import iconBattery from "../assets/icons/battery.webp";
 import iconHouse from "../assets/icons/house.webp";
 import iconCar from "../assets/icons/car.webp";
 import iconCarEmpty from "../assets/icons/car_empty.webp";
-import iconWater from "../assets/icons/water.webp";
-import iconHeatpump from "../assets/icons/heatpump.webp";
-import iconClimate from "../assets/icons/climate.webp";
 
 type P3 = [number, number, number];
 
@@ -138,6 +135,8 @@ function Rendered({ img, className = "", under, children }: {
 }
 
 const I = LAYOUT.icons;
+/** Auto im Icon etwas größer als in der Garage (layout.json → icons.carScale) */
+const CAR_S = I.carScale;
 
 export function PvArt({ active }: { active: boolean }) {
   const d: P3 = [-17, -12, 25], c: P3 = [17, -12, 25];
@@ -152,30 +151,12 @@ export function GridArt() {
   return <Rendered img={iconGrid} />;
 }
 
-export function BatteryArt({ soc, active }: { soc: number | null; active: boolean }) {
-  const lvl = Math.max(0, Math.min(1, (soc ?? 0) / 100));
-  const B = I.battery.bar, y = 11.3;
-  const zt = B.z0 + (B.z1 - B.z0) * lvl;
-  return (
-    <Rendered img={iconBattery} className={active ? "on" : ""} under={
-      <g>
-        <Quad p={[[B.x0 - 0.3, y, B.z0 - 0.3], [B.x1 + 0.3, y, B.z0 - 0.3], [B.x1 + 0.3, y, B.z1 + 0.3], [B.x0 - 0.3, y, B.z1 + 0.3]]}
-              fill="#dfe3e8" />
-        {soc != null && (
-          <Quad className="fa-soc" fill={lvl < 0.15 ? "#e5484d" : "#7cc243"}
-                p={[[B.x0, y, B.z0], [B.x1, y, B.z0], [B.x1, y, zt], [B.x0, y, zt]]} />
-        )}
-      </g>
-    } />
-  );
-}
-
 export function HouseArt() {
   return <Rendered img={iconHouse} />;
 }
 
 export function CarArt({ active, present }: { active: boolean; present: boolean }) {
-  const cable = `M ${iso([15.5, -16, 13.5]).join(" ")} C ${iso([20, -12, 0.5]).join(" ")} ${iso([23.5, -4, 0.5]).join(" ")} ${iso([19.9, -3, 5.2]).join(" ")}`;
+  const cable = `M ${iso([15.5, -16, 13.5]).join(" ")} C ${iso([20, -12, 0.5]).join(" ")} ${iso([23.5, -4, 0.5]).join(" ")} ${iso([19.9 * CAR_S, -3 * CAR_S, 5.2 * CAR_S]).join(" ")}`;
   return (
     <Rendered img={present ? iconCar : iconCarEmpty} className={active ? "on" : ""}>
       {present && active && <path className="fa-current" d={cable} />}
@@ -185,75 +166,29 @@ export function CarArt({ active, present }: { active: boolean; present: boolean 
 }
 
 /** Thermometer-Säule unter einer Öffnung (Ebene y = const). */
-function ThermoFill({ y, t, temp, lo, hi }: { y: number; t: { x0: number; x1: number; z0: number; z1: number }; temp: number | null; lo: number; hi: number }) {
-  const lvl = temp == null ? 0 : Math.max(0.08, Math.min(1, (temp - lo) / (hi - lo)));
-  const zt = t.z0 + (t.z1 - t.z0) * lvl;
-  return (
-    <g>
-      <Quad p={[[t.x0 - 0.3, y, t.z0 - 0.3], [t.x1 + 0.3, y, t.z0 - 0.3], [t.x1 + 0.3, y, t.z1 + 0.3], [t.x0 - 0.3, y, t.z1 + 0.3]]}
-            fill="#f3f5f8" />
-      {temp != null && <Quad className="fa-temp" fill="#e5484d" p={[[t.x0, y, t.z0], [t.x1, y, t.z0], [t.x1, y, zt], [t.x0, y, zt]]} />}
-    </g>
-  );
-}
-
-export function WaterArt({ active, temp }: { active: boolean; temp: number | null }) {
-  return (
-    <Rendered img={iconWater} className={active ? "on" : ""}
-              under={<ThermoFill y={11.4} t={I.water.thermo} temp={temp} lo={30} hi={70} />}>
-      <ellipse className="fa-heat" cx={iso([0, 0, 6])[0]} cy={iso([0, 0, 6])[1]} rx={11} ry={4} />
-    </Rendered>
-  );
-}
 
 /** Kreis in einer senkrechten Fläche y = const (Front links) als Vieleck. */
-function ring(cx: number, y: number, cz: number, r: number, n = 28): string {
-  const p: P3[] = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    p.push([cx + r * Math.cos(a), y, cz + r * Math.sin(a)]);
-  }
-  return pts(...p);
-}
 
 /** Wärmepumpe: Außengerät; die Flügel drehen sich im Betrieb, rechts
  *  zeigt ein kleines Thermometer die Temperatur. */
-export function HeatPumpArt({ active, temp }: { active: boolean; temp: number | null }) {
-  const F = I.heatpump.fan, fy = 8.3;
-  const blades = (phase: number) => [0, 1, 2].map((k) => {
-    const a = phase + (k * Math.PI * 2) / 3;
-    const tip: P3 = [F.x + 8 * Math.cos(a), fy, F.z + 8 * Math.sin(a)];
-    const side: P3 = [F.x + 6.5 * Math.cos(a + 0.55), fy, F.z + 6.5 * Math.sin(a + 0.55)];
-    return <polygon key={k} className="fa-blade" points={pts([F.x, fy, F.z], tip, side)} />;
-  });
-  return (
-    <Rendered img={iconHeatpump} className={active ? "on" : ""} under={
-      <g>
-        <polygon points={ring(F.x, fy, F.z, F.r + 0.4)} fill="#2b313a" />
-        <g className="fa-fan a">{blades(0.3)}</g>
-        <g className="fa-fan b">{blades(0.3 + Math.PI / 3)}</g>
-        <polygon points={ring(F.x, fy, F.z, 1.6, 12)} fill="#9aa3ad" />
-        <ThermoFill y={8.4} t={I.heatpump.thermo} temp={temp} lo={25} hi={60} />
-      </g>
-    }>
-      <circle className="fa-led" cx={iso([11, 8.3, 25])[0]} cy={iso([11, 8.3, 25])[1]} r={0.9} />
-    </Rendered>
-  );
+/** Klimaanlage: Innengerät an einem Wandstück, im Betrieb strömt Luft. */
+
+/* Seit 3.8: Akku, Warmwasser, Wärmepumpe und Klima zeigen im Energiefluss
+ * dieselben Modelle wie die Detailseiten (SceneArt), auf der ganzen Platte. */
+const ON_W = 1000;
+
+export function BatteryArt({ soc, active }: { soc: number | null; active: boolean }) {
+  return <BatteryScene full soc={soc} power={active ? ON_W : 0} />;
 }
 
-/** Klimaanlage: Innengerät an einem Wandstück, im Betrieb strömt Luft. */
+export function WaterArt({ active, temp }: { active: boolean; temp: number | null }) {
+  return <WaterScene full temp={temp} power={active ? ON_W : 0} maxPower={2 * ON_W} />;
+}
+
+export function HeatPumpArt({ active, temp }: { active: boolean; temp: number | null }) {
+  return <HeatPumpScene full temp={temp} power={active ? ON_W : 0} maxPower={2 * ON_W} />;
+}
+
 export function ClimateArt({ active, cooling = false }: { active: boolean; cooling?: boolean }) {
-  const fy = -3, z0 = 27;
-  const air = [-9, 0, 9].map((x, i) => {
-    const [ax, ay] = iso([x, fy + 1, z0 - 1]);
-    return <path key={i} className={"fa-air " + (cooling ? "cool" : "warm")} style={{ animationDelay: `${i * 0.35}s` }}
-      d={"M " + ax + " " + ay + " q -3 7 1 13 q 3 5 -1 10"} />;
-  });
-  const led = iso([12, fy, z0 + 6]);
-  return (
-    <Rendered img={iconClimate} className={active ? "on" : ""}>
-      <circle className="fa-led" cx={led[0]} cy={led[1]} r={0.9} />
-      {active && air}
-    </Rendered>
-  );
+  return <ClimateScene full temp={null} target={null} power={active ? ON_W : 0} cooling={cooling} />;
 }
