@@ -67,6 +67,11 @@ FRONTEND (npm)
   Only react, react-dom, react-router-dom, zustand and echarts end up in the
   shipped bundle; the rest are build-time tools.
 
+  Gestaltungsdurchgang nach „unslop“ von Damir Sokolovsky (@heydamir), CC BY 4.0
+  (https://heydamir.design/unslop). Übernommen wurden Prüfliste und Richtwerte,
+  kein Quelltext. / Design pass following "unslop" by Damir Sokolovsky
+  (@heydamir), CC BY 4.0; checklist and guide values only, no source code.
+
 ================================================================================
 LAUFZEITUMGEBUNG / RUNTIME IMAGES
 ================================================================================

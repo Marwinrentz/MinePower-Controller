@@ -12,13 +12,13 @@ import { Garage, type GarageState } from "../components/Garage";
 import { Icon } from "../components/icons";
 import {
   ActionButton, Badge, Button, Callout, Card, CardHead, Disclosure, Empty, Field, NumberInput, PageHead,
-  Segment, Slider, Stat, ToggleRow,
+  Figure, Segment, Slider, ToggleRow,
 } from "../components/ui";
 import { useI18n } from "../i18n";
 import { confirmTouch } from "../components/Confirm";
 import { get } from "../lib/api";
 import { carSentence, carState, shortError, startIn } from "../lib/explain";
-import { fmtClock, fmtCt, fmtKwh, fmtPct, fmtW, fmtNum } from "../lib/format";
+import { fmtAgo, fmtClock, fmtCt, fmtKwh, fmtPct, fmtW, fmtNum } from "../lib/format";
 import type { SnapshotDevice } from "../lib/types";
 import { useDeviceCommand } from "../lib/useCommand";
 import { useDevices } from "../lib/useDevices";
@@ -30,6 +30,20 @@ import { useDeviceAnchor } from "./Water";
 type ModeKey = "off" | "pv_only" | "min_pv" | "pv_price" | "target" | "fast";
 const MODES: ModeKey[] = ["pv_only", "min_pv", "pv_price", "target", "fast", "off"];
 const MODE_ICON = { off: "stop", pv_only: "sun", min_pv: "plug", pv_price: "price", target: "clock", fast: "bolt" } as const;
+
+/** Gespeicherte Einstellung als Zahl/Text, sonst die Vorgabe des Backends. */
+function numSetting(v: unknown, dflt: number): number {
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : dflt;
+}
+function strSetting(v: unknown, dflt: string): string {
+  return typeof v === "string" && v ? v : dflt;
+}
+
+/** Alter des Messwerts; unter 10 s einfach 'gerade eben'. */
+function ago(iso: string, t: (k: string) => string): string {
+  return Date.now() - new Date(iso).getTime() < 10_000 ? t("car.justNow") : fmtAgo(iso);
+}
 
 type Session = { id: number; device_id: number; started_at: string; energy_kwh: number; solar_kwh: number };
 
@@ -65,7 +79,7 @@ function Cycles({ deviceId }: { deviceId: number }) {
               </span>
               <span className="cycle-nums">
                 <b className="num">{fmtKwh(r.energy_kwh)}</b>
-                <span className="num">{Math.round(solar * 100)} % ☀</span>
+                <span className="num">{t("car.cycleSolar", { pct: Math.round(solar * 100) })}</span>
               </span>
             </li>
           );
@@ -240,17 +254,46 @@ function CarDetail({ dev }: { dev: SnapshotDevice }) {
     if (ok) toast.ok(t("car.woken"));
   };
 
+  // Ziel: In der Zielladung gilt der Ziel-Ladestand aus den Einstellungen
+  // (Vorgaben wie im Backend: 80 % bis 07:00), sonst die Ladegrenze im
+  // Fahrzeug – falls das Gerät eine meldet.
+  const isTarget = value === "target";
+  const targetSoc = isTarget ? numSetting(saved?.target_soc, 80) : limit;
+  const targetTime = isTarget ? strSetting(saved?.target_time, "07:00") : null;
+  const sentence = carSentence(dev, t);
+  const charging = state === "charging";
+  // Woher der Strom gerade kommt: aus der Begründung des Reglers, bei
+  // 'Sofort voll' aus dem Netzbezug am Zähler.
+  const gridImport = Math.max(0, snapshot?.grid_power ?? 0);
+  const source = !charging ? null
+    : sentence.tone === "import" ? "grid"
+    : sentence.tone === "pv" ? "pv"
+    : gridImport > 50 ? (gridImport >= power - 50 ? "grid" : "mixed") : "pv";
+  const reachable = typeof dev.data?.vehicle_reachable === "boolean" ? (dev.data.vehicle_reachable as boolean) : null;
+  const voltage = typeof dev.data?.voltage === "number" ? (dev.data.voltage as number) : null;
+  const extra = Object.entries((dev.data?.extra ?? {}) as Record<string, unknown>)
+    .filter(([, v]) => v != null && v !== "" && typeof v !== "object");
+  const sessionSolar = session ? Math.min(session.solar_kwh, session.energy_kwh) : null;
+  const showCost = session != null && (session.active || session.cost_eur > 0);
+  const ends = ov?.until
+    ? { value: fmtClock(ov.until), hint: t(ov.kind === "stop" ? "car.endsStop" : "car.endsFast") }
+    : isTarget ? { value: targetTime ?? "–", hint: t("car.endsTarget", { soc: fmtPct(targetSoc) }) }
+    : null;
+  const stateTone = charging ? "ok" : state === "offline" || state === "proxy" ? "err" : state === "asleep" ? "warn" : "info";
+
   return (
     <>
       <Card className={`car-hero state-${state}`}>
-        <div className="car-hero-art">
-          <Garage state={gState} soc={soc} label={t("car.garage")} />
-        </div>
-        <div className="car-hero-info">
-          <div className="row wrap tight">
-            <Badge tone={state === "charging" ? "ok" : state === "offline" || state === "proxy" ? "err" : state === "asleep" ? "warn" : "info"}>
-              {t(`car.state.${state}`)}
-            </Badge>
+        <div className="quick-head">
+          <span className="quick-icon tone-car"><Icon name="car" size={22} /></span>
+          <div className="quick-title">
+            <h2>{dev.name}</h2>
+            <span className="quick-meta num">
+              {dev.last_seen ? t("car.updated", { time: fmtClock(dev.last_seen), ago: ago(dev.last_seen, t) }) : t(`car.state.${state}`)}
+            </span>
+          </div>
+          <div className="car-badges">
+            <Badge tone={stateTone}>{t(`car.state.${state}`)}</Badge>
             {ov && (
               <Badge tone="accent" title={t("car.overrideEnds")}>
                 {t(ov.kind === "stop" ? "car.overrideStop" : "car.overrideFast", { until: ovUntil ?? "–" })}
@@ -258,19 +301,74 @@ function CarDetail({ dev }: { dev: SnapshotDevice }) {
             )}
             {dev.uncontrolled && <Badge tone="warn">{t("home.commandFailed")}</Badge>}
           </div>
-          <h2 className="car-name">{dev.name}</h2>
-          <p className="car-hint">{hint}</p>
-          {dev.wake_note && state === "asleep" && <p className="field-help">{dev.wake_note}</p>}
-          <div className="stats">
-            <Stat label={t("car.power")} value={fmtW(power)} tone={state === "charging" ? "car" : undefined} />
-            <Stat label={t("car.soc")} value={soc != null ? fmtPct(soc) : "–"} />
-            <Stat label={t("car.current")} value={current != null && state === "charging" ? `${fmtNum(current)} A` : "–"} />
-            <Stat label={t("car.phases")} value={phases != null ? String(phases) : "–"} />
-            <Stat label={t("car.charged")} value={sessionKwh != null ? fmtKwh(sessionKwh) : "–"} sub={t("car.since")} />
-            <Stat label={t("car.solar")} value={solarShare != null ? fmtPct(solarShare * 100) : "–"} tone={solarShare != null ? "pv" : undefined} />
+        </div>
+
+        <div className="car-hero-body">
+          <div className="car-hero-art">
+            <Garage state={gState} soc={soc} label={t("car.garage")} />
+          </div>
+          <div className="car-hero-info">
+            <div className="car-soc">
+              <span className="car-soc-label">{t("car.soc")}</span>
+              <span className="car-soc-row">
+                <span className="car-soc-value num">{soc != null ? <>{fmtNum(soc)}<small>%</small></> : "–"}</span>
+                {targetSoc != null && (
+                  <span className="car-soc-target num">
+                    {t(isTarget ? "car.targetShort" : "car.limitShort", { soc: fmtPct(targetSoc) })}
+                    {targetTime ? ` · ${t("car.by", { time: targetTime })}` : ""}
+                  </span>
+                )}
+              </span>
+              <div className="car-socbar" role="progressbar" aria-label={t("car.soc")}
+                   aria-valuenow={soc != null ? Math.round(soc) : undefined} aria-valuemin={0} aria-valuemax={100}>
+                <div className={`car-socbar-fill ${charging ? "on" : ""}`}
+                     style={{ width: `${soc != null ? Math.max(2, Math.min(100, soc)) : 0}%` }} />
+                {targetSoc != null && (
+                  <span className="car-socbar-target" style={{ left: `${Math.max(0, Math.min(100, targetSoc))}%` }} />
+                )}
+              </div>
+            </div>
+            <p className={`car-hint quick-status tone-${sentence.tone}`}>{hint}</p>
+            {dev.wake_note && state === "asleep" && <p className="field-help">{dev.wake_note}</p>}
+            <dl className="car-facts">
+              <div>
+                <dt>{t("car.wallbox")}</dt>
+                <dd><span className={`dot ${dev.online ? "online" : "offline"}`} aria-hidden="true" />
+                  {dev.online ? t("car.connected") : t("car.state.offline")}</dd>
+              </div>
+              {reachable != null && (
+                <div>
+                  <dt>{t("car.vehicle")}</dt>
+                  <dd><span className={`dot ${reachable ? "online" : "offline"}`} aria-hidden="true" />
+                    {reachable ? t("car.reachable") : t("car.unreachable")}</dd>
+                </div>
+              )}
+              {voltage != null && (
+                <div><dt>{t("car.voltage")}</dt><dd className="num">{fmtNum(voltage)} V</dd></div>
+              )}
+              {extra.map(([k, v]) => (
+                <div key={k}><dt>{k}</dt><dd className="num">{String(v)}</dd></div>
+              ))}
+            </dl>
           </div>
         </div>
       </Card>
+
+      <section className="figures car-figures" aria-label={t("car.figures")}>
+        <Figure label={t("car.power")} value={fmtW(power)} tone={charging ? "car" : undefined}
+                hint={source ? t(`car.source.${source}`) : t(`car.state.${state}`)} />
+        <Figure label={t("car.current")} value={current != null && charging ? `${fmtNum(current)} A` : "–"}
+                hint={phases != null ? t("car.phasesN", { n: phases }) : undefined} />
+        <Figure label={t("car.charged")} value={sessionKwh != null ? fmtKwh(sessionKwh) : "–"} hint={t("car.since")} />
+        <Figure label={t("car.solar")} value={solarShare != null ? fmtPct(solarShare * 100) : "–"}
+                tone={solarShare != null ? "pv" : undefined}
+                hint={session && sessionSolar != null && session.energy_kwh > 0.01
+                  ? t("car.split", { pv: fmtKwh(sessionSolar), grid: fmtKwh(session.energy_kwh - sessionSolar) }) : undefined} />
+        {showCost && session && (
+          <Figure label={t("car.cost")} value={`${fmtNum(session.cost_eur, 2)} €`} hint={t("car.since")} />
+        )}
+        {ends && <Figure label={t("car.ends")} value={ends.value} hint={ends.hint} />}
+      </section>
 
       <Card>
         <CardHead title={t("car.mode")} />
