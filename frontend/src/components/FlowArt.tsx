@@ -175,7 +175,7 @@ export function HouseArt() {
 }
 
 export function CarArt({ active, present }: { active: boolean; present: boolean }) {
-  const cable = `M ${iso([15.5, -16, 13.5]).join(" ")} C ${iso([20, -12, 0.5]).join(" ")} ${iso([24, 0, 0.5]).join(" ")} ${iso([21.6, 5.5, 7]).join(" ")}`;
+  const cable = `M ${iso([15.5, -16, 13.5]).join(" ")} C ${iso([20, -12, 0.5]).join(" ")} ${iso([23.5, -4, 0.5]).join(" ")} ${iso([19.9, -3, 5.2]).join(" ")}`;
   return (
     <Rendered img={present ? iconCar : iconCarEmpty} className={active ? "on" : ""}>
       {present && active && <path className="fa-current" d={cable} />}
