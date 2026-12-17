@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { DeviceForm } from "../../components/DeviceForm";
+import { Discovery, type DevicePreset } from "../../components/Discovery";
 import { atLimit, useLimits } from "../../lib/useLimits";
 import { Icon, CATEGORY_ICON } from "../../components/icons";
 import { deviceIcon } from "../../lib/heat";
@@ -25,6 +26,8 @@ export function DevicesPanel() {
   const [adding, setAdding] = useState<DeviceCategory | null>(null);
   const limits = useLimits();
   const [editing, setEditing] = useState<Device | null>(null);
+  const [preset, setPreset] = useState<DevicePreset | null>(null);
+  const [formKey, setFormKey] = useState(0);
   const live = new Map((snapshot?.devices ?? []).map((d) => [d.id, d]));
   // Direkt aus einer Meldung ('Details") zur Einrichtung eines Geräts springen
   const [params, setParams] = useSearchParams();
@@ -60,7 +63,7 @@ export function DevicesPanel() {
     }
   };
 
-  const close = () => { setAdding(null); setEditing(null); };
+  const close = () => { setAdding(null); setEditing(null); setPreset(null); };
 
   return (
     <>
@@ -73,7 +76,7 @@ export function DevicesPanel() {
             const full = atLimit(limits, devices, c);
             return (
               <Button key={c} size="sm" disabled={full} title={full ? t("device.limitReached", { n: limits[c] ?? 1 }) : undefined}
-                      onClick={() => { setAdding(c); setEditing(null); }}>
+                      onClick={() => { setAdding(c); setEditing(null); setPreset(null); setFormKey((k) => k + 1); }}>
                 <Icon name={CATEGORY_ICON[c]} size={16} /> + {t(`device.categories.${c}`)}
               </Button>
             );
@@ -86,14 +89,23 @@ export function DevicesPanel() {
         )}
       </Card>
 
+      {!adding && !editing && (
+        <Discovery onPick={(category, p) => {
+          setPreset(p); setEditing(null); setAdding(category); setFormKey((k) => k + 1);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }} />
+      )}
+
       {(adding || editing) && (
         <Card className="raised">
           <CardHead title={editing ? `${t("common.edit")}: ${editing.name}` : `${t("device.addTitle")}: ${t(`device.categories.${adding}`)}`}>
             <Button icon variant="ghost" onClick={close} title={t("common.close")}><Icon name="close" size={18} /></Button>
           </CardHead>
           <DeviceForm
+            key={editing ? `edit-${editing.id}` : `add-${formKey}`}
             category={editing ? editing.category : adding!}
             existing={editing ?? undefined}
+            preset={editing ? undefined : preset ?? undefined}
             onSaved={() => { close(); reload(); toast.ok(t("common.saved")); }}
             onCancel={close}
           />

@@ -91,16 +91,18 @@ function MaturityBadge({ driver }: { driver: DriverMeta }) {
   );
 }
 
-export function DeviceForm({ category, existing, onSaved, onCancel }: {
+export function DeviceForm({ category, existing, preset, onSaved, onCancel }: {
   category: DeviceCategory;
   existing?: Device;
+  /** Vorbelegung aus der Gerätesuche (Treiber, Adresse, Name) */
+  preset?: { driver_id: string | null; config: Record<string, unknown>; name?: string };
   onSaved: (device: Device) => void;
   onCancel?: () => void;
 }) {
   const { t } = useI18n();
   const [drivers, setDrivers] = useState<DriverMeta[]>([]);
-  const [driverId, setDriverId] = useState(existing?.driver_id ?? "");
-  const [name, setName] = useState(existing?.name ?? "");
+  const [driverId, setDriverId] = useState(existing?.driver_id ?? preset?.driver_id ?? "");
+  const [name, setName] = useState(existing?.name ?? preset?.name ?? "");
   const [config, setConfig] = useState<Record<string, unknown>>(existing?.config ?? {});
   const [settings, setSettings] = useState<Record<string, unknown>>(existing?.settings ?? {});
   const [testResult, setTestResult] = useState<TestResult | null>(null);
@@ -128,6 +130,8 @@ export function DeviceForm({ category, existing, onSaved, onCancel }: {
     // Defaults des Treibers vorbelegen
     const defaults: Record<string, unknown> = {};
     for (const f of driver.fields) if (f.default !== null && f.default !== undefined) defaults[f.key] = f.default;
+    // Gefundene Adresse übernehmen, soweit der Treiber das Feld kennt
+    for (const [k, v] of Object.entries(preset?.config ?? {})) if (driver.fields.some((f) => f.key === k)) defaults[k] = v;
     setConfig(defaults);
     if (!name) setName(driver.name);
     setTestResult(null);
