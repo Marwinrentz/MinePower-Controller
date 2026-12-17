@@ -93,6 +93,76 @@ async def setup_state(db: AsyncSession = Depends(get_db)):
             "has_grid_measurement": has_grid_measurement(rows)}
 
 
+# ---------------------------------------------------------------- Neustart nach Datenverlust
+
+_setup_restore_lock = __import__("asyncio").Lock()
+
+
+async def _instance_empty(db: AsyncSession) -> bool:
+    users = await db.scalar(select(func.count(User.id)))
+    devices = await db.scalar(select(func.count(Device.id)))
+    return not users and not devices
+
+
+@router.get("/setup-backups")
+async def setup_backups(db: AsyncSession = Depends(get_db)):
+    """Ungeschützt, aber nur solange die Anlage leer ist (kein Konto, kein
+    Gerät): gefundene Sicherungen zur Auswahl auf der Startseite. Danach
+    gibt es die Liste nur noch für Admins unter Einstellungen → Sicherung."""
+    from ..services import backup
+
+    if not await _instance_empty(db):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Nur vor der Einrichtung verfügbar")
+    out = []
+    for entry in backup.list_backups():
+        if entry["kind"] != "config":
+            continue
+        try:
+            out.append({**backup.describe(backup.resolve(entry["name"])), "time": entry["time"],
+                        "location": entry.get("location")})
+        except (OSError, ValueError, KeyError, FileNotFoundError):
+            continue
+        if len(out) >= 20:
+            break
+    data = backup.latest_data_backup()
+    return {"backups": out, "data_backup": data.name if data else None}
+
+
+@router.post("/setup-restore/{name}")
+async def setup_restore(name: str, db: AsyncSession = Depends(get_db)):
+    """Gewählte Sicherung in die leere Anlage einspielen, samt Verlauf aus
+    der jüngsten Datensicherung. Danach meldet man sich mit dem alten Konto
+    an. Nur solange die Anlage leer ist."""
+    from ..services import backup
+
+    async with _setup_restore_lock:
+        if not await _instance_empty(db):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Nur vor der Einrichtung verfügbar")
+        if name.startswith(("pre-migration-", "minepower-data-")):
+            raise HTTPException(422, "Bitte eine Konfigurationssicherung wählen")
+        try:
+            path = backup.resolve(name)
+            devices = await backup.restore(path)
+        except FileNotFoundError:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Sicherung nicht gefunden")
+        except (ValueError, KeyError, OSError) as exc:
+            raise HTTPException(422, f"Sicherung nicht lesbar: {exc}") from exc
+        counts: dict[str, int] = {}
+        data = backup.latest_data_backup()
+        if data is not None:
+            try:
+                counts = await backup.restore_data(data)
+            except Exception as exc:  # noqa: BLE001 – Konfiguration ist drin, Verlauf optional
+                log.error("Verlauf aus %s nicht eingespielt: %s", data.name, exc)
+        await backup.record_restore(path.name, automatic=False)
+    await log_event(f"Sicherung nach Datenverlust eingespielt: {name}", category="config")
+    try:
+        runtime.get_loop().request_reload()
+    except RuntimeError:
+        pass
+    return {"ok": True, "devices": devices, **counts}
+
+
 def has_grid_measurement(devices) -> bool:
     """Ohne Netzmessung bleibt die Regelung im Sicherheitsstopp: Es braucht
     einen Netzzähler oder einen Wechselrichter mit integriertem Zähler."""
@@ -126,6 +196,12 @@ async def list_backups(_: User = Depends(require_role("admin"))):
 
     out: dict[str, Any] = {"backups": backup.list_backups(), "status": backup.status(),
                            "storage": await backup.storage_status()}
+    from ..services import legacy_import
+
+    async with async_session() as session:
+        row = await session.get(Setting, "last_restore")
+        out["last_restore"] = row.value if row is not None else None
+    out["migration"] = await legacy_import.status() if legacy_import.configured() else None
     try:
         out["measurements"] = runtime.get_loop().buffer.status()
     except RuntimeError:
@@ -217,7 +293,7 @@ async def export_config(db: AsyncSession = Depends(get_db), _: User = Depends(re
         # Ohne Zugangsdaten: Sie sind mit dem Schlüssel dieser Instanz
         # verschlüsselt und gehören nicht in eine weitergegebene Datei.
         "settings": {s.key: strip_settings(s.key, s.value) if isinstance(s.value, dict) else s.value
-                     for s in settings if s.key not in ("system", "runtime", "schema")},
+                     for s in settings if s.key not in ("system", "runtime", "schema", "last_restore", "legacy_import")},
         "devices": [
             {"name": d.name, "category": d.category, "driver_id": d.driver_id,
              "config": strip_config(d.driver_id, d.config or {}), "settings": d.settings,
@@ -347,7 +423,7 @@ async def apply_config_import(data: dict[str, Any], create_admin_if_missing: boo
         await session.flush()
 
         for key, value in (data.get("settings") or {}).items():
-            if key in ("system", "runtime", "schema"):
+            if key in ("system", "runtime", "schema", "last_restore", "legacy_import"):
                 continue  # instanzeigen, siehe export_config
             if not isinstance(value, dict):
                 continue
@@ -455,7 +531,7 @@ async def diagnostic_report(
     loop = runtime.get_loop()
     devices = (await db.scalars(select(Device))).all()
     settings_rows = (await db.scalars(select(Setting))).all()
-    settings = {r.key: r.value for r in settings_rows if r.key not in ("system", "runtime")}
+    settings = {r.key: r.value for r in settings_rows if r.key not in ("system", "runtime", "last_restore", "legacy_import")}
 
     from ..services.diagnostics import findings, mask_vin
     from .battery import status_payload
@@ -545,7 +621,7 @@ async def findings_endpoint(
     loop = runtime.get_loop()
     devices = (await db.scalars(select(Device))).all()
     settings_rows = (await db.scalars(select(Setting))).all()
-    settings = {r.key: r.value for r in settings_rows if r.key not in ("system", "runtime")}
+    settings = {r.key: r.value for r in settings_rows if r.key not in ("system", "runtime", "last_restore", "legacy_import")}
     events = (await db.scalars(
         select(Event).where(Event.time >= since).order_by(Event.time).limit(5000)
     )).all()

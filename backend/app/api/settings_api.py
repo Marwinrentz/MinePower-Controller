@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api/settings", tags=["settings"])
 #:    zurück (daher 'system" in jeder Protokollzeile).
 #:  * 'runtime" ist Laufzeitzustand des Regelkreises (laufende Boosts). Eine
 #:    alte Kopie aus der Einstellungsseite würde ihn sonst überschreiben.
-INTERNAL_KEYS = {"system", "runtime", "schema"}
+INTERNAL_KEYS = {"system", "runtime", "schema", "last_restore", "legacy_import"}
 def _visible(rows, user: User) -> dict:
     """Zugangsdaten (Tokens) für alle Rollen nur als '•••" – auch Admins
     sehen sie nach dem Speichern nicht mehr im Klartext."""

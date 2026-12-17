@@ -116,6 +116,17 @@ def _state_findings(loop, devices: list, settings: dict[str, Any]) -> list[dict[
                 f"{item['detail']} Seit {max(1, item['since_s'] // 60)} min.", item["hint"],
             ))
 
+    # --- Daten ohne festen Speicherort (seit 3.6) --------------------------
+    from .backup import persistence_warning
+
+    lost = persistence_warning()
+    if lost:
+        out.append(_finding(
+            "error", "Daten gehen beim nächsten Update verloren", lost,
+            "Container bearbeiten → Pfad hinzufügen: Container-Pfad /app/data, Host-Pfad z. B. "
+            "/mnt/user/appdata/minepower/data. Vorher eine Sicherung herunterladen.",
+        ))
+
     # --- Messwerte, die auf die Datenbank warten --------------------------
     buffer = getattr(loop, "buffer", None)
     status = buffer.status() if buffer is not None and hasattr(buffer, "status") else None

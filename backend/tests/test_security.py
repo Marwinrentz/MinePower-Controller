@@ -209,7 +209,9 @@ async def test_every_api_route_needs_login():
     from app.main import app
 
     public = {"/api/system/health", "/api/system/ready", "/api/system/setup-state", "/api/auth/login",
-              "/api/auth/setup"}
+              "/api/auth/setup",
+              # nur solange die Anlage leer ist (eigener Test unten)
+              "/api/system/setup-backups", "/api/system/setup-restore/{name}"}
     checked = 0
     for path, operations in app.openapi()["paths"].items():
         if not path.startswith("/api/") or path in public:
@@ -489,3 +491,10 @@ def test_traceback_is_redacted():
         logger.removeHandler(handler)
     out = stream.getvalue()
     assert "SUPERGEHEIM123" not in out and "apikey=***" in out
+
+
+async def test_setup_backups_only_while_empty():
+    """Sicherungsauswahl ohne Anmeldung nur vor der Einrichtung."""
+    await make_user()
+    assert (await request("GET", "/api/system/setup-backups"))[0] == 403
+    assert (await request("POST", "/api/system/setup-restore/minepower-20260101-000000.json"))[0] == 403

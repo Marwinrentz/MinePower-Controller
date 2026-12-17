@@ -208,3 +208,38 @@ async def test_restore_of_old_backup_without_tokens(tmp_path, monkeypatch):
     await backup.restore(path)
     async with async_session() as session:
         assert (await session.scalar(select(User))).email == "x@y.de"
+
+
+async def test_setup_screen_lists_and_restores_backups(tmp_path, monkeypatch):
+    """Nach Datenverlust: Sicherungen auf der Startseite wählbar (3.6)."""
+    from app.api.system import setup_backups, setup_restore
+
+    await _clear_schema()
+    monkeypatch.setattr(get_settings(), "backup_dir", str(tmp_path))
+    await _seed()
+    path = await backup.run_once()
+    await _empty_all()
+
+    async with async_session() as db:
+        listing = await setup_backups(db)
+    entry = listing["backups"][0]
+    assert entry["name"] == path.name and entry["devices"] == 1 and entry["users"] == 1
+    assert entry["device_names"] == ["Wallbox"] and entry["key_ok"] is True
+
+    async with async_session() as db:
+        result = await setup_restore(path.name, db)
+    assert result["devices"] == 1
+    async with async_session() as session:
+        assert [u.email for u in (await session.scalars(select(User))).all()] == ["a@b.de"]
+        assert (await session.get(Setting, "last_restore")).value["automatic"] is False
+
+
+async def test_backup_found_in_second_location(tmp_path, monkeypatch):
+    """Fehlt der Sicherungsordner, liegt eine Kopie im Datenverzeichnis."""
+    await _clear_schema()
+    monkeypatch.setattr(get_settings(), "backup_dir", str(tmp_path / "b"))
+    await _seed()
+    path = await backup.run_once()
+    path.unlink()  # Sicherungsordner verloren
+    found = backup.latest_backup()
+    assert found is not None and found.name == path.name and found.parent != path.parent

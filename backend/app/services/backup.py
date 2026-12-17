@@ -64,6 +64,65 @@ def _backup_dir() -> Path:
     return path
 
 
+def _mirror_dir() -> Path | None:
+    """Zweiter Ablageort im Datenverzeichnis (seit 3.6), falls er auf einem
+    anderen Datenträger/Volume liegt als der Sicherungsordner. Fehlt einer
+    der beiden Ordner nach einem Ausfall, findet sich die Sicherung im
+    anderen."""
+    cfg = get_settings()
+    mirror = Path(cfg.data_dir) / "backups"
+    try:
+        primary = _backup_dir()
+        mirror.mkdir(parents=True, exist_ok=True)
+        if os.path.realpath(primary) == os.path.realpath(mirror):
+            return None
+        return mirror
+    except OSError:
+        return None
+
+
+def search_dirs() -> list[Path]:
+    """Alle Orte, an denen Sicherungen liegen können, der Sicherungsordner zuerst."""
+    out: list[Path] = []
+    seen: set[str] = set()
+    cfg = get_settings()
+    for candidate in (Path(cfg.backup_dir), Path(cfg.data_dir) / "backups"):
+        try:
+            real = os.path.realpath(candidate)
+            if real in seen or not candidate.is_dir():
+                continue
+        except OSError:
+            continue
+        seen.add(real)
+        out.append(candidate)
+    return out
+
+
+#: So viele Sicherungen bleiben im zweiten Ablageort
+MIRROR_KEEP = 10
+MIRROR_DATA_KEEP = 2
+
+
+def _mirror(path: Path, data_file: bool = False) -> None:
+    mirror = _mirror_dir()
+    if mirror is None:
+        return
+    try:
+        target = mirror / path.name
+        tmp = mirror / f".tmp-{path.name}"
+        shutil.copyfile(path, tmp)
+        with open(tmp, "rb") as f:
+            os.fsync(f.fileno())
+        os.replace(tmp, target)
+        _fsync_dir(mirror)
+        if data_file:
+            _prune_data(mirror, MIRROR_DATA_KEEP)
+        else:
+            _prune(mirror, MIRROR_KEEP)
+    except OSError as exc:
+        log.warning("Zweite Kopie der Sicherung nicht geschrieben (%s): %s", mirror, exc)
+
+
 async def _snapshot() -> dict[str, Any]:
     async with async_session() as session:
         devices = (await session.scalars(select(Device))).all()
@@ -76,7 +135,7 @@ async def _snapshot() -> dict[str, Any]:
         return {
             "version": BACKUP_VERSION,
             "created_at": datetime.now(timezone.utc).isoformat(),
-            "settings": {s.key: s.value for s in settings},
+            "settings": {s.key: s.value for s in settings if s.key not in ("last_restore", "legacy_import")},
             "devices": [
                 {"_id": d.id, "name": d.name, "category": d.category, "driver_id": d.driver_id,
                  "config": d.config, "settings": d.settings, "enabled": d.enabled,
@@ -120,7 +179,14 @@ async def _snapshot() -> dict[str, Any]:
             "oauth_tokens": oauth_store.export_all(),
             # Welcher Schlüssel die Zugangsdaten dieser Sicherung lesen kann
             "key_id": secrets.key_id(),
+            "app_version": _app_version(),
         }
+
+
+def _app_version() -> str:
+    from .. import __version__
+
+    return __version__
 
 
 def _fsync_dir(directory: Path) -> None:
@@ -245,19 +311,23 @@ async def run_once() -> Path:
     path = _free_name(directory, _PREFIX, _SUFFIX)
     await asyncio.to_thread(_write_atomic, path, data)
     await asyncio.to_thread(_prune, directory, cfg.backup_keep)
+    await asyncio.to_thread(_mirror, path)
     log.info("Lokale Sicherung geschrieben: %s (%d Geräte, %d Konten)",
               path.name, len(data["devices"]), len(data["users"]))
     return path
 
 
+def _newest(files: list[Path]) -> Path | None:
+    # Der Zeitstempel steht im Namen – der Name ordnet über alle Ordner hinweg
+    return max(files, key=lambda p: p.name) if files else None
+
+
 def latest_backup() -> Path | None:
-    files = _config_files(_backup_dir())
-    return files[-1] if files else None
+    return _newest([p for d in search_dirs() for p in _config_files(d)])
 
 
 def latest_data_backup() -> Path | None:
-    files = _data_files(_backup_dir())
-    return files[-1] if files else None
+    return _newest([p for d in search_dirs() for p in _data_files(d)])
 
 
 def status() -> dict[str, Any]:
@@ -282,30 +352,53 @@ def status() -> dict[str, Any]:
 
 
 def list_backups() -> list[dict[str, Any]]:
-    """Alle Sicherungsdateien, neueste zuerst."""
-    directory = _backup_dir()
+    """Alle Sicherungsdateien aus allen Ablageorten, neueste zuerst. Gleiche
+    Namen (Kopie im zweiten Ort) erscheinen einmal."""
     out: list[dict[str, Any]] = []
-    for path, kind in ([(p, "config") for p in _config_files(directory)]
-                       + [(p, "data") for p in _data_files(directory)]
-                       + [(p, "pre-migration") for p in directory.glob(f"pre-migration-*{_SUFFIX}")]):
-        try:
-            stat = path.stat()
-        except OSError:
-            continue
-        out.append({"name": path.name, "kind": kind, "bytes": stat.st_size,
-                    "time": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat()})
-    return sorted(out, key=lambda e: e["time"], reverse=True)
+    seen: set[str] = set()
+    for directory in search_dirs():
+        for path, kind in ([(p, "config") for p in _config_files(directory)]
+                           + [(p, "data") for p in _data_files(directory)]
+                           + [(p, "pre-migration") for p in directory.glob(f"pre-migration-*{_SUFFIX}")]):
+            if path.name in seen:
+                continue
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            seen.add(path.name)
+            out.append({"name": path.name, "kind": kind, "bytes": stat.st_size,
+                        "time": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
+                        "location": "data" if directory != Path(get_settings().backup_dir) else "backups"})
+    return sorted(out, key=lambda e: e["name"].rsplit("-", 2)[-2:], reverse=True)
+
+
+def describe(path: Path) -> dict[str, Any]:
+    """Kurzbeschreibung einer Konfigurationssicherung für die Auswahl nach
+    einem Datenverlust: wann, wie viele Geräte und Konten, welche Geräte."""
+    data = read_config(path)
+    devices = data.get("devices") or []
+    return {
+        "name": path.name,
+        "created_at": data.get("created_at"),
+        "app_version": data.get("app_version"),
+        "devices": len(devices),
+        "device_names": [str(d.get("name", ""))[:60] for d in devices][:12],
+        "users": len(data.get("users") or []),
+        "oauth_tokens": len(data.get("oauth_tokens") or {}),
+        "key_ok": not data.get("key_id") or data.get("key_id") == secrets.key_id(),
+    }
 
 
 def resolve(name: str) -> Path:
-    """Dateiname aus der API → Pfad im Sicherungsordner. Nimmt nur Namen an,
-    die diese Anwendung selbst vergibt (kein Pfad, kein '..')."""
-    if not _NAME_RE.match(name):
+    """Sicherung über ihren Namen finden (alle Ablageorte)."""
+    if not _NAME_RE.match(name or ""):
         raise FileNotFoundError(name)
-    path = _backup_dir() / name
-    if not path.is_file():
-        raise FileNotFoundError(name)
-    return path
+    for directory in search_dirs():
+        path = directory / name
+        if path.is_file():
+            return path
+    raise FileNotFoundError(name)
 
 
 def _parse_time(value) -> datetime | None:
@@ -461,6 +554,7 @@ async def run_data_dump() -> Path:
         writer.abort()
         raise
     await asyncio.to_thread(_prune_data, directory, cfg.backup_data_keep)
+    await asyncio.to_thread(_mirror, path, True)
     log.info("Datensicherung geschrieben: %s (%d Zeilen, %.1f MB)", path.name, writer.count,
              path.stat().st_size / 1e6)
     return path
@@ -560,6 +654,21 @@ async def restore_data(path: Path) -> dict[str, int]:
     return counts
 
 
+async def record_restore(name: str, automatic: bool) -> None:
+    """Merken, aus welcher Sicherung die Anlage zuletzt wiederhergestellt
+    wurde – die Oberfläche zeigt es unter Einstellungen → Sicherung."""
+    from ..models import Setting
+
+    value = {"name": name, "automatic": automatic, "time": datetime.now(timezone.utc).isoformat()}
+    async with async_session() as session:
+        row = await session.get(Setting, "last_restore")
+        if row is None:
+            session.add(Setting(key="last_restore", value=value))
+        else:
+            row.value = value
+        await session.commit()
+
+
 def _as_utc(value: datetime) -> datetime:
     return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
 
@@ -580,7 +689,7 @@ async def restore_config(path: Path, data: dict | None = None) -> int:
     payload = {"devices": data.get("devices", []), "schedules": data.get("schedules", []),
                "vehicles": data.get("vehicles", []),
                "settings": {k: v for k, v in (data.get("settings") or {}).items()
-                            if k not in ("system", "runtime", "schema")}}
+                            if k not in ("system", "runtime", "schema", "last_restore", "legacy_import")}}
     await apply_config_import(payload)
     return len(payload["devices"])
 
@@ -590,6 +699,35 @@ async def restore_config(path: Path, data: dict | None = None) -> int:
 #: Warnschwellen: weniger als 1 GiB oder weniger als 5 % frei
 _FREE_MIN_BYTES = 1024 ** 3
 _FREE_MIN_SHARE = 0.05
+
+
+def _mount_points() -> set[str] | None:
+    """Einhängepunkte dieses Containers (None, wenn nicht feststellbar)."""
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8") as f:
+            return {line.split()[4] for line in f if len(line.split()) > 4}
+    except OSError:
+        return None
+
+
+def persistence_warning() -> str | None:
+    """Liegt das Datenverzeichnis auf einem eingebundenen Ordner?
+
+    Seit 3.6 steckt dort die ganze Datenbank. Ohne Volume/Bind-Mount lebt sie
+    im Container selbst – und ein Update (Container neu erstellen) löscht
+    alles. Genau so gingen bisher Schlüssel und OAuth-Tokens verloren."""
+    cfg = get_settings()
+    if not str(cfg.data_dir).startswith("/app/"):
+        return None  # Entwicklung/Tests: eigener Pfad
+    mounts = _mount_points()
+    if mounts is None or not os.path.exists("/.dockerenv"):
+        return None
+    data = os.path.realpath(cfg.data_dir)
+    if any(data == m or data.startswith(m.rstrip("/") + "/") for m in mounts if m not in ("/",)):
+        return None
+    return (f"{cfg.data_dir} ist kein eingebundener Ordner: Datenbank und Schlüssel liegen im "
+            f"Container und sind beim nächsten Update weg. Im Docker-Template einen Pfad für "
+            f"{cfg.data_dir} anlegen (z. B. /mnt/user/appdata/minepower/data).")
 
 
 async def storage_status() -> dict[str, Any]:
@@ -615,6 +753,9 @@ async def storage_status() -> dict[str, Any]:
             out["warning"] = (f"Speicherplatz knapp: {usage.free / 1024 ** 3:.1f} GB frei "
                               f"({share * 100:.0f} %) auf {directory}")
     db_file = sqlite_path()
+    out["persistence_warning"] = persistence_warning()
+    if out["persistence_warning"] and not out["warning"]:
+        out["warning"] = out["persistence_warning"]
     if db_file is not None:
         try:
             out["database_bytes"] = sum(p.stat().st_size for p in

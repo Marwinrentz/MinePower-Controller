@@ -132,10 +132,11 @@ async def maybe_restore_from_backup() -> bool:
         return False
 
     count = await backup.restore(path)
+    await backup.record_restore(path.name, automatic=True)
     log.warning(
         "Datenbank war leer – lokale Sicherung %s automatisch eingespielt (%d Geräte). "
-        "Vermutlich musste das Postgres-Datenverzeichnis nach einem Stromausfall neu "
-        "angelegt werden.", path.name, count,
+        "Vermutlich ging das Datenverzeichnis verloren (Update ohne eingebundenen Ordner, "
+        "Stromausfall). Andere Sicherung wählbar unter Einstellungen → Sicherung.", path.name, count,
     )
     # Dazu der Verlauf aus der letzten Datensicherung (Stundenwerte,
     # Ladevorgänge, Ereignisse) – ein Fehler dabei darf den Start nicht
