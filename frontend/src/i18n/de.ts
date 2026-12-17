@@ -99,7 +99,6 @@ export const de = {
     current: "Strom",
     cycles: "Ladevorgänge",
     cyclesHelp: "Grün: Solaranteil",
-    garage: "Garage mit Auto",
     gridMetered: "Ladepunkt hinter dem Netzzähler",
     gridMeteredHelp: "Aus: Ladeleistung wird zur Netzleistung addiert",
     hintAsleep: "Schläft angesteckt, wird bei Überschuss geweckt",

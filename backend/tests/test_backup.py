@@ -243,3 +243,58 @@ async def test_backup_found_in_second_location(tmp_path, monkeypatch):
     path.unlink()  # Sicherungsordner verloren
     found = backup.latest_backup()
     assert found is not None and found.name == path.name and found.parent != path.parent
+
+
+# ------------------------------------------------- leere Datenbank verdrängt keine guten Sicherungen (3.6)
+
+async def test_scheduled_backup_skipped_when_database_has_no_devices(tmp_path, monkeypatch):
+    await _clear_schema()
+    monkeypatch.setattr(get_settings(), "backup_dir", str(tmp_path / "b"))
+    await _seed()
+    good = await backup.run_once()
+    await _empty_all()
+    again = await backup.run_once(scheduled=True)
+    assert again == good
+    assert backup._config_files(good.parent) == [good]
+    # Von Hand gesichert wird trotzdem – aber die automatische
+    # Wiederherstellung nimmt weiter die Sicherung mit Geräten.
+    manual = await backup.run_once()
+    assert manual != good and backup.device_count(manual) == 0
+    assert backup.latest_backup() == good
+
+
+async def test_prune_keeps_backups_with_devices(tmp_path, monkeypatch):
+    await _clear_schema()
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "backup_dir", str(tmp_path / "b"))
+    monkeypatch.setattr(cfg, "backup_keep", 3)
+    await _seed()
+    good = await backup.run_once()
+    await _empty_all()
+    for _ in range(6):
+        await backup.run_once()
+    files = backup._config_files(good.parent)
+    assert good in files
+    assert len(files) == 4  # drei neueste + die letzte mit Geräten
+
+
+def test_data_dir_falls_back_to_mounted_backup_dir(tmp_path, monkeypatch):
+    """Unraid-Vorlage bis 3.5: nur /app/backups eingebunden. Dann liegen
+    Datenbank und Schlüssel im Sicherungsordner statt im Container."""
+    from app import config
+
+    monkeypatch.delenv("DATA_DIR", raising=False)
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    monkeypatch.setattr(config.os.path, "exists", lambda p: True if p == "/.dockerenv" else __import__("os").path.lexists(p))
+    monkeypatch.setattr(config, "mount_points", lambda: {"/", str(backups)})
+    cfg = config.AppSettings(backup_dir=str(backups))
+    config._fallback_data_dir(cfg)
+    assert cfg.data_dir == str(backups / "data") and cfg.data_dir_fallback is True
+    assert (backups / "data").is_dir()
+
+    # /app/data eingebunden: alles bleibt, wie es ist
+    cfg2 = config.AppSettings(backup_dir=str(backups))
+    monkeypatch.setattr(config, "mount_points", lambda: {"/", str(backups), "/app/data"})
+    config._fallback_data_dir(cfg2)
+    assert cfg2.data_dir == "/app/data" and cfg2.data_dir_fallback is False

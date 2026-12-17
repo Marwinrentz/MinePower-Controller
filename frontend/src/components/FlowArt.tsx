@@ -388,3 +388,96 @@ export function ClimateArt({ active, cooling = false }: { active: boolean; cooli
     </Art>
   );
 }
+
+/** Das Auto aus dem Energiefluss, groß und mit mehr Details für die
+ *  Auto-Seite: Felgen, Tür- und Fensterlinien, Spiegel, Rückleuchte, ein
+ *  Schatten auf dem Stellplatz und der Ladestand als Leiste auf dem Dach.
+ *  Beim Laden leuchtet die Ladedose grün und auf dem Kabel läuft der Strom
+ *  zum Auto. Schläft das Auto, sind die Scheinwerfer aus. */
+export function CarSceneArt({ state, soc }: {
+  state: "charging" | "waiting" | "asleep" | "away" | "unknown";
+  soc: number | null;
+}) {
+  const present = state === "charging" || state === "waiting" || state === "asleep";
+  const active = state === "charging";
+  const wheel = (x: number, k: string) => {
+    const ring = (r: number): string => {
+      const p: P3[] = [];
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        p.push([x + Math.cos(a) * r, 9.3, 4 + Math.sin(a) * r]);
+      }
+      return pts(...p);
+    };
+    return (
+      <g key={k}>
+        <polygon points={ring(4.1)} fill="#23272e" />
+        <polygon points={ring(2.3)} fill="#aeb6c0" />
+        <polygon points={ring(0.8)} fill="#6b7480" />
+      </g>
+    );
+  };
+  // Dachleiste: Ladestand von hinten (x = −13) nach vorn (x = 2)
+  const lvl = soc == null ? 0 : Math.max(0.04, Math.min(1, soc / 100));
+  const r0 = -13, r1 = 2, ry0 = -3, ry1 = 3, rz = 18.05;
+  const plug: P3 = [21, 5.5, 7];
+  return (
+    <Art className={`fa-scene ${active ? "on" : ""} ${state === "asleep" ? "asleep" : ""}`}>
+      <Tile tone="green" />
+      {/* Stellplatz-Markierung */}
+      <Quad p={[[-24, -12, 0.15], [-23, -12, 0.15], [-23, 12, 0.15], [-24, 12, 0.15]]} fill="#ffffff" opacity={0.55} />
+      <Quad p={[[23, -12, 0.15], [24, -12, 0.15], [24, 12, 0.15], [23, 12, 0.15]]} fill="#ffffff" opacity={0.55} />
+      {/* Wallbox an der Säule hinten */}
+      <Box x={14} y={-22} z={0} dx={3} dy={3} dz={24} top="#9aa3ad" left="#c4cbd3" right="#aab3bd" />
+      <Box x={12} y={-19} z={13} dx={7} dy={3} dz={10} top="#e9edf1" left="#ffffff" right="#d7dde3" />
+      <Quad p={[[13, -16, 16.5], [18, -16, 16.5], [18, -16, 18.2], [13, -16, 18.2]]} fill="#2a2e35" />
+      <Quad p={[[13.3, -16, 16.8], [13.3 + 4.4 * lvl, -16, 16.8], [13.3 + 4.4 * lvl, -16, 17.9], [13.3, -16, 17.9]]}
+            fill="#7cc243" className="fa-boxsoc" />
+      <circle className="fa-led" cx={iso([15.5, -16, 20.5])[0]} cy={iso([15.5, -16, 20.5])[1]} r={1.2} />
+      {present ? (
+        <g>
+          {/* Schatten */}
+          <Quad p={[[-22, -10, 0.2], [23, -10, 0.2], [23, 11, 0.2], [-22, 11, 0.2]]} fill="#0f172a" opacity={0.16} />
+          {/* Kabel von der Wallbox zur Ladedose vorn rechts */}
+          <path className="fa-cable" d={`M ${iso([15, -16, 14]).join(" ")} Q ${iso([22, -8, 0]).join(" ")} ${iso(plug).join(" ")}`} />
+          {active && (
+            <path className="fa-current" d={`M ${iso([15, -16, 14]).join(" ")} Q ${iso([22, -8, 0]).join(" ")} ${iso(plug).join(" ")}`} />
+          )}
+          <Box x={-21} y={-9} z={3} dx={42} dy={18} dz={8} top="#e9edf2" left="#f7f8fa" right="#d5dbe2" />
+          <Box x={-14} y={-8} z={11} dx={17} dy={16} dz={7} top="#f1f3f6" left="#3b4452" right="#4b5563" />
+          {/* Frontscheibe, Fenstersäulen */}
+          <Quad p={[[3, -8, 18], [3, 8, 18], [10, 8, 11], [10, -8, 11]]} fill="#4b5563" />
+          <Quad p={[[4.2, -6.5, 16.8], [4.2, 6.5, 16.8], [6.5, 6.5, 14.5], [6.5, -6.5, 14.5]]} fill="#ffffff" opacity={0.12} />
+          <polygon points={pts([3, 8, 18], [10, 8, 11], [3, 8, 11])} fill="#3b4452" />
+          <Quad p={[[-14, 8, 11], [-12, 8, 11], [-12, 8, 18], [-14, 8, 18]]} fill="#f7f8fa" />
+          <Quad p={[[-5, 8, 11], [-3.5, 8, 11], [-3.5, 8, 18], [-5, 8, 18]]} fill="#f7f8fa" />
+          {/* Türfugen und Griffe */}
+          {line([-4.2, 9.05, 4], [-4.2, 9.05, 11], { className: "fa-seam" })}
+          {line([6, 9.05, 4.5], [6, 9.05, 11], { className: "fa-seam" })}
+          {line([-12, 9.05, 9.6], [-9.5, 9.05, 9.6], { className: "fa-handle" })}
+          {line([-1, 9.05, 9.6], [1.5, 9.05, 9.6], { className: "fa-handle" })}
+          {/* Spiegel */}
+          <Box x={6.5} y={9} z={11} dx={2} dy={2.2} dz={1.6} top="#e3e8ee" left="#cfd6de" right="#b9c1cb" />
+          {/* Ladestand auf dem Dach */}
+          <Quad p={[[r0, ry0, rz], [r1, ry0, rz], [r1, ry1, rz], [r0, ry1, rz]]} fill="#cfd6de" />
+          {soc != null && (
+            <Quad p={[[r0, ry0, rz], [r0 + (r1 - r0) * lvl, ry0, rz], [r0 + (r1 - r0) * lvl, ry1, rz], [r0, ry1, rz]]}
+                  fill={lvl < 0.15 ? "#e5484d" : "#7cc243"} className="fa-soc" />
+          )}
+          {wheel(-12, "w1")}
+          {wheel(12, "w2")}
+          {/* Scheinwerfer, Ladedose */}
+          <Quad p={[[21, -7, 8], [21, -3, 8], [21, -3, 10], [21, -7, 10]]} fill="#fde68a" className="fa-lamp" />
+          <Quad p={[[21, 3, 8], [21, 7, 8], [21, 7, 10], [21, 3, 10]]} fill="#fde68a" className="fa-lamp" />
+          <Quad p={[[21, -2, 4.5], [21, 2, 4.5], [21, 2, 6], [21, -2, 6]]} fill="#9aa3ad" />
+          <circle className="fa-port" cx={iso(plug)[0]} cy={iso(plug)[1]} r={1.1} />
+          {/* Rückleuchte an der Seite */}
+          <Quad p={[[-21, 9.05, 8.5], [-18.5, 9.05, 8.5], [-18.5, 9.05, 10], [-21, 9.05, 10]]} fill="#e5484d" />
+        </g>
+      ) : (
+        <Quad p={[[-21, -9, 0.2], [21, -9, 0.2], [21, 9, 0.2], [-21, 9, 0.2]]} fill="none"
+          stroke="#ffffff" strokeOpacity={0.7} strokeDasharray="2.5 2.5" strokeWidth={0.9} />
+      )}
+    </Art>
+  );
+}

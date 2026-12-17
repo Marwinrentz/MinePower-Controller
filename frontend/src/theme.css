@@ -935,56 +935,35 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .car-socbar-fill.on { background: var(--c-car); }
 .car-socbar-target { background: var(--text-strong); border-radius: 2px; height: 20px; margin-left: -1px; position: absolute; top: -4px; width: 2px; }
 
-.car-facts { border-top: 1px solid var(--line); display: grid; gap: 0 var(--s4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); margin: 0; padding-top: var(--s3); }
-.car-facts > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s1) 0; }
-.car-facts dt { color: var(--text-dim); font-size: var(--text-xs); }
-.car-facts dd { align-items: center; color: var(--text-strong); display: flex; font-size: var(--text-sm); font-weight: 500; gap: var(--s2); margin: 0; overflow-wrap: anywhere; }
+/* Technische Angaben als ruhige Liste: Bezeichnung links, Wert rechts,
+   Haarlinien dazwischen. Nur Zeilen mit Wert erscheinen. */
+.car-spec { border-top: 1px solid var(--line); margin: 0; }
+.car-spec > div { align-items: baseline; border-bottom: 1px solid var(--line); display: flex; gap: var(--s4); justify-content: space-between; min-height: 40px; padding: var(--s2) 0; }
+.car-spec > div:last-child { border-bottom: 0; }
+.car-spec dt { color: var(--text-dim); flex-shrink: 0; font-size: var(--text-sm); }
+.car-spec dd { align-items: baseline; color: var(--text-strong); display: flex; flex-wrap: wrap; font-size: var(--text-sm); font-weight: 500; gap: 2px var(--s2); justify-content: flex-end; margin: 0; min-width: 0; overflow-wrap: anywhere; text-align: right; }
+.car-spec dd small { color: var(--text-dim); font-size: var(--text-xs); font-weight: 400; width: 100%; }
+.car-spec .dot { align-self: center; }
+.car-spec .tone-car-text { color: var(--c-car); }
+.car-spec-bar { align-self: center; background: var(--surface-3); border-radius: var(--r-full); display: inline-block; height: 6px; overflow: hidden; width: 64px; }
+.car-spec-bar > span { background: var(--c-pv); display: block; height: 100%; }
 
-.garage { display: block; height: auto; max-height: 300px; overflow: hidden; width: 100%; }
-.g-roof { fill: none; stroke: var(--art-line); stroke-linecap: round; stroke-linejoin: round; stroke-width: 7; }
-.g-wall { stroke: var(--art-line); stroke-linecap: round; stroke-width: 4; opacity: 0.55; }
-.g-lamp { fill: var(--art-line); }
-.g-cone { opacity: 0.9; transition: opacity var(--t-slow); }
-.state-away .g-cone, .state-unknown .g-cone { opacity: 0.35; }
-.g-floor { fill: var(--art-line); opacity: 0.8; }
-.g-ghost path, .g-ghost circle { fill: none; stroke: var(--line-strong); stroke-dasharray: 5 6; stroke-width: 2; }
-.g-ghost { animation: fade-in var(--t-slow) var(--ease-out); }
-.g-box rect:first-child { fill: var(--surface); stroke: var(--art-line); stroke-width: 2; }
-.g-led { fill: var(--line-strong); transition: fill var(--t-med); }
-.state-waiting .g-led { fill: var(--c-car); opacity: 0.7; }
-.state-charging .g-led { fill: var(--c-pv); animation: led 1.6s ease-in-out infinite; filter: drop-shadow(0 0 3px var(--c-pv)); }
+/* Das Auto aus dem Energiefluss, nur größer */
+.car-stage { align-items: center; display: flex; flex-direction: column; gap: var(--s2); margin: 0; min-width: 0; }
+.car-stage .fa { max-width: 420px; }
+@media (max-width: 640px) { .car-stage .fa { max-width: 320px; } }
+.car-hero.state-away .car-stage .fa, .car-hero.state-offline .car-stage .fa, .car-hero.state-proxy .car-stage .fa, .car-hero.state-unknown .car-stage .fa { opacity: 0.55; }
+.fa-seam { stroke: #c3cbd4; stroke-width: 0.35; }
+.fa-handle { stroke: #9aa3ad; stroke-linecap: round; stroke-width: 0.7; }
+.fa-port { fill: #9aa3ad; }
+.fa.on .fa-port { fill: #4ade80; filter: drop-shadow(0 0 1.5px #4ade80); }
+.fa.asleep .fa-lamp { fill: #d5dbe2; }
+@keyframes fa-current { from { stroke-dashoffset: 10.4; } to { stroke-dashoffset: 0; } }
+.fa-current { animation: fa-current 0.9s linear infinite; fill: none; stroke: #4ade80; stroke-dasharray: 1.2 4; stroke-linecap: round; stroke-width: 1.1; }
+
 @keyframes led { 50% { opacity: 0.4; } }
-.g-cable-base { fill: none; stroke: var(--art-tyre); stroke-linecap: round; stroke-width: 4.5; }
-.g-cable-flow { fill: none; opacity: 0; stroke: var(--c-pv); stroke-dasharray: 3 9; stroke-linecap: round; stroke-width: 3; }
-.state-charging .g-cable-flow { animation: cable 0.9s linear infinite; opacity: 1; }
 @keyframes cable { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
-.g-body { stroke: var(--art-line); stroke-linejoin: round; stroke-width: 2; }
-.g-glass { stroke: var(--art-line); stroke-linejoin: round; stroke-width: 1.5; }
-.g-pillar { stroke: var(--car-body); stroke-linecap: round; stroke-width: 5; }
-.g-seam { stroke: var(--art-line); stroke-width: 1.2; opacity: 0.45; }
-.g-handle { stroke: var(--art-line); stroke-linecap: round; stroke-width: 2.5; opacity: 0.7; }
-.g-mirror { fill: var(--car-body); stroke: var(--art-line); stroke-linejoin: round; stroke-width: 1.5; }
-.g-sill { stroke: var(--art-tyre); stroke-width: 3; opacity: 0.55; }
-.g-tail { stroke: #e5484d; stroke-linecap: round; stroke-width: 4; }
-.g-head { stroke: #f6d365; stroke-linecap: round; stroke-width: 3.5; }
-.g-port { fill: var(--art-line); }
-.state-charging .g-port { fill: var(--c-pv); }
-.state-waiting .g-port { fill: var(--c-car); }
-.g-port-glow { animation: glow 1.8s ease-in-out infinite; }
-.state-waiting .g-port-glow { animation: none; opacity: 0.4; }
 @keyframes glow { 50% { opacity: 0.3; } }
-.g-tyre { fill: var(--art-tyre); }
-.g-rim { fill: var(--art-metal); stroke: var(--art-line); stroke-width: 1; }
-.g-spoke { stroke: var(--art-line); stroke-linecap: round; stroke-width: 2.4; }
-.g-hub { fill: var(--art-line); }
-.g-wheel { transform-box: fill-box; transform-origin: center; }
-.g-soc rect { fill: var(--surface); stroke: var(--c-car); stroke-width: 1.5; }
-.state-charging .g-soc rect { stroke: var(--c-pv); }
-.g-soc text { fill: var(--text-strong); font-size: 12.5px; font-weight: 650; }
-.g-car { transform-box: view-box; }
-.phase-leaving .g-car { animation: drive-out 1.6s var(--ease) forwards; }
-.phase-arriving .g-car { animation: drive-in 1.6s var(--ease-out) both; }
-.phase-leaving .g-wheel, .phase-arriving .g-wheel { animation: wheel 0.45s linear infinite; }
 @keyframes drive-out { 0% { transform: none; } 12% { transform: translateX(-5px); } 100% { transform: translateX(330px); } }
 @keyframes drive-in { 0% { transform: translateX(330px); } 100% { transform: none; } }
 @keyframes wheel { to { transform: rotate(360deg); } }
@@ -1232,9 +1211,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
   .pflow-dots { animation: none !important; }
   .fa-glint { display: none; }
   .fa-fan, .fa-air { animation: none !important; }
-  .phase-leaving .g-car, .phase-arriving .g-car { animation: none !important; }
-  .phase-leaving .g-car { opacity: 0; }
-  .g-ghost { animation: none !important; }
   .b-bubble { display: none; }
   .boiler.heating .b-water { animation: none !important; }
   .bg-arrow { animation: none !important; }
@@ -1333,9 +1309,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .wbars-scale span:nth-child(3) { right: 0; }
 
 /* Auto schläft angesteckt: Auto da, aber gedämpft, Licht aus */
-.state-asleep .g-car { opacity: 0.55; }
-.state-asleep .g-cone { opacity: 0.25; }
-.state-asleep .g-led { fill: var(--line-strong); }
 
 /* Startseite am Handy: 'Anhalten" als Symbol oben rechts statt eigener Zeile */
 @media (max-width: 640px) {
@@ -1343,7 +1316,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
   .home .hero-actions .btn { min-height: 40px; padding: 0 var(--s3); }
   .home .hero-actions .btn .btn-label-text { display: none; }
 }
-.g-unknown { fill: var(--text-dim); font-size: 56px; font-weight: 650; opacity: 0.6; }
 
 /* ---------------------------------------------------------------- 2.16.2: Zeitplan Warmwasser */
 .sched { display: flex; flex-direction: column; gap: var(--s3); margin-top: var(--s3); }

@@ -34,7 +34,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from ..config import get_settings
 from ..db import async_session, engine, parse_ts, sqlite_path
@@ -286,11 +286,37 @@ def _data_files(directory: Path) -> list[Path]:
     return sorted(directory.glob(f"{_DATA_PREFIX}*{_DATA_SUFFIX}"))
 
 
+#: So viele Sicherungen MIT Geräten bleiben immer, egal wie viele leere
+#: danach kamen. Bis 3.5 schob eine leere Datenbank alle sechs Stunden eine
+#: leere Sicherung nach und verdrängte nach und nach die guten.
+KEEP_WITH_DEVICES = 5
+
+_count_cache: dict[tuple[str, float], int] = {}
+
+
+def device_count(path: Path) -> int:
+    """Anzahl Geräte in einer Konfigurationssicherung (−1 = nicht lesbar)."""
+    try:
+        key = (str(path), path.stat().st_mtime)
+    except OSError:
+        return -1
+    if key not in _count_cache:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            _count_cache[key] = len(data.get("devices") or [])
+        except (OSError, ValueError, AttributeError):
+            _count_cache[key] = -1
+    return _count_cache[key]
+
+
 def _prune(directory: Path, keep: int) -> None:
     if keep <= 0:
         return
-    for old in _config_files(directory)[:-keep]:
-        old.unlink(missing_ok=True)
+    files = _config_files(directory)
+    protected = set([p for p in files if device_count(p) > 0][-KEEP_WITH_DEVICES:])
+    for old in files[:-keep]:
+        if old not in protected:
+            old.unlink(missing_ok=True)
     # Sicherungen von vor Schema-Migrationen: die letzten fünf behalten
     for old in sorted(directory.glob(f"pre-migration-*{_SUFFIX}"))[:-5]:
         old.unlink(missing_ok=True)
@@ -303,11 +329,22 @@ def _prune_data(directory: Path, keep: int) -> None:
         old.unlink(missing_ok=True)
 
 
-async def run_once() -> Path:
-    """Eine Sicherung schreiben und alte über das Limit hinaus löschen."""
+async def run_once(scheduled: bool = False) -> Path:
+    """Eine Sicherung schreiben und alte über das Limit hinaus löschen.
+
+    ``scheduled``: planmäßige Sicherung. Hat die Datenbank keine Geräte,
+    es gibt aber eine Sicherung mit Geräten, wird nichts geschrieben – eine
+    leere Anlage nach einem Datenverlust soll die guten Sicherungen nicht
+    Stück für Stück ersetzen."""
     cfg = get_settings()
     directory = _backup_dir()
     data = await _snapshot()
+    if scheduled and not data["devices"]:
+        good = latest_backup()
+        if good is not None:
+            log.warning("Datenbank ohne Geräte – keine neue Sicherung, %s bleibt die neueste mit Geräten",
+                        good.name)
+            return good
     path = _free_name(directory, _PREFIX, _SUFFIX)
     await asyncio.to_thread(_write_atomic, path, data)
     await asyncio.to_thread(_prune, directory, cfg.backup_keep)
@@ -317,13 +354,21 @@ async def run_once() -> Path:
     return path
 
 
+async def _has_devices() -> bool:
+    async with async_session() as session:
+        return bool(await session.scalar(select(func.count(Device.id))))
+
+
 def _newest(files: list[Path]) -> Path | None:
     # Der Zeitstempel steht im Namen – der Name ordnet über alle Ordner hinweg
     return max(files, key=lambda p: p.name) if files else None
 
 
 def latest_backup() -> Path | None:
-    return _newest([p for d in search_dirs() for p in _config_files(d)])
+    """Neueste Sicherung mit mindestens einem Gerät (für die automatische
+    Wiederherstellung – eine leere Sicherung stellt nichts wieder her)."""
+    files = sorted((p for d in search_dirs() for p in _config_files(d)), key=lambda p: p.name, reverse=True)
+    return next((p for p in files if device_count(p) > 0), None)
 
 
 def latest_data_backup() -> Path | None:
@@ -701,29 +746,23 @@ _FREE_MIN_BYTES = 1024 ** 3
 _FREE_MIN_SHARE = 0.05
 
 
-def _mount_points() -> set[str] | None:
-    """Einhängepunkte dieses Containers (None, wenn nicht feststellbar)."""
-    try:
-        with open("/proc/self/mountinfo", encoding="utf-8") as f:
-            return {line.split()[4] for line in f if len(line.split()) > 4}
-    except OSError:
-        return None
-
-
 def persistence_warning() -> str | None:
     """Liegt das Datenverzeichnis auf einem eingebundenen Ordner?
 
     Seit 3.6 steckt dort die ganze Datenbank. Ohne Volume/Bind-Mount lebt sie
     im Container selbst – und ein Update (Container neu erstellen) löscht
-    alles. Genau so gingen bisher Schlüssel und OAuth-Tokens verloren."""
+    alles. Ist wenigstens /app/backups eingebunden, weicht MinePower dorthin
+    aus (config._fallback_data_dir) und weist nur darauf hin."""
+    from ..config import on_mount
+
     cfg = get_settings()
+    if cfg.data_dir_fallback:
+        return (f"/app/data ist nicht eingebunden. Datenbank und Schlüssel liegen deshalb in "
+                f"{cfg.data_dir} (Sicherungsordner) und bleiben bei Updates erhalten. Sauberer: "
+                f"im Docker-Template einen Pfad für /app/data anlegen.")
     if not str(cfg.data_dir).startswith("/app/"):
         return None  # Entwicklung/Tests: eigener Pfad
-    mounts = _mount_points()
-    if mounts is None or not os.path.exists("/.dockerenv"):
-        return None
-    data = os.path.realpath(cfg.data_dir)
-    if any(data == m or data.startswith(m.rstrip("/") + "/") for m in mounts if m not in ("/",)):
+    if on_mount(cfg.data_dir) is not False:
         return None
     return (f"{cfg.data_dir} ist kein eingebundener Ordner: Datenbank und Schlüssel liegen im "
             f"Container und sind beim nächsten Update weg. Im Docker-Template einen Pfad für "
@@ -802,14 +841,16 @@ class BackupService:
         await asyncio.sleep(60)
         while True:
             try:
-                await run_once()
+                await run_once(scheduled=True)
             except Exception as exc:  # noqa: BLE001
                 log.warning("Lokale Sicherung fehlgeschlagen: %s", exc)
             try:
                 latest = latest_data_backup()
                 age = (datetime.now(timezone.utc)
                        - datetime.fromtimestamp(latest.stat().st_mtime, tz=timezone.utc)) if latest else None
-                if cfg.backup_data_keep > 0 and (age is None or age >= data_interval):
+                # Ohne Geräte keine Datensicherung: sie würde nur die guten
+                # Verlaufsdateien verdrängen (wie bei der Konfiguration).
+                if cfg.backup_data_keep > 0 and (age is None or age >= data_interval) and await _has_devices():
                     await run_data_dump()
             except Exception as exc:  # noqa: BLE001
                 log.warning("Datensicherung fehlgeschlagen: %s", exc)

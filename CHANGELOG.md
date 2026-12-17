@@ -14,7 +14,7 @@ und nach einem Update als Hinweisfenster.
 - Sicherungen nach Datenverlust wählbar: Ist die Anlage leer, zeigt die Startseite alle gefundenen Sicherungen mit Datum und Geräten zum Einspielen
 - Gerätesuche unter Einstellungen → Geräte: findet Shelly, Fronius, go-e, Daikin, my-PV, Tasmota, Home Assistant und Modbus-Geräte im Heimnetz und legt sie mit Adresse vorbelegt an
 - mDNS-Suche für Geräte, die sich selbst ankündigen (mit Docker-Netz host oder br0)
-- Auto-Seite im Stil der Übersicht: Ladestand groß mit Balken und Ziel, Kennzahlen zu Leistung, Strom, geladener Energie, Solaranteil, Kosten und Ende
+- Auto-Seite neu: dasselbe isometrische Auto wie im Energiefluss, groß und mit Details (Felgen, Türen, Spiegel, Ladedose, Ladestand auf dem Dach, Strom läuft beim Laden übers Kabel), daneben Ladestand mit Ziel und eine ruhige Liste mit Leistung, Ladestrom, geladener Energie, Solaranteil, Kosten und Ende, Zeilen ohne Wert entfallen
 
 ### Geändert
 - Sicherungen enthalten jetzt auch OAuth-Tokens (z. B. Daikin Onecta), persönliche Einstellungen der Konten und einen Fingerabdruck des Schlüssels, Zugangsdaten nur verschlüsselt
@@ -28,6 +28,8 @@ und nach einem Update als Hinweisfenster.
 - Nach einem Absturz oder Stromausfall gehen keine bestätigten Daten mehr verloren: jede Änderung ist per fsync auf der Platte, bevor sie gilt
 - Nach einer Wiederherstellung fehlten OAuth-Anmeldungen, weil das eingetragene Token längst verbraucht war
 - Fehlt die Einbindung von /app/data, warnen Diagnose und Sicherungsseite jetzt, statt dass beim nächsten Update still alles verloren geht
+- Ist nur /app/backups eingebunden (Unraid-Vorlage bis 3.5), legt MinePower Datenbank, Schlüssel und Tokens in /app/backups/data ab, damit ein Update nichts löscht
+- Eine leere Datenbank verdrängt keine guten Sicherungen mehr: Ohne Geräte entsteht keine planmäßige Sicherung, die fünf neuesten Sicherungen mit Geräten werden nie aufgeräumt, und die automatische Wiederherstellung nimmt die neueste mit Geräten
 
 ## 3.5.5 (2026-11-26)
 

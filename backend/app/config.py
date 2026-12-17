@@ -4,6 +4,7 @@ Alle laufzeitveränderlichen Einstellungen (Prioritäten, Schwellen, …) liegen
 in der Datenbank (settings-Tabelle) und werden über das GUI gepflegt.
 Hier stehen nur Bootstrap-Werte: DB-Verbindung, Secrets, Logging.
 """
+import os
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings
@@ -63,6 +64,9 @@ class AppSettings(BaseSettings):
     #: Persistente Daten der Anwendung (Schlüssel für Zugangsdaten). Eigenes
     #: Volume, nicht in der Datenbank – ein DB-Dump enthält keinen Schlüssel.
     data_dir: str = "/app/data"
+    #: True, wenn /app/data nicht eingebunden ist und deshalb der Unterordner
+    #: ``data`` der Sicherungen genutzt wird (siehe _fallback_data_dir).
+    data_dir_fallback: bool = False
     backup_interval_h: float = 6.0
     backup_keep: int = 30
     #: Datensicherung (Stundenwerte, Ladevorgänge, Ereignisse): Abstand und
@@ -77,9 +81,55 @@ class AppSettings(BaseSettings):
         extra = "ignore"
 
 
+def mount_points() -> set[str] | None:
+    """Einhängepunkte dieses Containers (None, wenn nicht feststellbar)."""
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8") as f:
+            return {line.split()[4] for line in f if len(line.split()) > 4}
+    except OSError:
+        return None
+
+
+def on_mount(path: str, mounts: set[str] | None = None) -> bool | None:
+    """Liegt ``path`` auf einem eingebundenen Ordner (Volume/Bind-Mount)?
+    None außerhalb von Docker oder wenn es sich nicht feststellen lässt."""
+    if not os.path.exists("/.dockerenv"):
+        return None
+    mounts = mount_points() if mounts is None else mounts
+    if mounts is None:
+        return None
+    real = os.path.realpath(path)
+    return any(real == m or real.startswith(m.rstrip("/") + "/") for m in mounts if m != "/")
+
+
+def _fallback_data_dir(cfg: AppSettings) -> None:
+    """Datenordner nicht eingebunden, Sicherungsordner schon? Dann liegen
+    Datenbank, Schlüssel und Tokens im Unterordner ``data`` der Sicherungen.
+
+    Alte Unraid-Anleitungen (bis 3.5) haben nur ``/app/backups`` eingebunden.
+    Ohne diesen Ausweg wäre mit der SQLite-Datenbank bei jedem Update alles
+    weg. Wer ``/app/data`` einbindet, bekommt den normalen Ort."""
+    if cfg.data_dir != "/app/data" or os.environ.get("DATA_DIR"):
+        return
+    mounts = mount_points()
+    if on_mount(cfg.data_dir, mounts) is not False:
+        return
+    if not on_mount(cfg.backup_dir, mounts):
+        return
+    target = os.path.join(cfg.backup_dir.rstrip("/"), "data")
+    try:
+        os.makedirs(target, exist_ok=True)
+    except OSError:
+        return
+    cfg.data_dir = target
+    cfg.data_dir_fallback = True
+
+
 @lru_cache
 def get_settings() -> AppSettings:
-    return AppSettings()
+    cfg = AppSettings()
+    _fallback_data_dir(cfg)
+    return cfg
 
 
 def sqlite_url(cfg: AppSettings | None = None) -> str:

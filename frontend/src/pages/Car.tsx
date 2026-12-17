@@ -1,14 +1,14 @@
 /** Auto – Ladepunkt im Detail.
  *
- *  Oben die Garage als Zustandsbild und darunter die Zahlen, auf die es beim
- *  Laden ankommt. Dann EINE Auswahl für die Betriebsart: Früher gab es eine
+ *  Oben das Auto aus dem Energiefluss, groß und mit Details, daneben der
+ *  Ladestand und die Zahlen, auf die es beim Laden ankommt. Dann EINE Auswahl für die Betriebsart: Früher gab es eine
  *  Modus-Auswahl und daneben drei Knöpfe 'Jetzt laden / Stopp / Automatik",
  *  die dasselbe Thema anders regelten. Jetzt sind 'Sofort voll" und 'Aus"
  *  einfach zwei weitere Betriebsarten – was gewählt ist, gilt.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Garage, type GarageState } from "../components/Garage";
+import { CarSceneArt } from "../components/FlowArt";
 import { Icon } from "../components/icons";
 import {
   ActionButton, Badge, Button, Callout, Card, CardHead, Disclosure, Empty, Field, NumberInput, PageHead,
@@ -220,9 +220,9 @@ function CarDetail({ dev }: { dev: SnapshotDevice }) {
     if (mode !== v) await cmd.send("set_mode", v, { mode: v });
   };
 
-  // Angesteckt (auch schlafend) = Auto in der Garage; unterwegs = leer;
-  // Proxy offline/unbekannt = Garage ohne Aussage (kein Hineinfahren-Theater).
-  const gState: GarageState = state === "charging" ? "charging"
+  // Angesteckt (auch schlafend) = Auto auf dem Stellplatz; unterwegs = leer;
+  // Proxy offline/unbekannt = leerer Stellplatz, blass.
+  const gState: "charging" | "waiting" | "asleep" | "away" | "unknown" = state === "charging" ? "charging"
     : state === "asleep" ? "asleep"
     : state === "waiting" || state === "complete" ? "waiting"
     : state === "away" || state === "unplugged" ? "away" : "unknown";
@@ -304,9 +304,10 @@ function CarDetail({ dev }: { dev: SnapshotDevice }) {
         </div>
 
         <div className="car-hero-body">
-          <div className="car-hero-art">
-            <Garage state={gState} soc={soc} label={t("car.garage")} />
-          </div>
+          <figure className="car-stage">
+            <CarSceneArt state={gState} soc={soc} />
+          </figure>
+
           <div className="car-hero-info">
             <div className="car-soc">
               <span className="car-soc-label">{t("car.soc")}</span>
@@ -330,7 +331,45 @@ function CarDetail({ dev }: { dev: SnapshotDevice }) {
             </div>
             <p className={`car-hint quick-status tone-${sentence.tone}`}>{hint}</p>
             {dev.wake_note && state === "asleep" && <p className="field-help">{dev.wake_note}</p>}
-            <dl className="car-facts">
+
+            <dl className="car-spec" aria-label={t("car.figures")}>
+              <div>
+                <dt>{t("car.power")}</dt>
+                <dd className="num">
+                  <span className={charging ? "tone-car-text" : ""}>{fmtW(power)}</span>
+                  {charging && current != null && (
+                    <small>{fmtNum(current)} A{phases != null ? ` · ${t("car.phasesN", { n: phases })}` : ""}</small>
+                  )}
+                </dd>
+              </div>
+              {sessionKwh != null && sessionKwh > 0.005 && (
+                <div>
+                  <dt>{t("car.charged")}</dt>
+                  <dd className="num">
+                    {fmtKwh(sessionKwh)}
+                    {session && sessionSolar != null && session.energy_kwh > 0.01 && (
+                      <small>{t("car.split", { pv: fmtKwh(sessionSolar), grid: fmtKwh(session.energy_kwh - sessionSolar) })}</small>
+                    )}
+                  </dd>
+                </div>
+              )}
+              {solarShare != null && (
+                <div>
+                  <dt>{t("car.solar")}</dt>
+                  <dd className="num">
+                    <span className="car-spec-bar" aria-hidden="true">
+                      <span style={{ width: `${Math.round(solarShare * 100)}%` }} />
+                    </span>
+                    {fmtPct(solarShare * 100)}
+                  </dd>
+                </div>
+              )}
+              {showCost && session && (
+                <div><dt>{t("car.cost")}</dt><dd className="num">{fmtNum(session.cost_eur, 2)} €</dd></div>
+              )}
+              {ends && (
+                <div><dt>{t("car.ends")}</dt><dd className="num">{ends.value}<small>{ends.hint}</small></dd></div>
+              )}
               <div>
                 <dt>{t("car.wallbox")}</dt>
                 <dd><span className={`dot ${dev.online ? "online" : "offline"}`} aria-hidden="true" />
@@ -353,22 +392,6 @@ function CarDetail({ dev }: { dev: SnapshotDevice }) {
           </div>
         </div>
       </Card>
-
-      <section className="figures car-figures" aria-label={t("car.figures")}>
-        <Figure label={t("car.power")} value={fmtW(power)} tone={charging ? "car" : undefined}
-                hint={source ? t(`car.source.${source}`) : t(`car.state.${state}`)} />
-        <Figure label={t("car.current")} value={current != null && charging ? `${fmtNum(current)} A` : "–"}
-                hint={phases != null ? t("car.phasesN", { n: phases }) : undefined} />
-        <Figure label={t("car.charged")} value={sessionKwh != null ? fmtKwh(sessionKwh) : "–"} hint={t("car.since")} />
-        <Figure label={t("car.solar")} value={solarShare != null ? fmtPct(solarShare * 100) : "–"}
-                tone={solarShare != null ? "pv" : undefined}
-                hint={session && sessionSolar != null && session.energy_kwh > 0.01
-                  ? t("car.split", { pv: fmtKwh(sessionSolar), grid: fmtKwh(session.energy_kwh - sessionSolar) }) : undefined} />
-        {showCost && session && (
-          <Figure label={t("car.cost")} value={`${fmtNum(session.cost_eur, 2)} €`} hint={t("car.since")} />
-        )}
-        {ends && <Figure label={t("car.ends")} value={ends.value} hint={ends.hint} />}
-      </section>
 
       <Card>
         <CardHead title={t("car.mode")} />
