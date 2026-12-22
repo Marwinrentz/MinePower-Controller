@@ -7,7 +7,9 @@ set -e
 BRANCH=${BRANCH:?BRANCH setzen}
 cd ~/minepower-render/xfer
 git fetch -q origin "$BRANCH"
-git show FETCH_HEAD:tools/render/scenes.py > ../scenes.py
+for f in $(git ls-tree --name-only FETCH_HEAD tools/render/ | grep "\.py$"); do
+  git show "FETCH_HEAD:$f" > "../$(basename "$f")"
+done
 git show FETCH_HEAD:frontend/src/assets/scenes/layout.json > ../layout.json
 cd ..
 B=./blender-4.5.18-linux-x64/blender
@@ -20,7 +22,9 @@ for s in ${SCENES:-car_on car_sleep car_empty water heatpump climate battery ico
   grep -h ANCHORS "out/$s.log" || true
 done
 cd xfer
-cp ../out/*.png .
+rm -f ./*.png
+for s in ${SCENES:-}; do cp "../out/$s.png" . 2>/dev/null || true; done
+[ -n "${SCENES:-}" ] || cp ../out/*.png .
 git add -A . && git -c user.name=Marwinrentz -c user.email=Marwinrentz@users.noreply.github.com commit -qm "Renderings" --allow-empty
 git push -q origin render-out
 ls -la ../out/*.png

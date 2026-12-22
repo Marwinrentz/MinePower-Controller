@@ -21,11 +21,15 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
 
 import bmesh
 import bpy
 from mathutils import Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import carbody  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 SCENE = ARGS[0] if ARGS else "car_on"
@@ -94,23 +98,63 @@ def reset():
     cam.rotation_euler = (math.radians(54.735610), 0, math.radians(135))
     sc.camera = cam
 
+    studio_light(sc)
+
+
+def studio_light(sc, sun_energy=3.0, sky=0.5, sun_color="#fff3e2", sky_color="#dfe8f5"):
+    """Weiches Studiolicht. Spiegelungen sehen eine eigene Umgebung mit
+    hellem Himmel, Horizontkante und Lichtbändern – erst dadurch wirken Lack,
+    Glas und Metall wie Material und nicht wie Plastik."""
+    sc.view_settings.view_transform = "AgX"
+    sc.view_settings.look = "AgX - Medium High Contrast"
+    sc.view_settings.exposure = 0.45
     world = bpy.data.worlds.new("w")
     sc.world = world
     world.use_nodes = True
-    bg = world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = hexcol("#f1f4f8")
-    bg.inputs[1].default_value = 0.42
+    nt = world.node_tree
+    N, K = nt.nodes, nt.links
+    amb = N["Background"]
+    amb.inputs[0].default_value = hexcol(sky_color)
+    amb.inputs[1].default_value = sky
+    refl = N.new("ShaderNodeBackground")
+    refl.inputs[1].default_value = 1.0
+    tc = N.new("ShaderNodeTexCoord")
+    sep = N.new("ShaderNodeSeparateXYZ")
+    K.new(tc.outputs["Generated"], sep.inputs[0])
+    ramp = N.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "EASE"
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color = 0.0, hexcol("#3b4654")
+    e[1].position, e[1].color = 1.0, hexcol("#b9cbe2")
+    for pos, col in ((0.30, "#46525f"), (0.40, "#8fa3bb"), (0.56, "#eef4fb"), (0.72, "#ffffff"), (0.84, "#9fb4cd")):
+        x = e.new(pos)
+        x.color = hexcol(col)
+    mr = N.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value = -0.6
+    mr.inputs["From Max"].default_value = 1.0
+    K.new(sep.outputs["Z"], mr.inputs["Value"])
+    K.new(mr.outputs[0], ramp.inputs["Fac"])
+    K.new(ramp.outputs["Color"], refl.inputs[0])
+    lp = N.new("ShaderNodeLightPath")
+    mix = N.new("ShaderNodeMixShader")
+    K.new(lp.outputs["Is Glossy Ray"], mix.inputs[0])
+    K.new(amb.outputs[0], mix.inputs[1])
+    K.new(refl.outputs[0], mix.inputs[2])
+    K.new(mix.outputs[0], N["World Output"].inputs["Surface"])
+
     sun_d = bpy.data.lights.new("sun", "SUN")
-    sun_d.energy = 3.2
-    sun_d.angle = math.radians(10)
+    sun_d.energy = sun_energy
+    sun_d.color = hexcol(sun_color)[:3]
+    sun_d.angle = math.radians(7)
     sun = bpy.data.objects.new("sun", sun_d)
     sc.collection.objects.link(sun)
     # Sonne von vorn links oben: Schatten fallen nach hinten rechts auf Boden und Wand
     d = Vector((1.0, 0.35, 1.3)).normalized()  # Blender (y, x, z) – Richtung ZUR Sonne
     sun.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
     fill_d = bpy.data.lights.new("fill", "AREA")
-    fill_d.energy = 3500
+    fill_d.energy = 2600 * sun_energy / 3.0
     fill_d.size = 140
+    fill_d.color = hexcol("#dfeaff")[:3]
     fill = bpy.data.objects.new("fill", fill_d)
     sc.collection.objects.link(fill)
     fill.location = V(90, 60, 80)
@@ -437,30 +481,52 @@ def arc(cx, cz, r, a0, a1, n=18):
 
 # ------------------------------------------------------------------- Auto
 #
-# Neutrales, flaches E-Crossover. Aufbau wie ein Tonmodell: Unterbau und
-# Kabine als Seitenprofile, vereinigt per Voxel-Remesh und geglättet – eine
-# durchgehende, glatte Karosserie ohne Wellen. Radläufe werden danach
-# ausgeschnitten. Fenster, Lichter und Fugen sind Aufkleber, die auf die
-# Oberfläche projiziert werden (sitzen deshalb immer genau auf dem Blech).
+# Karosserie: carbody.py (eine glatte Fläche, Details als Abstandsfelder).
+# Hier kommen Räder, Spiegel, Unterboden und die Ladestands-Leiste dazu.
 
-def _extrude(bm, poly, y0, y1, plan=None, taper=None):
-    """Seitenprofil (x, z) zwischen y0 und y1 als geschlossener Körper in bm."""
-    yc = (y0 + y1) / 2
-    def mk(x, y, z):
-        f = 1.0
-        if plan:
-            f *= plan(x)
-        if taper:
-            f *= taper(z)
-        return bm.verts.new(V(x, yc + (y - yc) * f, z))
-    a = [mk(x, y0, z) for x, z in poly]
-    b = [mk(x, y1, z) for x, z in poly]
-    n = len(poly)
-    bm.faces.new(a)
-    bm.faces.new(list(reversed(b)))
-    for i in range(n):
-        j = (i + 1) % n
-        bm.faces.new((a[i], a[j], b[j], b[i]))
+def wheel(wx, az, y_face, R, width, side):
+    """Rad mit Reifenflanke, Felgenhorn und fünf Doppelspeichen."""
+    tire = mat("tire", "#15171b", rough=0.75)
+    rim = mat("rim", "#c9d0d8", rough=0.22, metal=0.9)
+    well = mat("rimwell", "#15181d", rough=0.5, metal=0.3)
+    y0 = y_face - width if side > 0 else -y_face
+    cyl_axis("y", (wx, az), y0, R, width, tire, bevel=0.55, verts=128, name="tire")
+    if side < 0:
+        return
+    rr = R * 0.76
+    cyl_axis("y", (wx, az), y_face - 0.10, rr, 0.12, well, bevel=0.03, verts=96, name="rimwell")
+    tube([(wx + rr * math.cos(t / 96 * 2 * math.pi), y_face + 0.02, az + rr * math.sin(t / 96 * 2 * math.pi))
+          for t in range(96)], 0.13, rim, cyclic=True, name="rimlip")
+    for k in range(5):
+        for sg in (-1, 1):
+            a0 = k / 5 * 2 * math.pi + 0.31
+            a1, a2 = a0 + sg * 0.17, a0 + sg * 0.27
+            w1, w2 = 0.17, 0.10
+            bm = bmesh.new()
+            ring = []
+            for (ang, r, hw) in ((a0 + sg * 0.10, R * 0.12, w1), (a1, R * 0.45, w1), (a2, rr, w2)):
+                cx, cz = math.cos(ang), math.sin(ang)
+                ring.append([bm.verts.new(V(wx + cx * r - cz * hw * q, y_face + 0.10, az + cz * r + cx * hw * q))
+                             for q in (-1, 1)])
+            for i in range(2):
+                bm.faces.new((ring[i][0], ring[i][1], ring[i + 1][1], ring[i + 1][0]))
+            o = obj_from_bm(bm, "spoke", [rim], smooth=False, closed=False)
+            add_mod(o, "SOLIDIFY", thickness=0.22, offset=0.0)
+            add_mod(o, "BEVEL", width=0.05, segments=2)
+    cyl_axis("y", (wx, az), y_face - 0.02, R * 0.17, 0.24, rim, bevel=0.08, verts=48, name="hub")
+
+
+def mirror(side, w, paint, dark):
+    """Außenspiegel: tropfenförmiges Gehäuse auf dunklem Fuß."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=24, radius=1.0)
+    for v in bm.verts:
+        x, y, z = v.co
+        f = 1.0 if x > 0 else 0.72          # hinten flacher (Spiegelglas)
+        v.co = V(7.0 + x * 0.92 * f, side * (w + 0.62 + y * 0.86), 9.55 + z * 0.55)
+    obj_from_bm(bm, "mirror", [paint], smooth=True)
+    y0 = w - 0.9 if side > 0 else -w - 0.4
+    rbox(6.6, y0, 8.95, 0.8, 1.3, 0.35, dark, bevel=0.15, name="mstalk")
 
 
 def car(lights_on: bool, roof_slot: bool = True):
@@ -468,110 +534,37 @@ def car(lights_on: bool, roof_slot: bool = True):
     OFF[:] = [C["o"][0], C["o"][1], 0]
     R, AR, az = C["wheelR"], C["archR"], C["wheelR"]
     rx, fx = C["wheels"]
-    w = C["w"]
-    paint = mat("paint", "#eef1f5", rough=0.22, coat=1.0)
-    glass = mat("glass", "#1b222c", rough=0.05, coat=1.0)
-    dark = mat("trim", "#1d2229", rough=0.45)
-    # Grundkörper
-    lower = [(19.4, 2.4), (20.0, 4.6), (19.8, 6.6), (18.2, 7.7), (12.0, 8.7), (8.0, 9.3), (-14.0, 9.6),
-             (-18.6, 9.4), (-19.9, 8.0), (-20.0, 3.6), (-19.2, 2.2), (18.6, 2.2)]
-    cabin = [(9.6, 8.9), (2.8, 13.5), (0.0, 13.9), (-8.0, 13.9), (-14.0, 12.6), (-18.8, 9.3)]
-    plan = lambda x: 1.0 - 0.13 * max(0.0, (abs(x) - 15.0) / 5.0) ** 2
-    bm = bmesh.new()
-    _extrude(bm, lower, -w, w, plan=plan)
-    _extrude(bm, cabin, -w + 0.6, w - 0.6, taper=lambda z: 1.0 - 0.17 * max(0.0, (z - 9.0) / 5.0))
-    body = obj_from_bm(bm, "body", [paint], smooth=True)
-    add_mod(body, "BEVEL", width=1.8, segments=6, limit_method="ANGLE", angle_limit=math.radians(20))
-    add_mod(body, "REMESH", mode="VOXEL", voxel_size=0.18, adaptivity=0.0)
-    add_mod(body, "SMOOTH", factor=1.0, iterations=30)
-    for wx in (rx, fx):
-        cut = cyl_axis("y", (wx, az), -12, AR, 24, dark, bevel=0, verts=96, name="archcut")
-        cut.hide_render = True
-        cut.display_type = "WIRE"
-        bo = add_mod(body, "BOOLEAN", operation="DIFFERENCE", solver="EXACT")
-        bo.object = cut
-        cyl_axis("y", (wx, az), -w + 0.9, AR - 0.05, 2 * w - 1.8, mat("arch", "#121418", rough=0.9), bevel=0,
-                 name="liner")
-    add_mod(body, "WEIGHTED_NORMAL", keep_sharp=False)
+    dark = mat("trim", "#15181d", rough=0.45)
+    paint = mat("carpaint", "#e9edf2", rough=0.30, metal=0.12, coat=1.0)
+    body = carbody.build(V, None, lights_on, (rx, fx), az, AR, C["port"], off=(OFF[0], OFF[1]))
+    w = carbody.HALF_W
     bpy.context.view_layer.update()
-    # Fenster: Seiten (beide Seiten über y-Projektion), Front- und Heckscheibe (x-Projektion)
-    side = [(7.4, 9.9), (2.9, 12.9), (0.0, 13.2), (-8.0, 13.2), (-13.4, 12.1), (-16.4, 10.1), (-16.4, 9.9)]
-    # nur die sichtbare Seite (y+); die andere sieht man nicht, Projektion ins Leere gäbe Streifen
-    poly_decal(body, "y", side, 30, glass, offset=0.03, name="sidewin", step=0.3)
-    poly_decal(body, "y", [(-4.3, 9.9), (-3.3, 9.9), (-3.3, 13.2), (-4.3, 13.2)], 30, paint, offset=0.06,
-               name="bpillar", step=0.2, cuts=1)
-    poly_decal(body, "x", [(-5.6, 9.7), (5.6, 9.7), (4.6, 13.3), (-4.6, 13.3)], 30, glass, offset=0.03,
-               name="windshield", step=0.3)
-    # Lichter: Front-Lichtband, Rücklichtband (mit Ecke auf der Seite)
-    lamp = mat("lamp_on" if lights_on else "lamp_off", "#f4f7fb" if lights_on else "#cfd5dc", rough=0.15,
-               emit="#eaf2ff" if lights_on else None, emit_strength=6.0 if lights_on else 0)
-    rear = mat("rear_on" if lights_on else "rear_off", "#e5484d" if lights_on else "#9b3a3e", rough=0.25,
-               emit="#ff3b3b" if lights_on else None, emit_strength=1.5 if lights_on else 0)
-    poly_decal(body, "x", [(-6.6, 6.5), (6.6, 6.5), (6.4, 7.05), (-6.4, 7.05)], 30, dark, offset=0.03, name="lampband")
-    poly_decal(body, "x", [(-6.3, 6.62), (-3.4, 6.62), (-3.4, 6.92), (-6.3, 6.92)], 30, lamp, offset=0.06, name="headL",
-               step=0.2, cuts=1)
-    poly_decal(body, "x", [(3.4, 6.62), (6.3, 6.62), (6.3, 6.92), (3.4, 6.92)], 30, lamp, offset=0.06, name="headR",
-               step=0.2, cuts=1)
-    poly_decal(body, "x", [(-4.6, 3.2), (4.6, 3.2), (4.2, 4.3), (-4.2, 4.3)], 30, dark, offset=0.03, name="intake")
-    poly_decal(body, "y", [(-19.0, 8.0), (-17.4, 8.1), (-17.4, 8.6), (-19.0, 8.6)], 30, rear, offset=0.04,
-               name="tailside", step=0.2, cuts=1)
-    # Schweller dunkel, Türfugen, Griffe, Ladeklappe
-    poly_decal(body, "y", [(rx + AR + 0.6, 2.9), (fx - AR - 0.6, 2.9), (fx - AR - 0.6, 3.7), (rx + AR + 0.6, 3.7)], 30,
-               dark, offset=0.03, name="sill")
-    seam = mat("seam", "#aab3bd", rough=0.5)
-    for sx in (-4.0, 6.2):
-        poly_decal(body, "y", [(sx - 0.05, 3.6), (sx + 0.05, 3.6), (sx + 0.05, 9.5), (sx - 0.05, 9.5)], 30, seam,
-                   offset=0.03, name="seam", step=0.25, cuts=1)
-    for hx in (-10.0, 0.6):
-        poly_decal(body, "y", [(hx, 8.2), (hx + 1.8, 8.2), (hx + 1.8, 8.5), (hx, 8.5)], 30, seam, offset=0.04,
-                   name="handle", step=0.2, cuts=1)
-    px, pz = C["port"][0], C["port"][2]
-    poly_decal(body, "y", [(px - 0.75, pz - 0.55), (px + 0.75, pz - 0.55), (px + 0.75, pz + 0.55), (px - 0.75, pz + 0.55)],
-               30, mat("port", "#4b5563", rough=0.35), offset=0.05, name="port", step=0.2, cuts=1)
     dg = bpy.context.evaluated_depsgraph_get()
-    hit, loc, *_ = bpy.context.scene.ray_cast(dg, V(px, 30, pz), Vector((-1.0, 0.0, 0.0)))
-    hy = (loc.x - OFF[1]) if hit else C["w"]
-    print("PORTHIT", round(hy, 3))
-    C["_porty"] = hy
-    # Spiegel: Fuß steckt in der Tür, Gehäuse nach außen
-    for sg in (1, -1):
-        yi = w - 1.0
-        rbox(7.4, yi if sg > 0 else -yi - 1.0, 9.0, 1.2, 1.0, 0.6, dark, bevel=0.2, name="mstalk")
-        rbox(6.9, (w - 0.1) if sg > 0 else (-w - 1.5), 9.3, 1.8, 1.6, 1.15, paint, bevel=0.5, name="mirror")
-    # Räder (Aero-Felgen)
-    tire = mat("tire", "#1d2025", rough=0.8)
-    rim = mat("rim", "#bfc6ce", rough=0.25, metal=0.8)
-    rim_d = mat("rimdark", "#3a414a", rough=0.4, metal=0.4)
+    # Unterboden und Radhäuser: dunkel, damit man nirgends hindurchsieht
+    rbox(-17.2, -w + 1.2, 1.7, 34.4, 2 * w - 2.4, 0.4, dark, bevel=0.1, name="floor")
     for wx in (rx, fx):
+        cyl_axis("y", (wx, az), -w + 1.3, AR + 0.1, 2 * w - 3.4, mat("arch", "#07080a", rough=0.95), bevel=0,
+                 verts=96, name="liner")
         for sd in (1, -1):
-            width = 2.4
-            y0 = w - 0.4 - width if sd == 1 else -w + 0.4
-            cyl_axis("y", (wx, az), y0, R, width, tire, bevel=0.85, verts=96, name="tire")
-            if sd == 1:
-                face = y0 + width
-                cyl_axis("y", (wx, az), face - 0.15, R * 0.7, 0.22, rim, bevel=0.15, name="rim")
-                for k in range(5):
-                    a = k / 5 * 2 * math.pi + 0.3
-                    tube([(wx + math.cos(a) * R * 0.18, face + 0.1, az + math.sin(a) * R * 0.18),
-                          (wx + math.cos(a + 0.5) * R * 0.62, face + 0.1, az + math.sin(a + 0.5) * R * 0.62)],
-                         0.22, rim_d, name="spoke")
-                cyl_axis("y", (wx, az), face - 0.02, R * 0.16, 0.16, rim_d, bevel=0.04, name="hub")
+            wheel(wx, az, w - 0.12, R, 2.3, sd)
+    for sd in (1, -1):
+        mirror(sd, w, paint, dark)
+    px, pz = C["port"][0], C["port"][2]
+    hit, loc, *_ = bpy.context.scene.ray_cast(dg, V(px, 30, pz), Vector((-1.0, 0.0, 0.0)))
+    C["_porty"] = (loc.x - OFF[1]) if hit else w
+    print("PORTHIT", round(C["_porty"], 3))
     if roof_slot:
+        # Ladestand als Leuchtleiste im Glasdach (Holdout, folgt der Wölbung)
         S = C["roofStrip"]
-        # Höchster Dachpunkt im Bereich der Leiste (Raycast nach unten) – die Leiste liegt knapp darüber
         top = 0.0
-        for xx in (S["x0"], S["x1"]):
-            for yy in (S["y0"] - 0.45, S["y1"] + 0.45, 0.0):
-                ok, loc, *_ = bpy.context.scene.ray_cast(dg, V(xx, yy, 40), Vector((0.0, 0.0, -1.0)))
-                if ok:
-                    top = max(top, loc.z)
+        for xx in (S["x0"], (S["x0"] + S["x1"]) / 2, S["x1"]):
+            ok, loc, *_ = bpy.context.scene.ray_cast(dg, V(xx, 0, 40), Vector((0.0, 0.0, -1.0)))
+            top = max(top, loc.z if ok else 0)
         print("ROOFHIT", round(top, 3))
-        z = top + 0.05
-        rbox(S["x0"] - 0.45, S["y0"] - 0.45, z - 1.0, S["x1"] - S["x0"] + 0.9, S["y1"] - S["y0"] + 0.9, 1.0, dark,
-             bevel=0.25, name="roofslot")
-        rbox(S["x0"], S["y0"], z + 0.01, S["x1"] - S["x0"], S["y1"] - S["y0"], 0.03, holdout(), bevel=0,
-             name="roofstrip")
+        z = top + 0.03
+        rbox(S["x0"], S["y0"], z, S["x1"] - S["x0"], S["y1"] - S["y0"], 0.03, holdout(), bevel=0, name="roofstrip")
     OFF[:] = [0, 0, 0]
+    return body
 
 
 def garage():
