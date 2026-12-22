@@ -93,6 +93,20 @@ def test_stage_leaves_on_scroll_and_bar_appears(phone):
     assert not bar.is_visible() and page.locator(".stage").is_visible()
 
 
+def test_stage_moves_slower_than_cards_and_fades(phone):
+    page = phone(scenario="all_devices", reduced=False).open("/")
+    page.locator(".hd").first.wait_for(state="visible")
+    top = "s => document.querySelector(s).getBoundingClientRect().top"
+    stage, sheet = page.evaluate(top, ".stage"), page.evaluate(top, ".hm-sheet")
+    page.evaluate("window.scrollTo(0, 250)")
+    page.wait_for_timeout(500)
+    d_stage, d_sheet = stage - page.evaluate(top, ".stage"), sheet - page.evaluate(top, ".hm-sheet")
+    assert abs(d_sheet - 250) < 2
+    assert 60 < d_stage < 0.75 * d_sheet
+    assert float(page.evaluate("getComputedStyle(document.querySelector('.stage')).opacity")) < 0.95
+    assert float(page.evaluate("getComputedStyle(document.querySelector('.hm-veil')).opacity")) > 0.5
+
+
 def test_wall_shows_grid_balance(phone):
     ph = phone(scenario="all_devices")
     ph.page.set_viewport_size({"width": 1280, "height": 800})

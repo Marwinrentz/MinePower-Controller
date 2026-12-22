@@ -2,9 +2,9 @@
  *
  *  Gewechselt wird per Schalter, per Tipp aufs Haus oder per Wischen. Der
  *  Wechsel wirkt wie ein Zoom: vom Haus hinaus auf die ganze Anlage und zurück.
- *  Beim Scrollen zieht die Bühne langsamer nach oben als die Liste, wird
- *  kleiner und verschwindet unter deren gewölbter, unscharfer Kante. Den
- *  Fortschritt (0…1) liefert `useStageScroll` als CSS-Variable --p.
+ *  Beim Scrollen zieht die Bühne langsamer nach oben als die Karten und
+ *  verblasst, während eine weiche Ebene in Seitenfarbe (.hm-veil) darüber
+ *  einblendet (`useStageScroll`).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type TouchEvent } from "react";
 import { useI18n } from "../i18n";
@@ -97,28 +97,42 @@ export function StageBar({ snapshot }: { snapshot: Snapshot }) {
   );
 }
 
+/** Anteil des Scrollwegs, um den die Bühne hinter den Karten zurückbleibt. */
+const LAG = 0.42;
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
 export function useStageScroll(root: RefObject<HTMLElement | null>, active: boolean) {
   useEffect(() => {
     const el = root.current;
     if (!active || !el) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     const update = () => {
       frame = 0;
       const stage = el.querySelector<HTMLElement>(".stage");
       const sheet = el.querySelector<HTMLElement>(".hm-sheet");
-      if (!stage || !sheet) return;
-      // 0 = Bühne frei, 1 = die Liste hat sie ganz überdeckt. Los geht es, sobald
-      // die Bühne den oberen Rand fast erreicht (offsetTop kennt kein transform).
-      const from = Math.max(0, stage.offsetTop - 170), to = sheet.offsetTop - 90;
-      const p = Math.max(0, Math.min(1, (window.scrollY - from) / Math.max(1, to - from)));
-      el.style.setProperty("--p", p.toFixed(3));
-      el.classList.toggle("gone", p > 0.86);
-      el.classList.toggle("scrolled", window.scrollY > 6);
+      const veil = el.querySelector<HTMLElement>(".hm-veil");
+      if (!stage || !sheet || !veil) return;
+      // 0 = oben, 1 = die Karten sind am oberen Rand (offsetTop kennt kein transform)
+      const y = Math.max(0, window.scrollY), end = Math.max(1, sheet.offsetTop - 90);
+      const p = clamp01(y / end);
+      const fade = clamp01((p - 0.12) / 0.7);
+      stage.style.transform = calm.matches || p === 0 ? "" : `translate3d(0, ${(Math.min(y, end) * LAG).toFixed(1)}px, 0) scale(${(1 - p * 0.06).toFixed(4)})`;
+      // weich an- und auslaufen statt linear
+      stage.style.opacity = (1 - fade * fade * (3 - 2 * fade)).toFixed(3);
+      veil.style.opacity = clamp01(p / 0.3).toFixed(3);
+      // Die unteren Werte erreicht die Überschrift der Karten zuerst: früher ausblenden
+      stage.querySelectorAll<HTMLElement>(".hs-tag.bl, .hs-tag.br").forEach((tag) => { tag.style.opacity = clamp01(1 - p / 0.18).toFixed(3); });
+      el.classList.toggle("gone", p > 0.84);
+      el.classList.toggle("scrolled", y > 6);
     };
     const onScroll = () => { frame ||= requestAnimationFrame(update); };
     update();
+    // Haus und Energiefluss sind verschieden hoch: nach dem Wechsel neu messen
+    const ro = new ResizeObserver(onScroll);
+    ro.observe(el);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
+    return () => { cancelAnimationFrame(frame); ro.disconnect(); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
   }, [root, active]);
 }

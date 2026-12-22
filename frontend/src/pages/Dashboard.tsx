@@ -367,6 +367,7 @@ export function Dashboard() {
         {banners}
         <HomeStage snapshot={snapshot} view={view} onView={setView} />
         <div className="hm-sheet">
+          <div className="hm-veil" aria-hidden="true" />
         <HomeDevices snapshot={snapshot} />
 
         <section className="hm-today" aria-labelledby="hm-today-title">

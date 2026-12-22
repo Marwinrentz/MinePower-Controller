@@ -36,8 +36,8 @@
 [data-theme="dark"] .hm-day { --sky: #1a222b; }
 [data-theme="dark"] .hm-night { --sky: #13171e; }
 
-/* Statusleiste: Inhalt scrollt unter Glas statt unter Uhr und Akku */
-.hm::after { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: color-mix(in srgb, var(--bg) 60%, transparent); content: ""; height: var(--safe-top); left: 0; opacity: 0; pointer-events: none; position: fixed; right: 0; top: 0; transition: opacity 200ms; z-index: 19; }
+/* Statusleiste: Inhalt läuft weich unter Uhr und Akku aus */
+.hm::after { background: linear-gradient(var(--bg) 60%, transparent); content: ""; height: calc(var(--safe-top) * 1.35); left: 0; opacity: 0; pointer-events: none; position: fixed; right: 0; top: 0; transition: opacity 200ms; z-index: 19; }
 .hm.scrolled::after { opacity: 1; }
 
 /* Ansicht: Haus oder Energiefluss */
@@ -58,9 +58,9 @@
 .hm .why-first { color: var(--text); font-size: 15px; }
 .hm .hm-pause { border-radius: 50%; flex-shrink: 0; height: 48px; min-height: 48px; padding: 0; width: 48px; }
 
-/* Bühne: bleibt beim Scrollen zurück, wird kleiner und taucht unter die Liste */
-.hm { --p: 0; }
-.stage { -webkit-user-select: none; opacity: calc(1.25 - var(--p) * 1.35); position: relative; touch-action: pan-y; transform: translate3d(0, calc(var(--p) * 110px), 0) scale(calc(1 - var(--p) * 0.2)); transform-origin: 50% 40%; user-select: none; will-change: transform, opacity; }
+/* Bühne: zieht beim Scrollen langsamer mit als die Karten und verblasst.
+   Transform und Deckkraft setzt useStageScroll direkt am Element. */
+.stage { -webkit-user-select: none; position: relative; touch-action: pan-y; transform-origin: 50% 40%; user-select: none; will-change: transform, opacity; }
 .gone .stage { visibility: hidden; }
 .stage-box { display: grid; transition: height 620ms cubic-bezier(0.3, 0.9, 0.3, 1); }
 .stage-pane { align-self: start; grid-area: 1 / 1; min-width: 0; transform-origin: 50% 56%; transition: opacity 380ms ease, transform 620ms cubic-bezier(0.3, 0.9, 0.3, 1), visibility 0s; }
@@ -68,29 +68,25 @@
 .stage-pane.house.out { transform: scale(0.4); }
 .stage-pane.flow.out { transform: scale(1.7); }
 .stage-pane.out * { animation-play-state: paused !important; }
-.stage-pane.house { padding: 0 0 48px; }
 .stage-pane.house .hs { padding: 26px 0 22px; }
-.stage-pane.flow { padding-bottom: 34px; }
 .stage-pane.flow .pflow { margin: 0 auto; max-width: 350px; width: 100%; }
 .hs-tap { background: none; border: 0; border-radius: 40px; cursor: pointer; inset: 17% 8%; padding: 0; position: absolute; }
 .stage .hs-tag { z-index: 1; }
 button.pflow-node { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; padding: 0; }
 
-/* Liste: gewölbte Oberkante, davor ein weicher Unschärfesaum */
-.hm-sheet { display: flex; flex-direction: column; gap: var(--s5); isolation: isolate; margin: calc(-18px - var(--s4)) calc(-1 * var(--s4)) 0; padding: 30px var(--s4) 0; position: relative; z-index: 2; }
-.hm-sheet::before, .hm-sheet::after { border-radius: 50% 50% 0 0 / 46px 46px 0 0; content: ""; left: 0; pointer-events: none; position: absolute; right: 0; }
-.hm-sheet::before {
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); height: 110px; top: -40px; z-index: -2;
-  -webkit-mask-image: linear-gradient(transparent, #000 46px); mask-image: linear-gradient(transparent, #000 46px);
+/* Karten laufen über die Bühne. Davor blendet eine Ebene in Seitenfarbe ein,
+   deren Oberkante lang und ohne sichtbare Linie ausläuft. */
+.hm-sheet { display: flex; flex-direction: column; gap: var(--s5); isolation: isolate; position: relative; z-index: 2; }
+.hm-veil {
+  background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 14%, transparent) 50px, color-mix(in srgb, var(--bg) 50%, transparent) 110px, color-mix(in srgb, var(--bg) 86%, transparent) 170px, var(--bg) 220px);
+  bottom: 0; left: calc(-1 * var(--s4)); opacity: 0; pointer-events: none; position: absolute; right: calc(-1 * var(--s4)); top: -225px; will-change: opacity; z-index: -1;
 }
-.hm-sheet::after { background: linear-gradient(color-mix(in srgb, var(--bg) 55%, transparent), var(--bg) 60px); bottom: -200px; top: 0; z-index: -1; }
 
 /* Kopfleiste, wenn die Bühne weg ist */
 .hm-bar {
-  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); align-items: center; background: color-mix(in srgb, var(--bg) 78%, transparent);
-  border: 0; border-bottom: 1px solid var(--line); color: var(--text-strong); display: flex; font: inherit; font-size: 14px; gap: var(--s2); justify-content: space-between;
-  left: 0; opacity: 0; padding: calc(var(--safe-top) + 4px) 18px 4px; position: fixed; right: 0; top: 0; transform: translateY(-100%);
-  transition: transform 320ms var(--ease-out), opacity 220ms, visibility 0s 320ms; visibility: hidden; z-index: 20; min-height: calc(var(--safe-top) + 48px);
+  align-items: center; background: linear-gradient(var(--bg) 68%, transparent); border: 0; color: var(--text-strong); display: flex; font: inherit; font-size: 14px; gap: var(--s2); justify-content: space-between;
+  left: 0; opacity: 0; padding: calc(var(--safe-top) + 4px) 18px 24px; position: fixed; right: 0; top: 0; transform: translateY(-16px);
+  transition: transform 320ms var(--ease-out), opacity 220ms, visibility 0s 320ms; visibility: hidden; z-index: 20; min-height: calc(var(--safe-top) + 72px);
 }
 .gone .hm-bar { opacity: 1; transform: none; transition-delay: 0s; visibility: visible; }
 .hm-bar span { align-items: center; display: inline-flex; gap: 5px; white-space: nowrap; }
@@ -210,7 +206,6 @@ button.pflow-node { background: none; border: 0; color: inherit; cursor: pointer
 }
 @media (prefers-reduced-motion: reduce) {
   .hs-img, .hs-part, .hd-fill, .wall, .vsw-thumb, .stage-box, .stage-pane, .hm-bar { transition: none; }
-  .stage { opacity: 1; transform: none; }
   .stage-pane.out { transform: none !important; }
   .hs-part.in { animation: none; }
 }

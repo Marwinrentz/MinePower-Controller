@@ -35,7 +35,7 @@ def main():
             page.screenshot(path=str(out / f"{name}.png"))
 
         shot("1-haus")
-        for name, y in (("2-scroll-halb", 190), ("3-scroll-weit", 330), ("4-liste", 620)):
+        for name, y in (("2-scroll-kurz", 80), ("2-scroll-halb", 190), ("3-scroll-weit", 330), ("4-liste", 620)):
             page.evaluate(f"window.scrollTo(0, {y})")
             page.wait_for_timeout(500)
             shot(name)
@@ -46,6 +46,9 @@ def main():
         shot("5-wechsel")
         page.wait_for_timeout(1000)
         shot("6-fluss")
+        page.evaluate("window.scrollTo(0, 190)")
+        page.wait_for_timeout(500)
+        shot("7-fluss-scroll")
     os._exit(0)
 
 
