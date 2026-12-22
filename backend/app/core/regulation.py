@@ -1376,6 +1376,9 @@ class WaterHeaterController:
         # zeigen kann. Wanduhr (UTC) statt monotoner Uhr, weil der Zustand
         # einen Neustart überlebt (siehe ControlLoop._restore_runtime).
         self._boost = False
+        #: Boost wurde von Hand gestartet, während die Steuerung schon auf
+        #: 'Aus' stand – dann darf er trotzdem laufen (siehe _decide).
+        self.boost_while_off = False
         self.boost_started_utc: datetime | None = None
         self.boost_until_utc: datetime | None = None
         #: Grund des zuletzt beendeten Boosts – vom Loop einmal abgeholt und
@@ -1402,6 +1405,7 @@ class WaterHeaterController:
     def start_boost(self, now: datetime | None = None) -> None:
         now = now or datetime.now(timezone.utc)
         self._boost = True
+        self.boost_while_off = self.s.mode == "off"
         self._boost_end = None
         self.boost_started_utc = now
         # Endzeit beim Start festlegen. Im reinen Temperaturmodus gilt die
@@ -1413,6 +1417,7 @@ class WaterHeaterController:
         if self._boost:
             self._boost_end = reason
         self._boost = False
+        self.boost_while_off = False
         self.boost_started_utc = None
         self.boost_until_utc = None
 
@@ -1498,7 +1503,8 @@ class WaterHeaterController:
         d = self._decide(budget_w, data, ctx)
         s = self.s
         now = self.clock()
-        if s.mode != "off":
+        # Auch ein Boost bei ausgeschalteter Steuerung achtet die Mindestpause.
+        if s.mode != "off" or self._boost:
             min_w = s.min_power_w if s.modulating else s.max_power_w
             if self._running and d.power_w <= 0 and s.min_on_s > 0 and self._run_since is not None:
                 left = s.min_on_s - (now - self._run_since)
@@ -1525,14 +1531,14 @@ class WaterHeaterController:
         # gelten nicht, der Boost endet nach Zeit.
         temp = None if s.self_regulating else data.temperature_c
 
-        # 'Aus" schlägt alles – auch einen noch laufenden Boost.
-        #
-        # Vorher wurde der Boost zuerst geprüft und lief mit voller Leistung
-        # weiter, obwohl der Nutzer das Gerät gerade abgeschaltet hatte. Aus
-        # dessen Sicht heizte der Stab 'manchmal trotzdem noch", und die
-        # einzige Abhilfe war, den Boost separat zu finden und zu beenden.
-        # Ein Ausschalter, den man zweimal betätigen muss, ist keiner.
-        if s.mode == "off":
+        # 'Aus' schaltet die Automatik ab und beendet einen Boost, der beim
+        # Ausschalten noch läuft: Ein Ausschalter, den man zweimal betätigen
+        # muss, ist keiner. Ein Boost, der danach von Hand gestartet wird, ist
+        # dagegen ein neuer, ausdrücklicher Auftrag. Er läuft bis zu seinem
+        # Ende (Zeit/Temperatur), danach bleibt das Gerät wieder aus.
+        if s.mode != "off":
+            self.boost_while_off = False
+        elif not (self._boost and self.boost_while_off):
             self.on = False
             self.stop_boost("Gerät deaktiviert")
             return WaterHeaterDecision(0.0, "deaktiviert")
@@ -1554,6 +1560,9 @@ class WaterHeaterController:
                     if power < s.min_power_w:
                         power = 0.0
                 return WaterHeaterDecision(power, reason)
+        if s.mode == "off":     # Boost eben beendet
+            self.on = False
+            return WaterHeaterDecision(0.0, "deaktiviert")
 
         # Zieltemperatur erreicht – außer der Speicher darf als Wärmepuffer
         # weiter Überschuss aufnehmen ('Mit Überschuss heizen bis").

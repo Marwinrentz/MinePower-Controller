@@ -343,7 +343,7 @@ function HeatPumpDetail({ dev }: { dev: SnapshotDevice }) {
                 </Button>
               </>
             ) : (
-              <Button size="xl" variant="primary" block loading={cmd.pending("boost")} disabled={!dev.online || mode === "off"}
+              <Button size="xl" variant="primary" block loading={cmd.pending("boost")} disabled={!dev.online}
                       onClick={async () => {
                         if (await confirmTouch({ title: t("heat.releaseStart"), icon: "boost", confirmLabel: t("heat.releaseStart"),
                                                  text: `${t("heat.releaseHelp")} (${plan})` })) {

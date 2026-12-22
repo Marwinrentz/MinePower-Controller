@@ -731,6 +731,7 @@ class ControlLoop:
         if isinstance(old.controller, WaterHeaterController) and isinstance(new.controller, WaterHeaterController):
             if old.controller.boost:
                 new.controller._boost = True
+                new.controller.boost_while_off = old.controller.boost_while_off
                 new.controller.boost_started_utc = old.controller.boost_started_utc
                 new.controller.boost_until_utc = old.controller.boost_until_utc
         elif isinstance(old.controller, WallboxController) and isinstance(new.controller, WallboxController):
@@ -771,6 +772,9 @@ class ControlLoop:
             if dev is None or not isinstance(dev.controller, WaterHeaterController) or until <= now:
                 continue
             dev.controller._boost = True
+            # Gespeichert wird nur ein laufender Boost. Steht das Gerät auf
+            # 'Aus', wurde er also bei ausgeschalteter Steuerung gestartet.
+            dev.controller.boost_while_off = dev.controller.s.mode == "off"
             dev.controller.boost_started_utc = started
             dev.controller.boost_until_utc = until
             log.info("Boost für %s nach Neustart fortgesetzt (bis %s)", dev.name, until.isoformat())
@@ -2176,7 +2180,9 @@ class ControlLoop:
             if data.device_mode:
                 continue  # Eigenbetrieb – eigene Zeile der Tabelle
             why = heater_grid_intent(
-                mode=ctrl.s.mode, boost=ctrl.boost, temperature_c=data.temperature_c,
+                # Von Hand gestarteter Boost bei Steuerung 'Aus' läuft wie jeder andere
+                mode="pv_only" if ctrl.boost and ctrl.boost_while_off else ctrl.s.mode,
+                boost=ctrl.boost, temperature_c=data.temperature_c,
                 target_c=ctrl.s.target_temp_c, price_cheap=cheap,
                 schedule_active=any_window_active(dev.schedules),
             )

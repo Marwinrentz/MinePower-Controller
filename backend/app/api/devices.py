@@ -321,6 +321,9 @@ async def device_action(
         elif action == "set_mode":
             _check_mode(body.value, WATER_MODES)
             dev.controller.s.mode = str(body.value)
+            if dev.controller.s.mode == "off" and dev.controller.boost:
+                # Ausschalten beendet auch einen laufenden Boost
+                dev.controller.boost_while_off = False
             await _persist_mode(device_id, str(body.value))
             # Auch im Speicher des Loops nachziehen: Sonst unterscheidet sich
             # der Fingerabdruck beim nächsten Reload, und das Gerät würde neu

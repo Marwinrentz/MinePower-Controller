@@ -908,8 +908,9 @@ def test_off_beats_a_running_boost():
     """Boost wurde vor dem Modus geprüft und lief mit voller Leistung weiter,
     obwohl der Nutzer gerade abgeschaltet hatte."""
     clock = FakeClock()
-    wh = WaterHeaterController(WaterHeaterSettings(mode="off", max_power_w=3000), clock=clock)
+    wh = WaterHeaterController(WaterHeaterSettings(mode="pv_only", max_power_w=3000), clock=clock)
     wh.boost = True
+    wh.s.mode = "off"
     d = wh.decide(3000, WaterHeaterData(power=3000, temperature_c=40), ctx())
     assert d.power_w == 0.0
     assert wh.boost is False        # und bleibt aus, nicht nur diesen Takt

@@ -137,6 +137,78 @@ def test_off_mode_ends_boost_with_reason():
     assert wh.pop_boost_end() == "Gerät deaktiviert"
 
 
+# ------------------------------------------ Boost bei ausgeschalteter Steuerung
+
+
+def test_manual_boost_runs_while_control_is_off_and_ends_off():
+    wh = WaterHeaterController(WaterHeaterSettings.from_dict(
+        {"mode": "off", "max_power_w": 3000, "boost_end_mode": "both", "boost_temp_c": 60}))
+    cold = WaterHeaterData(power=0, temperature_c=45)
+    assert wh.decide(5000, cold, ChargeContext()).power_w == 0
+    wh.start_boost()
+    for _ in range(3):
+        assert wh.decide(0.0, cold, ChargeContext()).power_w == 3000
+    d = wh.decide(5000, WaterHeaterData(power=3000, temperature_c=60), ChargeContext())
+    assert d.power_w == 0 and wh.boost is False
+    assert "60" in wh.pop_boost_end()
+    # danach bleibt es aus – auch bei Überschuss
+    assert wh.decide(5000, cold, ChargeContext()).power_w == 0
+
+
+def test_switching_off_again_ends_boost_started_in_automatic():
+    wh = WaterHeaterController(WaterHeaterSettings.from_dict({"mode": "off", "max_power_w": 3000}))
+    cold = WaterHeaterData(power=0, temperature_c=45)
+    wh.start_boost()
+    wh.s.mode = "pv_only"
+    assert wh.decide(0.0, cold, ChargeContext()).power_w == 3000
+    wh.s.mode = "off"
+    assert wh.decide(0.0, cold, ChargeContext()).power_w == 0
+    assert wh.boost is False
+
+
+def test_boost_while_off_respects_compressor_pause():
+    class Clock:
+        t = 1000.0
+
+        def __call__(self):
+            return self.t
+
+    clock = Clock()
+    wh = WaterHeaterController(WaterHeaterSettings.from_dict(
+        {"mode": "off", "max_power_w": 1500, "min_off_s": 300}), clock)
+    wh.start_boost()
+    assert wh.decide(0.0, WaterHeaterData(), ChargeContext()).power_w == 1500
+    wh.stop_boost("manuell gestoppt")
+    assert wh.decide(0.0, WaterHeaterData(), ChargeContext()).power_w == 0
+    wh.start_boost()
+    assert "Mindestpause" in wh.decide(0.0, WaterHeaterData(), ChargeContext()).reason
+    clock.t += 301
+    assert wh.decide(0.0, WaterHeaterData(), ChargeContext()).power_w == 1500
+
+
+async def test_boost_while_off_survives_restart():
+    from app.core.loop import ControlLoop
+    from app.db import async_session
+    from app.models import Device
+
+    from .test_price_window_integration import build_loop
+
+    loop = await build_loop(price_ct=30.0, battery_controllable=False, wallbox_mode="pv_only")
+    async with async_session() as session:
+        session.add(Device(name="Heizstab aus", category="water_heater", driver_id="sim_water_heater",
+                           config={"rated_power": 3000},
+                           settings={"mode": "off", "boost_end_mode": "time", "boost_duration_min": 60}))
+        await session.commit()
+    await loop._reload()
+    wh = next(d for d in loop.devices.values() if d.category == "water_heater")
+    wh.controller.boost = True
+    await loop.save_runtime()
+    restarted = ControlLoop()
+    await restarted._reload()
+    wh2 = next(d for d in restarted.devices.values() if d.category == "water_heater")
+    assert wh2.controller.decide(0.0, WaterHeaterData(temperature_c=40), ChargeContext()).power_w == 3000
+
+
 # ------------------------------------------------------------ Loop: Neustart
 
 
