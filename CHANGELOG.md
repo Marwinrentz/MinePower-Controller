@@ -4,6 +4,19 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
+## 3.8.0 (unveröffentlicht)
+
+### Neu
+- Handy-Übersicht neu aufgebaut: Haus mit allen eingerichteten Geräten als 3D-Szene, Stromfluss live darin, Wechsel zwischen Tag und Nacht. Darunter eine Geräteliste mit Zustand, Leistung, Füllstand und den wichtigsten Knöpfen
+- Wand-Ansicht komplett neu: Aussage und Uhrzeit, Hausszene, Geräteliste und Tageswerte, passend für jede Bildschirmgröße
+
+### Geändert
+- Alle 3D-Modelle überarbeitet, das Auto und die Garage neu modelliert
+- Stromfluss als weicher Lichtimpuls statt laufender Punkte
+
+### Behoben
+- Boost von Hand läuft jetzt auch, wenn die Steuerung des Warmwassers auf „Aus“ steht. Danach bleibt das Gerät wieder aus; Ausschalten beendet einen laufenden Boost weiterhin
+
 ## 3.7.1 (2026-12-17)
 
 ### Geändert

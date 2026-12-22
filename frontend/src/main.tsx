@@ -6,6 +6,7 @@ import { I18nProvider } from "./i18n";
 import "./theme.css";
 import "./legacy.css";
 import "./mobile.css";
+import "./home.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

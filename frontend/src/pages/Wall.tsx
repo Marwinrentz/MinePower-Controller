@@ -1,37 +1,26 @@
-/** Wand-Ansicht ('Kiosk") – für ein Tablet im Flur oder einen Monitor an der Wand.
+/** Wand-Ansicht (Kiosk) – für ein Tablet im Flur oder einen Monitor an der Wand.
  *
- *  Entwurfsprinzip: Diese Seite wird nicht bedient, sondern *im Vorbeigehen
- *  gelesen*. Aus drei Metern Entfernung, oft im Augenwinkel. Daraus folgt
- *  alles Weitere:
+ *  Sie wird im Vorbeigehen gelesen, nicht bedient. Deshalb drei Ebenen:
+ *   1. Ein Satz: was die Anlage gerade tut (und die Uhrzeit).
+ *   2. Die Hausszene: woher der Strom kommt und wohin er fließt.
+ *   3. Die Geräte mit Leistung und Füllstand, darunter die Tageswerte.
  *
- *  • **Eine Aussage, nicht zehn Zahlen.** Ganz oben steht in Klartext, was die
- *    Anlage gerade tut. Wer nur das liest, weiß Bescheid.
- *  • **Die Kernfrage zuerst.** Die Netzpunkt-Waage (BalanceMeter) zeigt mit
- *    einem festen Nullpunkt und sichtbarem Zielband, ob die Anlage gerade
- *    sauber auf null regelt – das ist die eigentliche Frage, nicht 'wie viel
- *    läuft wo". Die Verteilungsleiste daneben beantwortet dann das Wohin.
- *  • **Der Zustand färbt den Rahmen.** Läuft alles auf Sonne, ist der Rand
- *    grün; geht Überschuss ins Netz verloren, wird er bernstein; bei einer
- *    Störung rot. Diese Information erreicht einen, bevor man hinsieht.
- *  • **Schrift skaliert mit dem Bildschirm** (clamp + vw), damit dieselbe
- *    Seite auf einem 8"-Tablet und einem 43"-Monitor gleich gut lesbar ist.
- *  • **Kein Einschlafen, kein Blenden.** Wake-Lock hält den Bildschirm wach,
- *    nachts wird automatisch abgedunkelt.
- *
- *  Erreichbar unter /wall – bewusst außerhalb der normalen Navigation, damit
- *  ein Wandgerät genau diese eine URL öffnet und sonst nichts.
+ *  Störungen färben Punkt und Unterzeile. Der Bildschirm bleibt wach und wird
+ *  nachts dunkler. Erreichbar unter /wall, damit ein Wandgerät genau diese
+ *  eine Adresse öffnet.
  */
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BalanceMeter, WallBars } from "../components/EnergyBalance";
-import { AnimatedValue, useAnimatedNumber } from "../components/ui";
+import { HomeScene, sceneNight } from "../components/HomeScene";
+import { Icon, type IconName } from "../components/icons";
+import { AnimatedValue } from "../components/ui";
 import { useI18n } from "../i18n";
-import { explain, wasteCauses } from "../lib/explain";
-import { fmtCt, fmtW } from "../lib/format";
-import type { Snapshot, SnapshotDevice } from "../lib/types";
+import { get } from "../lib/api";
+import { carSentence, explain, heatSentence, wasteCauses, withoutName } from "../lib/explain";
+import { fmtCt, fmtKwh, fmtPct, fmtTemp, fmtW } from "../lib/format";
+import { HEAT_ICON, HEAT_LABEL, HEAT_TONE, devPower, devTemp, heatKind } from "../lib/heat";
+import type { Snapshot, SnapshotDevice, Statistics } from "../lib/types";
 import { useLive } from "../store/live";
-import { Icon, CATEGORY_ICON } from "../components/icons";
-import { HEAT_ICON, HEAT_TONE, heatKind } from "../lib/heat";
 
 /** Bildschirm wach halten, solange die Wand-Ansicht offen ist.
  *  Ohne das schaltet sich ein Tablet nach zwei Minuten ab – und ein
@@ -84,13 +73,13 @@ function useNightMode(): boolean {
   return night;
 }
 
-function useClock(): string {
+function useClock(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 10000);
+    const timer = window.setInterval(() => setNow(new Date()), 5000);
     return () => window.clearInterval(timer);
   }, []);
-  return now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return now;
 }
 
 /** Gesamtzustand → Rahmenfarbe und Kernaussage. Reihenfolge = Dringlichkeit. */
@@ -113,71 +102,58 @@ function overallState(s: Snapshot, t: (k: string, v?: Record<string, string | nu
   return { tone: busy ? "ok" : "idle", headline: ex.headline, sub: ex.reasons[0]?.text ?? "" };
 }
 
-function WallTile({ device, t }: { device: SnapshotDevice; t: (k: string) => string }) {
-  const data = device.data ?? {};
-  const colors: Record<string, string> = {
-    wallbox: "var(--c-car)", water_heater: "var(--c-water)", battery: "var(--c-battery)",
-    inverter: "var(--c-pv)", meter: "var(--c-house)",
-  };
-  const power = Number(
-    device.category === "inverter" ? (data.pv_power ?? 0)
-      : device.category === "meter" ? (data.grid_power ?? 0)
-        : (data.power ?? 0),
-  );
-  const soc = data.soc != null ? Number(data.soc) : null;
-  const animatedSoc = useAnimatedNumber(soc ?? 0);
-  const kind = device.category === "water_heater" ? heatKind(device) : null;
-  const color = kind ? `var(--c-${HEAT_TONE[kind]})` : colors[device.category] ?? "var(--text-strong)";
-  const active = Math.abs(power) > 50;
+type T = (k: string, v?: Record<string, string | number>) => string;
+type Row = { key: string; icon: IconName; tone: string; name: string; text: string; watts: number; meta: string; level: number | null };
 
-  return (
-    <div className={`wall-tile ${active ? "active" : ""} ${device.online ? "" : "offline"}`}>
-      <div className="wall-tile-top">
-        <span className="wall-tile-icon"><Icon name={kind ? HEAT_ICON[kind] : CATEGORY_ICON[device.category] ?? "settings"} size={22} /></span>
-        <span className="wall-tile-name">{device.name}</span>
-      </div>
+function deviceRow(d: SnapshotDevice, t: T): Row {
+  if (d.category === "wallbox") {
+    const soc = typeof d.data?.soc === "number" ? (d.data.soc as number) : null;
+    return { key: `d${d.id}`, icon: "car", tone: "car", name: d.name, text: withoutName(carSentence(d, t).text, d.name, t("dash.car")), watts: devPower(d),
+             meta: soc != null ? fmtPct(soc) : "", level: soc };
+  }
+  const kind = heatKind(d), temp = devTemp(d);
+  const [lo, hi] = kind === "climate" ? [10, 35] : [15, 80];
+  return { key: `d${d.id}`, icon: HEAT_ICON[kind], tone: HEAT_TONE[kind], name: d.name, text: withoutName(heatSentence(d, t).text, d.name, t(HEAT_LABEL[kind])), watts: devPower(d),
+           meta: temp != null ? fmtTemp(temp) : "", level: temp != null ? ((temp - lo) / (hi - lo)) * 100 : null };
+}
 
-      {device.category === "battery" && soc != null ? (
-        <>
-          <span className="wall-tile-value num" style={{ color }}>{Math.round(animatedSoc)} %</span>
-          <div className="wall-soc">
-            <div className="wall-soc-fill" style={{ width: `${Math.max(0, Math.min(100, animatedSoc))}%`, background: color }} />
-          </div>
-        </>
-      ) : (
-        <AnimatedValue className="wall-tile-value" value={power} format={fmtW} style={{ color }} />
-      )}
-
-      <span className="wall-tile-sub">
-        {!device.online
-          ? t("common.offline")
-          : device.category === "wallbox" && soc != null
-            ? `${Math.round(animatedSoc)} % · ${t(`device.state.${String(data.state ?? "idle")}`)}`
-            : device.category === "water_heater" && data.temperature_c != null
-              ? `${Number(data.temperature_c).toFixed(0)} °C`
-              : device.category === "battery"
-                ? (Number(data.power ?? 0) > 30 ? t("dash.charging")
-                  : Number(data.power ?? 0) < -30 ? t("dash.discharging") : t("dash.batteryIdle"))
-                : " "}
-      </span>
-    </div>
-  );
+function rows(s: Snapshot, t: T): Row[] {
+  const devs = s.devices.filter((d) => d.enabled);
+  const out: Row[] = [];
+  if (s.battery) {
+    const p = s.battery.power, plan = s.battery_plan;
+    out.push({ key: "bat", icon: "battery", tone: "battery", name: t("flow.battery"), watts: Math.abs(p), meta: fmtPct(s.battery.soc),
+               level: s.battery.soc,
+               text: plan && plan.intent !== "auto" ? plan.reason : p > 30 ? t("flow.charging") : p < -30 ? t("flow.discharging") : t("flow.idle") });
+  }
+  return [...out, ...devs.filter((d) => d.category === "wallbox").map((d) => deviceRow(d, t)),
+          ...devs.filter((d) => d.category === "water_heater").map((d) => deviceRow(d, t))].slice(0, 6);
 }
 
 export function Wall() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
   const snapshot = useLive((s) => s.snapshot);
   const connected = useLive((s) => s.connected);
   const { connect, disconnect } = useLive();
-  const night = useNightMode();
-  const clock = useClock();
+  const dim = useNightMode();
+  const now = useClock();
+  const [stats, setStats] = useState<Statistics | null>(null);
   useWakeLock(true);
 
+  // Eigene Seite ohne App-Rahmen: Live-Verbindung selbst öffnen
   useEffect(() => {
     connect();
     return () => disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () => { get<Statistics>("/api/statistics?range=24h").then((s) => alive && setStats(s)).catch(() => {}); };
+    load();
+    const timer = window.setInterval(load, 60000);
+    return () => { alive = false; window.clearInterval(timer); };
   }, []);
 
   // Escape führt zurück – ein Wandgerät hat oft keine sichtbare Navigation.
@@ -192,93 +168,55 @@ export function Wall() {
     else void document.documentElement.requestFullscreen().catch(() => {});
   };
 
-  if (!snapshot) {
-    return (
-      <div className="wall wall-idle">
-        <span className="wall-headline">{t("common.loading")}</span>
-      </div>
-    );
-  }
+  if (!snapshot) return <div className="wall wall-idle"><span className="wall-headline">{t("common.loading")}</span></div>;
 
   const state = overallState(snapshot, t);
-  const tiles = [...snapshot.devices]
-    .filter((d) => d.enabled && ["wallbox", "water_heater", "battery"].includes(d.category))
-    .slice(0, 4);
+  const list = rows(snapshot, t);
+  const facts: { label: string; value: string; tone?: string }[] = [
+    { label: t("home.produced"), value: stats ? fmtKwh(stats.pv_kwh) : "–", tone: "pv" },
+    { label: t("home.consumed"), value: stats ? fmtKwh(stats.consumption_kwh) : "–" },
+    { label: t("stats.autarky"), value: stats ? fmtPct(stats.autarky_pct) : "–" },
+    { label: t("home.wasted"), value: stats ? fmtKwh(stats.wasted_kwh) : "–", tone: snapshot.waste_w > 150 ? "waste" : undefined },
+    ...(snapshot.price_ct != null
+      ? [{ label: t("home.price"), value: fmtCt(snapshot.price_ct), tone: snapshot.price_cheap ? "pv" : undefined }] : []),
+  ];
 
   return (
-    <div className={`wall tone-${state.tone} ${night ? "night" : ""}`}>
+    <div className={`wall tone-${state.tone} ${dim ? "dim" : ""} ${sceneNight(snapshot) ? "hm-night" : "hm-day"}`}>
       <header className="wall-head">
-        <div className="wall-head-main">
-          <span className="wall-headline">{state.headline}</span>
-          <span className="wall-sub">{state.sub}</span>
+        <div className="wall-say">
+          <h1 className="wall-headline">{state.headline}</h1>
+          <p className="wall-sub">{state.sub}</p>
         </div>
-        <div className="wall-head-side">
-          <span className="wall-clock num">{clock}</span>
-          <div className="wall-actions">
-            {!connected && <span className="wall-warn"><Icon name="warning" size={15} /> {t("dash.disconnected")}</span>}
-            <button className="wall-btn" onClick={toggleFullscreen} title={t("wall.fullscreen")}><Icon name="fullscreen" size={17} /></button>
-            <button className="wall-btn" onClick={() => navigate("/")} title={t("wall.exit")}><Icon name="close" size={17} /></button>
-          </div>
+        <div className="wall-time">
+          <span className="wall-clock num">{now.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })}</span>
+          <span className="wall-date">{now.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" })}</span>
         </div>
       </header>
 
-      <div className="wall-main">
-        {/* Links: die Kernaussage – steht der Netzpunkt auf null? */}
-        <div className="wall-col">
-          <BalanceMeter snapshot={snapshot} t={t} size="lg" />
-          <section className="wall-kpis">
-            <div className="wall-kpi">
-              <AnimatedValue className="wall-kpi-value" value={snapshot.pv_power} format={fmtW}
-                             style={{ color: "var(--c-pv)" }} />
-              <span className="wall-kpi-label">{t("dash.pv")}</span>
-            </div>
-            <div className="wall-kpi">
-              <AnimatedValue className="wall-kpi-value" value={snapshot.surplus} format={fmtW}
-                             style={{ color: snapshot.surplus > 100 ? "var(--c-pv)" : "var(--text-dim)" }} />
-              <span className="wall-kpi-label">{t("dash.surplus")}</span>
-            </div>
-            <div className="wall-kpi">
-              <AnimatedValue className="wall-kpi-value" value={snapshot.waste_w} format={fmtW}
-                             style={{ color: snapshot.waste_w > 100 ? "var(--c-waste)" : "var(--text-dim)" }} />
-              <span className="wall-kpi-label">{t("dash.wasted")}</span>
-            </div>
-            <div className="wall-kpi">
-              <span className="wall-kpi-value num"
-                    style={{ color: snapshot.battery ? "var(--c-battery)" : "var(--text-dim)" }}>
-                {snapshot.battery ? `${Math.round(snapshot.battery.soc)} %` : "–"}
-              </span>
-              <span className="wall-kpi-label">{t("dash.battery")}</span>
-            </div>
-            {/* Nur bei konfiguriertem dynamischem Tarif – sonst stünde hier
-                dauerhaft ein Strich und die Kachel wäre verschenkter Platz. */}
-            {snapshot.price_ct != null && (
-              <div className="wall-kpi">
-                <span className="wall-kpi-value num"
-                      style={{ color: snapshot.price_cheap ? "var(--c-pv)" : "var(--text-dim)" }}>
-                  {fmtCt(snapshot.price_ct)}
-                </span>
-                <span className="wall-kpi-label">
-                  {t("dash.price")}
-                  {snapshot.price_cheap != null &&
-                    ` · ${t(snapshot.price_cheap ? "dash.priceCheap" : "dash.priceNormal")}`}
-                </span>
-              </div>
-            )}
-          </section>
-        </div>
+      <main className="wall-main">
+        <div className="wall-stage"><HomeScene snapshot={snapshot} links={false} /></div>
+        <ul className={`wall-list ${list.length > 4 ? "dense" : ""}`}>
+          {list.map((r) => (
+            <li key={r.key} className={`wall-row tone-${r.tone} ${r.watts > 20 ? "on" : ""}`}>
+              <Icon name={r.icon} size={28} />
+              <div className="wall-row-text"><strong>{r.name}</strong><span>{r.text}</span></div>
+              <div className="wall-row-side"><AnimatedValue value={r.watts} format={fmtW} /><span className="num">{r.meta}</span></div>
+              {r.level != null && <span className="hd-bar"><span className="hd-fill" style={{ width: `${Math.max(0, Math.min(100, r.level))}%` }} /></span>}
+            </li>
+          ))}
+        </ul>
+      </main>
 
-        {/* Rechts: wohin die Energie geht */}
-        <div className="wall-col">
-          <div className="wall-panel flow">
-            <WallBars snapshot={snapshot} t={t} />
-          </div>
-          {tiles.length > 0 && (
-            <section className="wall-tiles">
-              {tiles.map((d) => <WallTile key={d.id} device={d} t={t} />)}
-            </section>
-          )}
+      <footer className="wall-foot">
+        <span className="wall-foot-title">{t("home.last24")}</span>
+        <dl>{facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd className={`num ${f.tone ? `t-${f.tone}` : ""}`}>{f.value}</dd></div>)}</dl>
+        <div className="wall-actions">
+          {!connected && <span className="wall-warn"><Icon name="warning" size={16} /> {t("dash.disconnected")}</span>}
+          <button type="button" className="wall-btn" onClick={toggleFullscreen} aria-label={t("wall.fullscreen")} title={t("wall.fullscreen")}><Icon name="fullscreen" size={18} /></button>
+          <button type="button" className="wall-btn" onClick={() => navigate("/")} aria-label={t("wall.exit")} title={t("wall.exit")}><Icon name="close" size={18} /></button>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }

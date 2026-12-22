@@ -681,6 +681,12 @@ export const en: DeepPartial<Dict> = {
     running: "Running",
   },
   home: {
+    devices: "Devices",
+    last24: "Last 24 hours",
+    produced: "Produced",
+    consumed: "Used",
+    carAuto: "Automatic",
+    warmEnough: "already warm enough",
     otherLoads: "More loads",
   },
 };

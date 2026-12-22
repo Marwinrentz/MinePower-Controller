@@ -27,7 +27,7 @@ import { useDeviceCommand } from "../lib/useCommand";
 import { useDevices } from "../lib/useDevices";
 import { useDraft } from "../lib/useDraft";
 import { useLive } from "../store/live";
-import { boostPlan, boostTooHot } from "./Dashboard";
+import { boostPlan, boostTooHot } from "../lib/deviceActions";
 
 /** Klimaanlage im Kühlbetrieb? (Betriebsart aus den Gerätedaten) */
 function isCooling(dev: SnapshotDevice): boolean {

@@ -570,6 +570,12 @@ export const de = {
     title: "Warmwasser",
   },
   home: {
+    devices: "Geräte",
+    last24: "Letzte 24 Stunden",
+    produced: "Erzeugt",
+    consumed: "Verbraucht",
+    carAuto: "Automatik",
+    warmEnough: "schon warm genug",
     otherLoads: "Weitere Lasten",
     actBoost: "Boost",
     actBoostOn: "Boost läuft",
