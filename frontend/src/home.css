@@ -26,19 +26,36 @@
 
 /* ------------------------------------------------------- Handy-Übersicht */
 .hm { gap: var(--s4); }
-/* Himmel hinter Aussage und Szene, läuft in den Seitengrund aus */
-.hm::before, .wall::before {
-  background: linear-gradient(var(--sky), transparent); content: ""; height: 560px; left: 0; pointer-events: none;
-  position: absolute; right: 0; top: 0; z-index: -1;
-}
 .main:has(> .hm) { isolation: isolate; position: relative; }
-.hm-day { --sky: #e2ebf3; } .hm-night { --sky: #d9dee8; }
-[data-theme="dark"] .hm-day { --sky: #1a222b; }
-[data-theme="dark"] .hm-night { --sky: #13171e; }
+.hm { --stage-h: min(108vw, 440px); }
+
+/* Himmel hinter der Szene. Nachts bleibt er bis unter das Haus dunkel und
+   läuft dann in den Seitengrund aus, im hellen wie im dunklen Design. */
+:root { --sky-day: #cbdeee; --sky-night: #131f3b; }
+[data-theme="dark"] { --sky-day: #1a222b; --sky-night: #111a30; }
+.sky { height: calc(var(--safe-top) + var(--stage-h) + 150px); left: 0; pointer-events: none; position: absolute; right: 0; top: 0; z-index: -1; }
+.sky i { inset: 0; position: absolute; transition: opacity 1400ms ease; }
+.sky-day { background: linear-gradient(var(--sky-day), transparent); }
+.sky-night {
+  --n: color-mix(in srgb, var(--sky-night) 82%, #3a5488); opacity: 0;
+  background: linear-gradient(var(--sky-night), var(--n) calc(100% - 165px), color-mix(in srgb, var(--n) 82%, transparent) calc(100% - 118px), color-mix(in srgb, var(--n) 42%, transparent) calc(100% - 62px), color-mix(in srgb, var(--n) 12%, transparent) calc(100% - 22px), transparent);
+}
+[data-theme="dark"] .sky-night { --n: #0f1728; }
+.sky.night .sky-night { opacity: 1; } .sky.night .sky-day { opacity: 0; }
+.stage, .wall { color: var(--text); }
+.hs-tag, .hs-tag-label { transition: color 1400ms ease; }
+.hs-night { opacity: 0; transition: opacity 1400ms ease; }
+.hs-night.in { opacity: 1; }
+.hs-moon { transform: translateY(10px); transition: transform 1800ms var(--ease-out); }
+.hs-night.in .hs-moon { transform: none; }
+/* Wand: Mond und Sterne unterhalb der Überschrift halten */
+.wall .hs-night.in .hs-moon { transform: translateY(8px); }
+.wall .hs-night .high { display: none; }
+.hm-night .vsw { background: color-mix(in srgb, var(--surface-3) 78%, transparent); }
 
 /* Statusleiste: Inhalt läuft weich unter Uhr und Akku aus */
 .hm::after { background: linear-gradient(var(--bg) 60%, transparent); content: ""; height: calc(var(--safe-top) * 1.35); left: 0; opacity: 0; pointer-events: none; position: fixed; right: 0; top: 0; transition: opacity 200ms; z-index: 19; }
-.hm.scrolled::after { opacity: 1; }
+.hm.gone::after { opacity: 1; }
 
 /* Ansicht: Haus oder Energiefluss */
 .vsw { align-self: center; background: color-mix(in srgb, var(--text-dim) 16%, transparent); border-radius: var(--r-full); display: grid; grid-template-columns: 1fr 1fr; max-width: 300px; padding: 3px; position: relative; width: 100%; }
@@ -69,7 +86,6 @@
 .stage-pane.flow.out { transform: scale(1.7); }
 .stage-pane.out * { animation-play-state: paused !important; }
 /* Beide Ansichten gleich hoch: der Schalter darunter bleibt beim Wechsel stehen */
-.stage { --stage-h: min(108vw, 440px); }
 .stage-pane.house .hs { align-items: center; display: flex; height: var(--stage-h); justify-content: center; }
 .stage-pane.house .hs-svg { flex-shrink: 0; width: min(100vw, 430px); }
 .stage-pane.flow { height: var(--stage-h); }
@@ -124,6 +140,12 @@ button.pflow-node { background: none; border: 0; color: inherit; cursor: pointer
 .hd-mark { background: var(--text-strong); border-radius: 1px; bottom: -3px; position: absolute; top: -3px; width: 2px; }
 .hd .segment { display: flex; flex-wrap: nowrap; margin-top: 14px; }
 .hd .segment button { flex: 1 1 auto; padding: 0 var(--s2); }
+/* Vier Betriebsarten nebeneinander: Symbol oben, Text darf umbrechen */
+.heat-control .segment { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.heat-control .segment button { flex-direction: column; font-size: 13px; gap: 3px; justify-content: flex-start; line-height: 1.15; min-height: 60px; padding: 8px 2px 6px; }
+.heat-control .segment-label { white-space: normal; }
+.heat-boost { margin-top: 8px; min-height: 46px; width: 100%; }
+.heat-boost.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
 .hm-today dl { display: grid; gap: 14px var(--s4); grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
 .hm-today dt { color: var(--text-dim); font-size: 13px; }
@@ -143,7 +165,8 @@ button.pflow-node { background: none; border: 0; color: inherit; cursor: pointer
   height: 100dvh; isolation: isolate; overflow: hidden; padding: calc(var(--u) * 2.4) calc(var(--u) * 3); position: relative;
   transition: filter 900ms ease;
 }
-.wall::before { height: 70%; }
+.wall .sky { height: 100%; }
+.wall .sky-night { background: linear-gradient(var(--sky-night), var(--bg) 92%); }
 .wall.dim { filter: brightness(0.55); }
 .wall.dim:hover { filter: none; }
 .wall-idle { place-items: center; }
@@ -211,7 +234,10 @@ button.pflow-node { background: none; border: 0; color: inherit; cursor: pointer
   .wall-foot { align-items: flex-start; flex-direction: column; gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hs-img, .hs-part, .hd-fill, .wall, .vsw-thumb, .stage-box, .stage-pane, .hm-bar { transition: none; }
+  .hs-img, .hs-part, .hs-night, .hs-moon, .sky i, .hs-tag, .hs-tag-label, .hd-fill, .wall, .vsw-thumb, .stage-box, .stage-pane, .hm-bar { transition: none; }
   .stage-pane.out { transform: none !important; }
   .hs-part.in { animation: none; }
 }
+
+/* Weggescrollte Bühne steht still */
+.gone .stage :is(.fl-run, .fa *) { animation-play-state: paused !important; }

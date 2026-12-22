@@ -4,7 +4,7 @@
  *  beim Loslassen öffnet sich das Ziel darunter. „Mehr" sitzt als runder
  *  Knopf daneben.
  */
-import { useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Icon, type IconName } from "./icons";
 
@@ -29,7 +29,10 @@ export function TabBar({ items, label, moreLabel, moreActive, moreOpen, onMore }
   const drag = useRef<{ id: number; x0: number; moved: boolean } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const current = activeIndex(items, location.pathname);
-  const shown = hover ?? current;
+  // Die Markierung springt mit dem Tipp um, nicht erst, wenn die Seite steht
+  const [tapped, setTapped] = useState<number | null>(null);
+  useEffect(() => { setTapped(null); }, [location.pathname]);
+  const shown = hover ?? tapped ?? current;
 
   const indexAt = (clientX: number): number => {
     const el = pill.current;
@@ -73,6 +76,7 @@ export function TabBar({ items, label, moreLabel, moreActive, moreOpen, onMore }
         {shown >= 0 && <span className="tab-indicator" aria-hidden="true" />}
         {items.map((n, i) => (
           <NavLink key={n.to} to={n.to} end={n.to === "/"} draggable={false}
+                   onClick={(e) => { if (!e.defaultPrevented && i !== current) setTapped(i); }}
                    className={() => `tab ${i === shown ? "active" : ""}`}
                    aria-current={i === current ? "page" : undefined}>
             <Icon name={n.icon} size={24} filled={i === shown} />

@@ -62,7 +62,7 @@ html.sheet-open { overflow: hidden; overscroll-behavior: none; }
 .msheet-root { inset: 0; position: fixed; z-index: 70; }
 .msheet-backdrop { animation: fade-in 260ms var(--ease-out) both; background: var(--scrim); inset: 0; position: absolute; }
 .msheet {
-  animation: msheet-in 560ms var(--spring) both;
+  animation: msheet-in 420ms var(--spring) both; will-change: transform;
   background: var(--surface); border-radius: var(--r-xl) var(--r-xl) 0 0; bottom: 0;
   /* Deckt beim Überschwingen der Feder den Spalt unter dem Blatt */
   box-shadow: 0 -10px 40px -12px rgba(0, 0, 0, 0.35), 0 60px 0 0 var(--surface);

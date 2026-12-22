@@ -66,3 +66,8 @@ export function deviceIcon(d: Pick<Device, "category" | "driver_id" | "config" |
   const k = configuredKind(d);
   return k ? HEAT_ICON[k] : fallback;
 }
+
+/** Betriebsarten der Wärmegeräte, in der Reihenfolge der Auswahl */
+export type HeatMode = "pv_only" | "pv_price" | "schedule" | "off";
+export const HEAT_MODES: HeatMode[] = ["pv_only", "pv_price", "schedule", "off"];
+export const HEAT_MODE_ICON = { pv_only: "sun", pv_price: "price", schedule: "clock", off: "power" } as const;

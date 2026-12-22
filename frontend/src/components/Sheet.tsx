@@ -21,10 +21,25 @@ const DISMISS_PX = 96;
 const DISMISS_SPEED = 0.6;
 
 let openSheets = 0;
+let paused: Animation[] = [];
+
+/** Endlos laufende Animationen der Seite (Stromfluss, Lüfter …) anhalten,
+ *  solange ein Blatt davor liegt: Sie malen sonst in jedem Bild neu, und das
+ *  Blatt ruckelt. Bewusst nicht per CSS-Klasse am <html> – die würde beim
+ *  Öffnen die Stile der ganzen Seite neu berechnen lassen. */
+function holdPage(hold: boolean) {
+  if (!hold) { paused.forEach((a) => { if (a.playState === "paused") a.play(); }); paused = []; return; }
+  if (paused.length || !document.getAnimations) return;
+  const page = document.getElementById("root");
+  paused = document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity
+    && page?.contains((a.effect as KeyframeEffect).target));
+  paused.forEach((a) => a.pause());
+}
 
 function lockScroll(lock: boolean) {
   openSheets = Math.max(0, openSheets + (lock ? 1 : -1));
   document.documentElement.classList.toggle("sheet-open", openSheets > 0);
+  holdPage(openSheets > 0);
 }
 
 export function Sheet({ open, onClose, title, children, footer, className = "", label }: {

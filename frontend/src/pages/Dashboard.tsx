@@ -19,7 +19,7 @@ import { confirmTouch } from "../components/Confirm";
 import { Icon } from "../components/icons";
 import { HomeDevices } from "../components/HomeDevices";
 import { BatteryControl, CarControl, HeatControl, batterySteerable } from "../components/DeviceControls";
-import { sceneNight } from "../components/HomeScene";
+import { Sky, sceneNight } from "../components/HomeScene";
 import { HomeStage, StageBar, ViewSwitch, useStageScroll, type StageView } from "../components/HomeStage";
 import { PowerFlow } from "../components/PowerFlow";
 import {
@@ -341,7 +341,8 @@ export function Dashboard() {
 
   if (isPhone) {
     return (
-      <div ref={phoneRoot} className={`page home hm ${sceneNight(snapshot) ? "hm-night" : "hm-day"}`}>
+      <div ref={phoneRoot} className={`page home hm ${sceneNight(snapshot) ? "hm-night" : ""}`}>
+        <Sky night={sceneNight(snapshot)} />
         <StageBar snapshot={snapshot} />
         <HomeStage snapshot={snapshot} view={view} onView={setView} />
         <div className="hm-sheet">

@@ -6,11 +6,20 @@ export type ThemeMode = "light" | "dark" | "system";
 function apply(mode: ThemeMode) {
   const dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  // Browser-/Statusleiste mitfärben (Safari, Chrome Android). Der
-  // Statusleisten-Stil der iOS-App gilt erst beim nächsten Start.
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0d1015" : "#f3f5f8");
-  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
-    ?.setAttribute("content", dark ? "black-translucent" : "default");
+  paintBar();
+}
+
+let barColor: string | null = null;
+
+/** Browserleiste (Safari, Chrome Android) mitfärben: Seitengrund oder, solange
+ *  die Übersicht oben steht, die Farbe ihres Himmels. */
+function paintBar() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColor ?? (dark ? "#0d1015" : "#f3f5f8"));
+}
+export function setBarColor(color: string | null) {
+  barColor = color;
+  paintBar();
 }
 
 type ThemeState = { mode: ThemeMode; setMode: (m: ThemeMode) => void };

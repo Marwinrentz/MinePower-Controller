@@ -37,9 +37,20 @@ function EChart({ option, height, loading = false }: { option: echarts.EChartsOp
   const { t, lang } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
+  const drawn = useRef("");
+  // Erst aufbauen, wenn das Diagramm in Sichtweite kommt: Der Aufbau kostet am
+  // Handy ein paar hundert Millisekunden und hielt sonst jeden Seitenwechsel auf.
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!ref.current || near) return;
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setNear(true); }, { rootMargin: "160px" });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [near]);
 
   useEffect(() => {
-    if (!ref.current) return;
+    if (!ref.current || !near) return;
+    drawn.current = "";
     chartRef.current = echarts.init(ref.current, "v5", { locale: lang === "en" ? "EN" : "DE" });
     const onResize = () => chartRef.current?.resize();
     window.addEventListener("resize", onResize);
@@ -48,11 +59,17 @@ function EChart({ option, height, loading = false }: { option: echarts.EChartsOp
       chartRef.current?.dispose();
       chartRef.current = null;
     };
-  }, [lang]);
+  }, [lang, near]);
 
+  // Die Seite rendert mit jeder Live-Meldung neu; gezeichnet wird nur, wenn
+  // sich am Diagramm wirklich etwas geändert hat.
   useEffect(() => {
-    if (option && chartRef.current) chartRef.current.setOption(option, { notMerge: true });
-  }, [option, lang]);
+    if (!option || !chartRef.current) return;
+    const key = JSON.stringify(option);
+    if (key === drawn.current) return;
+    drawn.current = key;
+    chartRef.current.setOption(option, { notMerge: true });
+  }, [option, lang, near]);
 
   return (
     <div className="chart-wrap" style={{ height }}>

@@ -115,6 +115,42 @@ function DayNight({ day, night, isNight, box }: { day: string; night: string; is
   );
 }
 
+const STARS: [number, number, number][] = [
+  [58, -6, 0.42], [71, 3, 0.3], [83, -9, 0.34], [90, 14, 0.28], [116, -8, 0.4], [124, 20, 0.34], [111, 28, 0.26],
+  [47, 20, 0.36], [36, 32, 0.28], [22, 24, 0.4], [14, 44, 0.3], [30, 50, 0.24], [142, 34, 0.32], [77, -14, 0.24],
+];
+
+/** Himmel hinter der Szene: Tag und Nacht blenden ineinander und laufen nach
+ *  unten in den Seitengrund (hell oder dunkel) aus. */
+export function Sky({ night }: { night: boolean }) {
+  return <div className={`sky ${night ? "night" : ""}`} aria-hidden="true"><i className="sky-day" /><i className="sky-night" /></div>;
+}
+
+/** Mond und Sterne hinter dem Dach, nur nachts. */
+function NightSky({ show }: { show: boolean }) {
+  return (
+    <g className={`hs-night ${show ? "in" : ""}`} aria-hidden="true">
+      <defs>
+        <radialGradient id="hs-moon" cx="38%" cy="34%" r="75%">
+          <stop offset="0" stopColor="#fffdf3" /><stop offset="0.6" stopColor="#f1ead2" /><stop offset="1" stopColor="#c9c3b2" />
+        </radialGradient>
+        <radialGradient id="hs-halo">
+          <stop offset="0.25" stopColor="#dfe8ff" stopOpacity="0.34" /><stop offset="1" stopColor="#dfe8ff" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {STARS.map(([x, y, r]) => <circle key={`${x},${y}`} className={y < 1 ? "high" : undefined} cx={x} cy={y} r={r} fill="#eaf0ff" opacity={0.35 + r} />)}
+      <g className="hs-moon">
+        <circle cx="101" cy="5" r="21" fill="url(#hs-halo)" />
+        <circle cx="101" cy="5" r="7.4" fill="url(#hs-moon)" />
+        <g fill="#b9b3a0" opacity="0.42">
+          <circle cx="98.4" cy="3" r="1.5" /><circle cx="103.6" cy="7" r="1.9" /><circle cx="102.6" cy="1.2" r="0.8" />
+          <circle cx="98.8" cy="8.4" r="0.9" /><circle cx="105.6" cy="3.4" r="0.6" />
+        </g>
+      </g>
+    </g>
+  );
+}
+
 function Tag({ pos, icon, label, watts, tone, sub, link }: {
   pos: string; icon: IconName; label: string; watts: number; tone: string; sub?: string; link?: string;
 }) {
@@ -158,6 +194,7 @@ export function HomeScene({ snapshot, className = "", links = true, onHouse }: {
   return (
     <div className={`hs ${night ? "night" : "day"} ${className}`}>
       <svg className="hs-svg" viewBox="5 7 151 119" role="img" aria-label={`${t("flow.title")}: ${summary}`}>
+        <NightSky show={night} />
         <DayNight day={baseDay} night={baseNight} isNight={night} box={[0, 0, H.vw, H.vh]} />
         {/* Ruhende Leitungen zuerst, aktive darüber */}
         {[...flows].sort((a, b) => Number(a.dir !== "none") - Number(b.dir !== "none")).map((f) => (
