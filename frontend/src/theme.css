@@ -150,10 +150,10 @@
   --c-grid-import: #f87171;
   --c-grid-export: #60a5fa;
   --c-battery: #fbbf24;
-  --c-car: #22d3ee;
+  --c-car: #4fb3c4;
   --c-water: #a78bfa;
   --c-heatpump: #f472b6;
-  --c-climate: #38bdf8;
+  --c-climate: #6ba6cf;
   --c-house: #94a3b8;
   --c-waste: #fb923c;
   --ok: #34d399;
@@ -271,7 +271,7 @@ body { font-variant-numeric: tabular-nums; }
 }
 .tabbar-pill, .tab-more {
   -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
   border: 1px solid color-mix(in srgb, #ffffff 55%, var(--line));
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
   pointer-events: auto;
@@ -294,7 +294,7 @@ body { font-variant-numeric: tabular-nums; }
 }
 .tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab.active { color: var(--accent); }
-.tab-more { border-radius: 999px; flex: 0 0 64px; min-height: 64px; padding: 0; }
+.tab-more { background: color-mix(in srgb, var(--surface) 95%, transparent); border: 1px solid color-mix(in srgb, #ffffff 55%, var(--line)); border-radius: 999px; flex: 0 0 64px; min-height: 64px; padding: 0; }
 .tab-more span { font-size: 10px; }
 .tab-more.active { background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface)); }
 [data-theme="dark"] .tabbar-pill, [data-theme="dark"] .tab-more {
@@ -1496,6 +1496,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .fl.on .fl-base { stroke: var(--fc); stroke-opacity: 0.38; stroke-width: var(--fw); }
 .fl-run { animation: fl-run var(--fd) linear infinite; stroke-dashoffset: var(--o); stroke: var(--fc); stroke-width: var(--fw); }
 .fl path.fl-run { stroke-linecap: butt; stroke-opacity: 0.3; }
-.fl path.fl-run.head { stroke: color-mix(in srgb, var(--fc) 45%, #fff); stroke-linecap: round; stroke-opacity: 0.9; }
+.fl path.fl-run.head { stroke: color-mix(in srgb, var(--fc) 75%, #fff); stroke-linecap: round; stroke-opacity: 0.85; }
 @keyframes fl-run { from { stroke-dashoffset: var(--o); } to { stroke-dashoffset: var(--e); } }
 @media (prefers-reduced-motion: reduce) { .fl-run { animation: none !important; } }

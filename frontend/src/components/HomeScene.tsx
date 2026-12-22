@@ -43,7 +43,7 @@ const CUTS = H.cuts as unknown as Record<Part, number[]>;
 const iso = ([x, y, z]: P3): [number, number] => [H.cx + (x - y) * 0.866, H.cy + (x + y) * 0.5 - z];
 
 /** Leitungszug durch 3D-Punkte mit weich gerundeten Ecken; dazu die Länge. */
-function route(points: P3[], r = 2.4): { d: string; len: number; end: [number, number] } {
+function route(points: P3[], r = 2.4): { d: string; len: number } {
   const p = points.map(iso);
   const f = (v: number[]) => `${v[0].toFixed(2)} ${v[1].toFixed(2)}`;
   let d = `M ${f(p[0])}`, len = 0;
@@ -57,7 +57,7 @@ function route(points: P3[], r = 2.4): { d: string; len: number; end: [number, n
     d += ` L ${f([b[0] + ((a[0] - b[0]) * k) / ab, b[1] + ((a[1] - b[1]) * k) / ab])}`
       + ` Q ${f(b)} ${f([b[0] + ((c[0] - b[0]) * k) / bc, b[1] + ((c[1] - b[1]) * k) / bc])}`;
   }
-  return { d, len, end: p[p.length - 1] };
+  return { d, len };
 }
 
 /* Leitungen laufen am Boden in verschachtelten Bahnen, damit sich nie zwei
@@ -167,15 +167,6 @@ export function HomeScene({ snapshot, className = "", links = true }: { snapshot
             {parts.has(p) && <DayNight day={IMG[p][0]} night={IMG[p][1]} isNight={night} box={CUTS[p]} />}
           </g>
         ))}
-        {flows.filter((f) => f.dir !== "none" && f.key !== "pv" && f.key !== "grid").map((f) => {
-          const [x, y] = ROUTES[f.key].end;
-          return (
-            <g key={f.key} className="hs-node" style={{ color: `var(--c-${f.tone})` }}>
-              <circle className="hs-ping" cx={x} cy={y} r={1.1} />
-              <circle cx={x} cy={y} r={0.95} fill="currentColor" stroke="#fff" strokeWidth={0.35} />
-            </g>
-          );
-        })}
       </svg>
       <Tag pos="tl" icon="sun" label={t("flow.pv")} watts={pv} tone="pv" />
       <Tag pos="tr" icon="grid" label={t("flow.grid")} watts={Math.abs(grid)} link={links ? "/tarif" : undefined}

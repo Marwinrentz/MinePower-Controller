@@ -9,8 +9,6 @@
 .hs-part { opacity: 0; transition: opacity 700ms var(--ease-out); }
 .hs-part.in { animation: hs-in 700ms var(--ease-out) both; opacity: 1; }
 @keyframes hs-in { from { opacity: 0; } }
-.hs-ping { animation: hs-ping 2.6s ease-out infinite; fill: none; stroke: currentColor; stroke-width: 0.5; transform-box: fill-box; transform-origin: center; }
-@keyframes hs-ping { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
 
 .hs-tag { color: var(--text-strong); display: flex; flex-direction: column; line-height: 1.2; position: absolute; text-decoration: none; }
 .hs-tag.tl { left: 0; top: 0; }
@@ -34,9 +32,9 @@
   position: absolute; right: 0; top: 0; z-index: -1;
 }
 .main:has(> .hm) { isolation: isolate; position: relative; }
-.hm-day { --sky: #cfe3f7; } .hm-night { --sky: #c3cde2; }
-[data-theme="dark"] .hm-day { --sky: #1d3247; }
-[data-theme="dark"] .hm-night { --sky: #151d33; }
+.hm-day { --sky: #e2ebf3; } .hm-night { --sky: #d9dee8; }
+[data-theme="dark"] .hm-day { --sky: #1a222b; }
+[data-theme="dark"] .hm-night { --sky: #13171e; }
 .hm-head { align-items: flex-start; display: flex; gap: var(--s3); justify-content: space-between; padding-top: var(--s2); }
 .hm-head > div { min-width: 0; }
 .hm .hero-title { font-size: 26px; line-height: 1.15; margin: 0; text-wrap: balance; }
@@ -48,32 +46,33 @@
 .hm .hm-pause { border-radius: 50%; flex-shrink: 0; height: 48px; min-height: 48px; padding: 0; width: 48px; }
 .hm .hs { margin-top: var(--s1); padding: 26px 0 22px; }
 
-.hd-section h2, .hm-today h2 { font-size: var(--text-lg); margin: 0 0 var(--s2); }
-.hd-list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); list-style: none; margin: 0; overflow: hidden; padding: 0; }
-.hd { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; }
-.hd + .hd { border-top: 1px solid var(--line); }
-.hd-top { align-items: center; color: inherit; display: grid; gap: 10px; grid-template-columns: 74px minmax(0, 1fr) auto 16px; text-decoration: none; }
-.hd-top > svg { color: var(--text-dim); }
-.hd-art .fa { filter: none; }
-.hd-text, .hd-side { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.hd-title { color: var(--text-strong); font-size: 16px; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hd-status { color: var(--text-dim); display: -webkit-box; font-size: var(--text-sm); line-height: 1.3; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.hd-section h2, .hm-today h2 { font-size: var(--text-lg); margin: 0 0 var(--s3); }
+.hd-list { display: flex; flex-direction: column; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.hd { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
+.hd-head { align-items: center; display: flex; gap: 12px; }
+.hd-link { align-items: center; color: inherit; display: flex; flex: 1; gap: 12px; min-width: 0; text-decoration: none; }
+.hd-icon { align-items: center; background: var(--surface-3); border-radius: 12px; color: var(--text-dim); display: flex; flex-shrink: 0; height: 42px; justify-content: center; transition: color 400ms; width: 42px; }
+.hd.on .hd-icon { color: var(--tc); }
+.hd-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.hd-title { color: var(--text-strong); font-size: 16px; font-weight: 640; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hd-status { color: var(--text-dim); font-size: 14px; line-height: 1.35; text-wrap: pretty; }
 .hd-status.tone-warn { color: var(--warn); } .hd-status.tone-err { color: var(--err); }
-.hd-side { align-items: flex-end; }
-.hd-value { color: var(--text-dim); font-size: 17px; font-weight: 640; white-space: nowrap; }
+.hd-head .btn { border-radius: var(--r-full); flex-shrink: 0; font-size: 14px; min-width: 84px; padding: 0 14px; }
+/* Ruhiger als auf der Geräteseite: getönt statt vollflächig grün */
+.hd-head .btn.primary { background: var(--accent-soft); border-color: transparent; box-shadow: none; color: var(--accent); }
+.hd-figures { align-items: baseline; display: flex; gap: 12px; justify-content: space-between; margin-top: 14px; }
+.hd-value { color: var(--text-dim); font-size: 22px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; }
 .hd.on .hd-value { color: var(--text-strong); }
-.hd-meta { color: var(--text-dim); font-size: var(--text-sm); }
-.hd.offline .hd-art { filter: grayscale(1); opacity: 0.5; }
+.hd-level { align-items: baseline; color: var(--text-dim); display: flex; font-size: 14px; gap: 10px; white-space: nowrap; }
+.hd-level strong { color: var(--text-strong); font-size: 17px; font-weight: 640; }
+.hd.offline .hd-figures { opacity: 0.5; }
 .hd-bar { background: var(--surface-3); border-radius: var(--r-full); display: block; height: 6px; position: relative; }
-.hd-fill { background: var(--tc); border-radius: inherit; display: block; height: 100%; opacity: 0.6; transition: width 800ms var(--ease-out), opacity 400ms; }
+.hd > .hd-bar { margin-top: 10px; }
+.hd-fill { background: var(--tc); border-radius: inherit; display: block; height: 100%; opacity: 0.55; transition: width 800ms var(--ease-out), opacity 400ms; }
 .on > .hd-bar .hd-fill { opacity: 1; }
 .hd-mark { background: var(--text-strong); border-radius: 1px; bottom: -3px; position: absolute; top: -3px; width: 2px; }
-.hd-actions .btn small { color: inherit; font-size: 13px; font-weight: 500; opacity: 0.85; }
-/* In der Liste ruhiger als auf der Geräteseite: getönt statt vollflächig grün */
-.hd-actions .btn.primary { background: color-mix(in srgb, var(--accent) 15%, transparent); border-color: transparent; box-shadow: none; color: var(--text-strong); }
-.hd-actions .btn.primary svg { color: var(--accent); }
-.hd-actions .segment { width: 100%; }
-.hd-actions .segment button { flex: 1 1 auto; }
+.hd .segment { display: flex; flex-wrap: nowrap; margin-top: 14px; }
+.hd .segment button { flex: 1 1 auto; padding: 0 var(--s2); }
 
 .hm-today dl { display: grid; gap: 14px var(--s4); grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
 .hm-today dt { color: var(--text-dim); font-size: 13px; }
@@ -143,5 +142,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .hs-img, .hs-part, .hd-fill, .wall { transition: none; }
-  .hs-part.in, .hs-ping { animation: none; }
+  .hs-part.in { animation: none; }
 }

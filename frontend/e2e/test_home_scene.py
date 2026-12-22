@@ -18,7 +18,7 @@ def test_device_list_has_every_device_and_no_overflow(phone):
     assert page.locator(".hd").count() == 5
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     # Statustexte und Knöpfe laufen nicht aus ihrer Karte
-    assert page.evaluate("""[...document.querySelectorAll('.hd .btn, .hd .segment, .hd-side')]
+    assert page.evaluate("""[...document.querySelectorAll('.hd .btn, .hd .segment, .hd-head, .hd-figures')]
       .every(e => e.scrollWidth <= e.clientWidth + 1)""")
 
 

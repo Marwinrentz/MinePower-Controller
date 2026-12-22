@@ -7,12 +7,14 @@ und nach einem Update als Hinweisfenster.
 ## 3.8.0 (unveröffentlicht)
 
 ### Neu
-- Handy-Übersicht neu aufgebaut: Haus mit allen eingerichteten Geräten als 3D-Szene, Stromfluss live darin, Wechsel zwischen Tag und Nacht. Darunter eine Geräteliste mit Zustand, Leistung, Füllstand und den wichtigsten Knöpfen
+- Handy-Übersicht neu aufgebaut: Haus mit allen eingerichteten Geräten als 3D-Szene, Stromfluss live darin, Wechsel zwischen Tag und Nacht. Darunter je Gerät eine Karte mit Zustand, Leistung, Füllstand, Ziel und dem wichtigsten Knopf
 - Wand-Ansicht komplett neu: Aussage und Uhrzeit, Hausszene, Geräteliste und Tageswerte, passend für jede Bildschirmgröße
 
 ### Geändert
 - Alle 3D-Modelle überarbeitet, das Auto und die Garage neu modelliert
 - Stromfluss als weicher Lichtimpuls statt laufender Punkte
+- Neue Symbole in der Tab-Leiste am Handy, gefüllt für den gewählten Bereich
+- Farben für Auto und Klima im dunklen Design weniger grell
 
 ### Behoben
 - Boost von Hand läuft jetzt auch, wenn die Steuerung des Warmwassers auf „Aus“ steht. Danach bleibt das Gerät wieder aus; Ausschalten beendet einen laufenden Boost weiterhin

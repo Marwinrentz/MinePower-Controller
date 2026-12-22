@@ -6,9 +6,9 @@
  */
 import { useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Icon, type IconName } from "./icons";
+import { Glyph, type GlyphName } from "./Glyph";
 
-export type TabItem = { to: string; icon: IconName; label: string };
+export type TabItem = { to: string; icon: GlyphName; label: string };
 
 function activeIndex(items: TabItem[], path: string): number {
   // Längster passender Pfad gewinnt; "/" nur exakt
@@ -75,14 +75,14 @@ export function TabBar({ items, label, moreLabel, moreActive, moreOpen, onMore }
           <NavLink key={n.to} to={n.to} end={n.to === "/"} draggable={false}
                    className={() => `tab ${i === shown ? "active" : ""}`}
                    aria-current={i === current ? "page" : undefined}>
-            <Icon name={n.icon} size={22} />
+            <Glyph name={n.icon} filled={i === shown} />
             <span>{n.label}</span>
           </NavLink>
         ))}
       </div>
       <button type="button" className={`tab tab-more ${moreActive ? "active" : ""}`} aria-expanded={moreOpen}
               aria-label={moreLabel} onClick={onMore}>
-        <Icon name="more" size={22} />
+        <Glyph name="more" />
         <span>{moreLabel}</span>
       </button>
     </nav>
