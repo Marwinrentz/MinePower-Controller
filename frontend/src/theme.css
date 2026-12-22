@@ -1433,7 +1433,8 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .sa-boxsoc { transition: width var(--t-slow); }
 [data-theme="dark"] .sa { filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5)); }
 @media (prefers-reduced-motion: reduce) {
-  .sa-fan.spin, .sa-bubble, .sa-air, }
+  .sa-fan.spin, .sa-bubble, .sa-air, .sa-cell.edge, .sa-batfill.edge, .sa-tint, .sa-rod-glow, .sa-surface { animation: none !important; }
+}
 .sa-socstrip { filter: drop-shadow(0 0 1px currentColor); }
 .sa-socstrip.on { animation: sa-soft 2.4s ease-in-out infinite; }
 @keyframes sa-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
