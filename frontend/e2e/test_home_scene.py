@@ -37,8 +37,65 @@ def test_wall_fits_one_screen_with_five_devices(phone):
 def test_boost_can_be_started_while_control_is_off(phone):
     ph = phone(scenario="water_off")
     page = ph.open("/")
-    btn = page.locator(".quick-water .btn").first
+    btn = page.locator(".quick-water .segment button", has_text="Boost")
     btn.wait_for(state="visible")
     assert btn.is_enabled()
+    # „Aus“ ist markiert, „Automatik“ schaltet die Steuerung wieder ein
+    assert page.locator(".quick-water .segment button", has_text="Aus").get_attribute("aria-checked") == "true"
+    ph.tap(page.locator(".quick-water .segment button", has_text="Automatik"))
+    page.wait_for_timeout(300)
+    assert ph.actions()[-1][2]["action"] == "auto"
     page.goto(page.url.rstrip("/") + "/warmwasser", wait_until="networkidle")
     assert page.locator(".btn", has_text="Boost starten").first.is_enabled()
+
+
+def test_every_device_has_controls(phone):
+    ph = phone(scenario="all_devices")
+    page = ph.open("/")
+    page.locator(".hd").first.wait_for(state="visible")
+    assert page.locator(".hd .segment").count() == 5
+    ph.tap(page.locator(".quick-water .segment button", has_text="Aus").first)
+    page.wait_for_timeout(300)
+    assert ph.actions()[-1][2] == {"action": "set_mode", "value": "off"}
+    ph.tap(page.locator(".quick-battery .segment button", has_text="Halten"))
+    ph.tap(page.locator(".msheet .mbtn.primary"))
+    page.wait_for_timeout(400)
+    assert ph.actions()[-1][1].endswith("battery/manual")
+    assert ph.actions()[-1][2] == {"action": "no_discharge", "minutes": 60}
+
+
+def test_house_is_default_and_switches_to_flow_and_back(phone):
+    ph = phone(scenario="all_devices", reduced=False)
+    page = ph.open("/")
+    house, flow = page.locator(".stage-pane.house"), page.locator(".stage-pane.flow")
+    house.wait_for(state="visible")
+    assert flow.count() == 0
+    ph.tap(page.locator(".hs-tap"))
+    page.wait_for_timeout(1000)
+    assert flow.is_visible() and not house.is_visible()
+    ph.tap(page.locator(".pflow-node.tone-house"))
+    page.wait_for_timeout(1000)
+    assert house.is_visible() and not flow.is_visible()
+    ph.tap(page.locator(".vsw button").nth(1))
+    page.wait_for_timeout(1000)
+    assert flow.is_visible()
+
+
+def test_stage_leaves_on_scroll_and_bar_appears(phone):
+    page = phone(scenario="all_devices", reduced=False).open("/")
+    bar = page.locator(".hm-bar")
+    assert not bar.is_visible()
+    page.evaluate("window.scrollTo(0, 800)")
+    page.wait_for_timeout(600)
+    assert bar.is_visible() and not page.locator(".stage").is_visible()
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(600)
+    assert not bar.is_visible() and page.locator(".stage").is_visible()
+
+
+def test_wall_shows_grid_balance(phone):
+    ph = phone(scenario="all_devices")
+    ph.page.set_viewport_size({"width": 1280, "height": 800})
+    page = ph.open("/wall")
+    page.locator(".nb-pin").wait_for(state="visible")
+    assert "Netz" in (page.locator(".nb").get_attribute("aria-label") or "")

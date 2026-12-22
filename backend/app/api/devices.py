@@ -320,15 +320,17 @@ async def device_action(
             await loop.save_runtime()
         elif action == "set_mode":
             _check_mode(body.value, WATER_MODES)
-            dev.controller.s.mode = str(body.value)
-            if dev.controller.s.mode == "off" and dev.controller.boost:
-                # Ausschalten beendet auch einen laufenden Boost
-                dev.controller.boost_while_off = False
-            await _persist_mode(device_id, str(body.value))
-            # Auch im Speicher des Loops nachziehen: Sonst unterscheidet sich
-            # der Fingerabdruck beim nächsten Reload, und das Gerät würde neu
-            # aufgebaut (Verbindung und Reglerzustand weg).
-            dev.settings["mode"] = str(body.value)
+            await _set_water_mode(dev, device_id, str(body.value))
+        elif action == "auto":
+            # Zurück zur Automatik: Boost beenden und, falls ausgeschaltet,
+            # die Betriebsart von vor dem Ausschalten wiederherstellen.
+            dev.controller.boost = False
+            await loop.save_runtime()
+            if dev.controller.s.mode == "off":
+                before = str(dev.settings.get("mode_before_off") or "pv_only")
+                if before == "off" or before not in WATER_MODES:
+                    before = "pv_only"
+                await _set_water_mode(dev, device_id, before)
         else:
             raise HTTPException(422, f"Unbekannte Aktion: {action}")
     elif isinstance(dev.driver, BatteryDriver) and action == "battery_mode":
@@ -513,13 +515,29 @@ async def _set_charge_limit(dev, device_id: int, value) -> None:
             await session.commit()
 
 
-async def _persist_mode(device_id: int, mode: str) -> None:
+async def _set_water_mode(dev, device_id: int, mode: str) -> None:
+    """Betriebsart setzen und speichern. Beim Ausschalten wird die bisherige
+    gemerkt, damit 'Automatik' später genau dorthin zurückführt."""
+    before = dev.controller.s.mode
+    extra = {"mode_before_off": before} if mode == "off" and before != "off" else {}
+    dev.controller.s.mode = mode
+    if mode == "off" and dev.controller.boost:
+        # Ausschalten beendet auch einen laufenden Boost
+        dev.controller.boost_while_off = False
+    await _persist_mode(device_id, mode, extra)
+    # Auch im Speicher des Loops nachziehen: Sonst unterscheidet sich der
+    # Fingerabdruck beim nächsten Reload, und das Gerät würde neu aufgebaut
+    # (Verbindung und Reglerzustand weg).
+    dev.settings.update({"mode": mode, **extra})
+
+
+async def _persist_mode(device_id: int, mode: str, extra: dict | None = None) -> None:
     from ..db import async_session
 
     async with async_session() as session:
         device = await session.get(Device, device_id)
         if device:
-            device.settings = {**(device.settings or {}), "mode": mode}
+            device.settings = {**(device.settings or {}), "mode": mode, **(extra or {})}
             await session.commit()
 
 

@@ -129,7 +129,9 @@ function Tag({ pos, icon, label, watts, tone, sub, link }: {
   return link ? <Link to={link} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
 }
 
-export function HomeScene({ snapshot, className = "", links = true }: { snapshot: Snapshot; className?: string; links?: boolean }) {
+export function HomeScene({ snapshot, className = "", links = true, onHouse }: {
+  snapshot: Snapshot; className?: string; links?: boolean; onHouse?: () => void;
+}) {
   const { t } = useI18n();
   const night = sceneNight(snapshot);
   const list = slots(snapshot);
@@ -168,6 +170,7 @@ export function HomeScene({ snapshot, className = "", links = true }: { snapshot
           </g>
         ))}
       </svg>
+      {onHouse && <button type="button" className="hs-tap" aria-label={t("home.showFlow")} onClick={onHouse} />}
       <Tag pos="tl" icon="sun" label={t("flow.pv")} watts={pv} tone="pv" />
       <Tag pos="tr" icon="grid" label={t("flow.grid")} watts={Math.abs(grid)} link={links ? "/tarif" : undefined}
            tone={grid < -20 ? "grid-export" : "grid-import"}

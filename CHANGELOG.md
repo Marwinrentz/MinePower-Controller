@@ -7,13 +7,15 @@ und nach einem Update als Hinweisfenster.
 ## 3.8.0 (unveröffentlicht)
 
 ### Neu
-- Handy-Übersicht neu aufgebaut: Haus mit allen eingerichteten Geräten als 3D-Szene, Stromfluss live darin, Wechsel zwischen Tag und Nacht. Darunter je Gerät eine Karte mit Zustand, Leistung, Füllstand, Ziel und dem wichtigsten Knopf
-- Wand-Ansicht komplett neu: Aussage und Uhrzeit, Hausszene, Geräteliste und Tageswerte, passend für jede Bildschirmgröße
+- Handy-Übersicht neu aufgebaut: Haus mit allen eingerichteten Geräten als 3D-Szene, Stromfluss live darin, Wechsel zwischen Tag und Nacht. Darunter je Gerät eine Karte mit Zustand, Leistung, Füllstand, Ziel und Bedienung
+- Handy-Übersicht: Wechsel zwischen Haus und Energiefluss per Schalter, Tipp aufs Haus oder Wischen. Beim Scrollen zieht das Haus unter die gewölbte Kante der Geräteliste, oben erscheint eine schmale Leiste mit den Live-Werten
+- Warmwasser, Wärmepumpe, Klima und Batterie lassen sich auf der Übersicht steuern wie das Auto: Automatik, Boost, Aus bzw. Automatik, Laden, Halten. „Automatik“ stellt die Betriebsart von vor dem Ausschalten wieder her
+- Wand-Ansicht komplett neu: Aussage und Uhrzeit, Hausszene, Geräteliste, Netz-Waage und Tageswerte, passend für jede Bildschirmgröße
 
 ### Geändert
 - Alle 3D-Modelle überarbeitet, das Auto und die Garage neu modelliert
 - Stromfluss als weicher Lichtimpuls statt laufender Punkte
-- Neue Symbole in der Tab-Leiste am Handy, gefüllt für den gewählten Bereich
+- Neue, einheitliche Symbole in der ganzen App (Handy und Desktop), gefüllt für den gewählten Bereich
 - Farben für Auto und Klima im dunklen Design weniger grell
 
 ### Behoben

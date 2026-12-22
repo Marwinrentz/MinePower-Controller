@@ -175,7 +175,7 @@ export function consumers(t: T, snapshot: Snapshot): Consumer[] {
   return shown;
 }
 
-export function PowerFlow({ snapshot }: { snapshot: Snapshot }) {
+export function PowerFlow({ snapshot, onHouse }: { snapshot: Snapshot; onHouse?: () => void }) {
   const { t } = useI18n();
   const grid = snapshot.grid_power ?? 0;
   const bat = snapshot.battery?.power ?? 0;
@@ -224,8 +224,16 @@ export function PowerFlow({ snapshot }: { snapshot: Snapshot }) {
   });
   const nodes = [...fixed, ...bottom];
 
+  const houseStyle = { left: pct(POS.house[0], VW), top: pct(POS.house[1] - (HOUSE_W * RATIO) / 2, VH), width: pct(HOUSE_W, VW) };
+  const house = (
+    <>
+      <span className="pflow-art"><HouseArt /></span>
+      <Label value={fmtW(snapshot.house_power)} sub={t("flow.house")} />
+    </>
+  );
+
   return (
-    <div className={`pflow ${slots.w < ART_W ? "dense" : ""}`} role="img" aria-label={describe(t, snapshot, nodes)}>
+    <div className={`pflow ${slots.w < ART_W ? "dense" : ""}`} role={onHouse ? "group" : "img"} aria-label={describe(t, snapshot, nodes)}>
       <svg className="pflow-lines" viewBox={`0 0 ${VW} ${VH}`} aria-hidden="true">
         {nodes.map((n) => (
           <g key={n.key} className={`pflow-wire ${n.absent ? "absent" : ""}`}>
@@ -236,10 +244,9 @@ export function PowerFlow({ snapshot }: { snapshot: Snapshot }) {
 
       {nodes.map((n) => <FlowNode key={n.key} n={n} />)}
 
-      <div className="pflow-node tone-house" style={{ left: pct(POS.house[0], VW), top: pct(POS.house[1] - (HOUSE_W * RATIO) / 2, VH), width: pct(HOUSE_W, VW) }}>
-        <span className="pflow-art"><HouseArt /></span>
-        <Label value={fmtW(snapshot.house_power)} sub={t("flow.house")} />
-      </div>
+      {onHouse
+        ? <button type="button" className="pflow-node tone-house" style={houseStyle} aria-label={t("home.showHouse")} onClick={onHouse}>{house}</button>
+        : <div className="pflow-node tone-house" style={houseStyle}>{house}</div>}
     </div>
   );
 }

@@ -11,6 +11,7 @@
  */
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { BalanceMeter } from "../components/BalanceMeter";
 import { HomeScene, sceneNight } from "../components/HomeScene";
 import { Icon, type IconName } from "../components/icons";
 import { AnimatedValue } from "../components/ui";
@@ -195,11 +196,14 @@ export function Wall() {
       </header>
 
       <main className="wall-main">
-        <div className="wall-stage"><HomeScene snapshot={snapshot} links={false} /></div>
+        <div className="wall-left">
+          <div className="wall-stage"><HomeScene snapshot={snapshot} links={false} /></div>
+          <BalanceMeter snapshot={snapshot} />
+        </div>
         <ul className={`wall-list ${list.length > 4 ? "dense" : ""}`}>
           {list.map((r) => (
             <li key={r.key} className={`wall-row tone-${r.tone} ${r.watts > 20 ? "on" : ""}`}>
-              <Icon name={r.icon} size={28} />
+              <Icon name={r.icon} size={28} filled />
               <div className="wall-row-text"><strong>{r.name}</strong><span>{r.text}</span></div>
               <div className="wall-row-side"><AnimatedValue value={r.watts} format={fmtW} /><span className="num">{r.meta}</span></div>
               {r.level != null && <span className="hd-bar"><span className="hd-fill" style={{ width: `${Math.max(0, Math.min(100, r.level))}%` }} /></span>}

@@ -732,3 +732,33 @@ def test_schedule_uses_local_time_not_container_utc(monkeypatch):
     assert any_window_active(win)            # 18:00 UTC = 20:00 Berlin
     assert clock.local_now().hour == 20
     assert not any_window_active([{**win[0], "start_time": "06:00", "end_time": "08:00"}])
+
+
+async def test_water_auto_restores_mode_from_before_off(monkeypatch):
+    """'Automatik' nach 'Aus' führt zur vorher eingestellten Betriebsart zurück
+    (nicht pauschal zu 'Nur Sonne') und beendet einen laufenden Boost."""
+    from app.api.devices import device_action
+    from app.core import runtime
+    from app.schemas import DeviceActionRequest
+
+    loop = await site(car_mode="pv_only")
+    monkeypatch.setattr(runtime, "get_loop", lambda: loop)
+    wh = dev(loop, "water_heater")
+
+    class U:
+        id = None
+        role = "admin"
+
+    async def do(action, value=None):
+        await device_action(wh.id, DeviceActionRequest(action=action, value=value), user=U())
+
+    await do("set_mode", "pv_price")
+    await do("set_mode", "off")
+    await do("set_mode", "off")               # doppelt gedrückt: Merker bleibt
+    assert wh.controller.s.mode == "off"
+    await do("boost")
+    assert wh.controller.boost is True
+    await do("auto")
+    assert wh.controller.boost is False
+    assert wh.controller.s.mode == "pv_price"
+    assert wh.settings["mode"] == "pv_price"

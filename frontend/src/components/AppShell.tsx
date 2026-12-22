@@ -25,17 +25,16 @@ import { Icon, type IconName } from "./icons";
 import { ConfirmHost } from "./Confirm";
 import { Logo } from "./Logo";
 import { Sheet } from "./Sheet";
-import type { GlyphName } from "./Glyph";
 import { TabBar } from "./TabBar";
 import { UpdatePopup } from "./UpdatePopup";
 
-type NavItem = { to: string; icon: IconName; key: string; /** gesetzt = steht in der Tab-Leiste */ tab?: GlyphName };
+type NavItem = { to: string; icon: IconName; key: string; /** gesetzt = steht in der Tab-Leiste */ tab?: boolean };
 
 const NAV: NavItem[] = [
-  { to: "/", icon: "dashboard", key: "dashboard", tab: "home" },
-  { to: "/auto", icon: "car", key: "vehicle", tab: "car" },
-  { to: "/warmwasser", icon: "water", key: "water", tab: "heat" },
-  { to: "/batterie", icon: "battery", key: "battery", tab: "battery" },
+  { to: "/", icon: "dashboard", key: "dashboard", tab: true },
+  { to: "/auto", icon: "car", key: "vehicle", tab: true },
+  { to: "/warmwasser", icon: "thermo", key: "water", tab: true },
+  { to: "/batterie", icon: "battery", key: "battery", tab: true },
   { to: "/tarif", icon: "price", key: "tariff" },
   { to: "/statistik", icon: "statistics", key: "statistics" },
   { to: "/diagnose", icon: "pulse", key: "diagnose" },
@@ -172,8 +171,12 @@ export function AppShell() {
             <NavLink key={n.to} to={n.to} end={n.to === "/"}
                      className={({ isActive }) => `side-item ${isActive ? "active" : ""}`}
                      title={t(`nav.${n.key}`)}>
-              <Icon name={n.icon} size={20} />
-              <span className="side-label">{t(`nav.${n.key}`)}</span>
+              {({ isActive }) => (
+                <>
+                  <Icon name={n.icon} size={21} filled={isActive} />
+                  <span className="side-label">{t(`nav.${n.key}`)}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -227,7 +230,7 @@ export function AppShell() {
       </main>
 
       {/* Tab-Leiste (Handy hochkant): Glas-Pille, zum Wischen */}
-      <TabBar items={NAV.filter((n) => n.tab).map((n) => ({ to: n.to, icon: n.tab!, label: t(`nav.${n.key}`) }))}
+      <TabBar items={NAV.filter((n) => n.tab).map((n) => ({ to: n.to, icon: n.icon, label: t(`nav.${n.key}`) }))}
               label={t("nav.main")} moreLabel={t("nav.more")} moreActive={moreActive} moreOpen={more}
               onMore={() => setMore(true)} />
 
