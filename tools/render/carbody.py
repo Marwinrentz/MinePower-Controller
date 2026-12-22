@@ -70,7 +70,7 @@ def plan(x):
     return end * waist
 
 
-def build(V, obj_mats, lights_on, wheels, wheel_z, arch_r, port, name="carbody", off=(0, 0)):
+def build(lights_on, wheels, wheel_z, arch_r, port, soc=None, holdout=True, name="carbody", off=(0, 0)):
     nx, nu = 560, 150
     # Stationen: an den Enden viel dichter
     s = np.linspace(-1, 1, nx)
@@ -109,6 +109,8 @@ def build(V, obj_mats, lights_on, wheels, wheel_z, arch_r, port, name="carbody",
     Xd = X - nose * (0.10 * np.clip(Z - 5.2, 0, 9) ** 1.6 + 0.16 * np.clip(4.2 - Z, 0, 9) ** 1.5)
     Xd = Xd + tail * (0.05 * np.clip(Z - 7.5, 0, 9) ** 1.6 + 0.30 * np.clip(5.0 - Z, 0, 9) ** 1.35)
 
+    X = Xd      # ab hier zählt die fertige Form (sonst säßen Radläufe versetzt)
+
     # Bogenlänge im Querschnitt ab Schulter bzw. Dachkante (für gleich breite Rahmen)
     ds = np.hypot(np.diff(Y, axis=1), np.diff(Z, axis=1))
     arc = np.concatenate([np.zeros((nx, 1)), np.cumsum(ds, axis=1)], axis=1)
@@ -132,6 +134,11 @@ def build(V, obj_mats, lights_on, wheels, wheel_z, arch_r, port, name="carbody",
     m["glass"] = np.maximum.reduce([side, ws, roof, rear])
     bp = 0.42 - np.abs(X + 3.0 + 0.16 * (Z - 9))
     m["pillar"] = np.minimum(bp, side)
+    # Ladestand: schmale Öffnung im Glasdach, folgt genau der Wölbung
+    if soc:
+        cx, hx = (soc["x0"] + soc["x1"]) / 2, (soc["x1"] - soc["x0"]) / 2
+        m["soc"] = smin(hx - np.abs(X - cx), soc["y1"] - np.abs(Y), k=0.12)
+        m["socrim"] = m["soc"] + 0.22
     # Lichtband vorn, darunter die Scheinwerfer; Lufteinlass unten
     front = X > 12
     zl = 6.45 - 0.02 * (np.abs(Y) - 3) ** 2 * 0.3
@@ -188,7 +195,7 @@ def build(V, obj_mats, lights_on, wheels, wheel_z, arch_r, port, name="carbody",
     me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
     me.update()
     o = bpy.data.objects.new(name, me)
-    me.materials.append(paint_material(lights_on))
+    me.materials.append(paint_material(lights_on, bool(soc), holdout))
     bpy.context.scene.collection.objects.link(o)
     return o
 
@@ -198,7 +205,7 @@ def _hex(h):
     return (*[v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c], 1)
 
 
-def paint_material(lights_on):
+def paint_material(lights_on, soc=False, holdout=True):
     """Ein Material, das anhand der Abstandsfelder umschaltet."""
     m = bpy.data.materials.new("carpaint_on" if lights_on else "carpaint_off")
     m.use_nodes = True
@@ -247,6 +254,9 @@ def paint_material(lights_on):
     sh = over(sh, bsdf("#ff2f3a", 0.2, emit="#ff2430", strength=2.4) if lights_on
               else bsdf("#7d1f27", 0.15, coat=1.0), "rear")
     sh = over(sh, N.new("ShaderNodeBsdfTransparent").outputs[0], "cut", 0.02)
+    if soc:
+        sh = over(sh, bsdf("#2b333d", 0.3, metal=0.4), "socrim", 0.03)
+        sh = over(sh, N.new("ShaderNodeHoldout").outputs[0] if holdout else bsdf("#0d1117", 0.1, coat=1.0), "soc", 0.02)
     out = N.new("ShaderNodeOutputMaterial")
     K.new(sh, out.inputs["Surface"])
     return m

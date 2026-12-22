@@ -2,7 +2,8 @@
 
     blender -b --factory-startup -P scenes.py -- <szene> <ausgabe.png> --layout layout.json [--samples N] [--size 1440]
 
-Szenen: car_on, car_sleep, car_empty, water, heatpump, climate, battery
+Szenen: car_on, car_sleep, car_empty, water, heatpump, climate, battery, icon_*,
+home_base_day, home_full_day, home_base_night, home_full_night
 
 Einheitlich: Jedes Gerät steht auf derselben blau-grünen Platte, gleiche
 Kamera, gleiches Licht. Das Auto steht in einer offenen Garage auf der Platte.
@@ -40,6 +41,11 @@ LAYOUT = ARGS[ARGS.index("--layout") + 1] if "--layout" in ARGS else "layout.jso
 GPU = "--cpu" not in ARGS
 L = json.load(open(LAYOUT))
 T = L["T"]
+
+#: Hausszene: Nachtbild, und Live-Öffnungen geschlossen (HOLD = False)
+NIGHT = SCENE.endswith("_night")
+HOLD = not SCENE.startswith("home")
+HM = L["home"]
 
 #: Verschiebung für Baugruppen (Auto) – wird in allen Erzeugern angewandt
 OFF = [0.0, 0.0, 0.0]
@@ -98,16 +104,23 @@ def reset():
     cam.rotation_euler = (math.radians(54.735610), 0, math.radians(135))
     sc.camera = cam
 
-    studio_light(sc)
+    if SCENE.startswith("home"):
+        cam_data.ortho_scale = HM["vw"] / 1.224745
+        cam_data.shift_y = (HM["cy"] - HM["vh"] / 2) / HM["vw"]
+        sc.render.resolution_y = int(SIZE * HM["vh"] / HM["vw"])
+    if NIGHT:
+        studio_light(sc, sun_energy=0.42, sky=0.13, sun_color="#a9c4ff", sky_color="#5b7bb8", refl=0.16)
+    else:
+        studio_light(sc)
 
 
-def studio_light(sc, sun_energy=3.0, sky=0.5, sun_color="#fff3e2", sky_color="#dfe8f5"):
+def studio_light(sc, sun_energy=3.0, sky=0.5, sun_color="#fff3e2", sky_color="#dfe8f5", refl=0.9):
     """Weiches Studiolicht. Spiegelungen sehen eine eigene Umgebung mit
     hellem Himmel, Horizontkante und Lichtbändern – erst dadurch wirken Lack,
     Glas und Metall wie Material und nicht wie Plastik."""
-    sc.view_settings.view_transform = "AgX"
-    sc.view_settings.look = "AgX - Medium High Contrast"
-    sc.view_settings.exposure = 0.45
+    sc.view_settings.view_transform = "Khronos PBR Neutral"
+    sc.view_settings.look = "None"
+    sc.view_settings.exposure = 0.0
     world = bpy.data.worlds.new("w")
     sc.world = world
     world.use_nodes = True
@@ -116,8 +129,9 @@ def studio_light(sc, sun_energy=3.0, sky=0.5, sun_color="#fff3e2", sky_color="#d
     amb = N["Background"]
     amb.inputs[0].default_value = hexcol(sky_color)
     amb.inputs[1].default_value = sky
+    strength = refl
     refl = N.new("ShaderNodeBackground")
-    refl.inputs[1].default_value = 1.0
+    refl.inputs[1].default_value = strength
     tc = N.new("ShaderNodeTexCoord")
     sep = N.new("ShaderNodeSeparateXYZ")
     K.new(tc.outputs["Generated"], sep.inputs[0])
@@ -188,6 +202,8 @@ def mat(name: str, color: str, rough=0.5, metal=0.0, coat=0.0, emit: str | None 
 
 def holdout() -> bpy.types.Material:
     """Durchsichtig im PNG – hier zeichnet das Frontend live darunter."""
+    if not HOLD:
+        return mat("nohold", "#11161d", rough=0.15, coat=0.8)
     if "holdout" in MATS:
         return MATS["holdout"]
     m = bpy.data.materials.new("holdout")
@@ -388,6 +404,21 @@ def poly_decal(target, plane, poly, at, m, offset=0.04, thick=0.05, name="pdecal
     return o
 
 
+def pipe(points, r, m, bend=1.6, name="pipe", n=10):
+    """Rohr mit rechtwinkligen Bögen (Radius bend) durch die Eckpunkte."""
+    P = [Vector(p) for p in points]
+    out = [P[0]]
+    for i in range(1, len(P) - 1):
+        a, b, c = P[i - 1], P[i], P[i + 1]
+        k = min(bend, (a - b).length * 0.49, (c - b).length * 0.49)
+        s0, s1 = b + (a - b).normalized() * k, b + (c - b).normalized() * k
+        for j in range(n + 1):
+            t = j / n
+            out.append(s0 * (1 - t) ** 2 + b * 2 * t * (1 - t) + s1 * t * t)
+    out.append(P[-1])
+    return tube([tuple(q) for q in out], r, m, name=name)
+
+
 def save_anchors(extra: dict):
     from bpy_extras.object_utils import world_to_camera_view
     sc = bpy.context.scene
@@ -408,7 +439,7 @@ def render():
 
 # ---------------------------------------------------------------- Platte
 
-def plate_mat():
+def plate_mat(T=T):
     """Bodenplatte: Verlauf grün → blau (Markenzeichen, wie im Energiefluss)."""
     if "plate" in MATS:
         return MATS["plate"]
@@ -517,16 +548,16 @@ def wheel(wx, az, y_face, R, width, side):
 
 
 def mirror(side, w, paint, dark):
-    """Außenspiegel: tropfenförmiges Gehäuse auf dunklem Fuß."""
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=24, radius=1.0)
-    for v in bm.verts:
-        x, y, z = v.co
-        f = 1.0 if x > 0 else 0.72          # hinten flacher (Spiegelglas)
-        v.co = V(7.0 + x * 0.92 * f, side * (w + 0.62 + y * 0.86), 9.55 + z * 0.55)
-    obj_from_bm(bm, "mirror", [paint], smooth=True)
-    y0 = w - 0.9 if side > 0 else -w - 0.4
-    rbox(6.6, y0, 8.95, 0.8, 1.3, 0.35, dark, bevel=0.15, name="mstalk")
+    """Außenspiegel: flaches, nach hinten auslaufendes Gehäuse auf kurzem Arm."""
+    o = rbox(6.0, (w + 0.05) if side > 0 else (-w - 1.75), 9.02, 1.25, 1.7, 0.98, paint, bevel=0.42, segs=6, name="mirror")
+    # vorn schmaler, außen abgerundet
+    for v in o.data.vertices:
+        if v.co.y - OFF[0] > 6.6:
+            v.co.z -= 0.10 if v.co.z > 9.5 else -0.14
+        if abs(v.co.x - OFF[1]) > w + 1:
+            v.co.y -= 0.35
+    y0 = w - 1.0 if side > 0 else -w - 0.3
+    rbox(6.35, y0, 8.92, 0.6, 1.3, 0.3, dark, bevel=0.12, name="mstalk")
 
 
 def car(lights_on: bool, roof_slot: bool = True):
@@ -536,7 +567,8 @@ def car(lights_on: bool, roof_slot: bool = True):
     rx, fx = C["wheels"]
     dark = mat("trim", "#15181d", rough=0.45)
     paint = mat("carpaint", "#e9edf2", rough=0.30, metal=0.12, coat=1.0)
-    body = carbody.build(V, None, lights_on, (rx, fx), az, AR, C["port"], off=(OFF[0], OFF[1]))
+    body = carbody.build(lights_on, (rx, fx), az, AR, C["port"], soc=C["roofStrip"] if roof_slot else None,
+                         holdout=HOLD, off=(OFF[0], OFF[1]))
     w = carbody.HALF_W
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
@@ -553,49 +585,59 @@ def car(lights_on: bool, roof_slot: bool = True):
     hit, loc, *_ = bpy.context.scene.ray_cast(dg, V(px, 30, pz), Vector((-1.0, 0.0, 0.0)))
     C["_porty"] = (loc.x - OFF[1]) if hit else w
     print("PORTHIT", round(C["_porty"], 3))
-    if roof_slot:
-        # Ladestand als Leuchtleiste im Glasdach (Holdout, folgt der Wölbung)
-        S = C["roofStrip"]
-        top = 0.0
-        for xx in (S["x0"], (S["x0"] + S["x1"]) / 2, S["x1"]):
-            ok, loc, *_ = bpy.context.scene.ray_cast(dg, V(xx, 0, 40), Vector((0.0, 0.0, -1.0)))
-            top = max(top, loc.z if ok else 0)
-        print("ROOFHIT", round(top, 3))
-        z = top + 0.03
-        rbox(S["x0"], S["y0"], z, S["x1"] - S["x0"], S["y1"] - S["y0"], 0.03, holdout(), bevel=0, name="roofstrip")
     OFF[:] = [0, 0, 0]
     return body
 
 
 def garage():
+    """Aufgeräumte, offene Garage: helle Wand mit der Wallbox, dahinter eine
+    dunkle Wand mit Holzlamellen, Lichtlinie und Sideboard."""
     G = L["car"]["garage"]
     wt, h = G["wall"], G["h"]
     x0, y0 = G["x0"], G["y0"]
-    wall = mat("gwall", "#e2e5e9", rough=0.8)
-    wall2 = mat("gwall2", "#d3d7dc", rough=0.8)
-    cap = mat("gcap", "#ffffff", rough=0.6)
-    conc = mat("gfloor", "#aeb4bb", rough=0.45, coat=0.15)
     ex = 26.0
+    wall = mat("gwall", "#dfe3e8", rough=0.85)
+    wall2 = mat("gwall2", "#39424e", rough=0.8)
+    cap = mat("gcap", "#f4f6f8", rough=0.6)
+    conc = mat("gfloor", "#aeb6bf", rough=0.32, coat=0.25)
     rbox(x0, y0, -0.3, ex - x0, ex - y0, 0.32, conc, bevel=0.15, name="gfloor")
-    rbox(x0, y0 + wt, 0.3, wt, ex - y0 - wt, h, wall, bevel=0.2, name="wallA", top=cap)
-    rbox(x0, y0, 0.3, ex - x0, wt, h, wall2, bevel=0.2, name="wallB", top=cap)
-    beam = mat("gbeam", "#8f99a4", rough=0.45, metal=0.3)
-    rbox(ex - 1.2, y0, 0.3, 1.2, 1.2, h, beam, bevel=0.2, name="post")
-    rbox(x0, ex - 1.2, 0.3, 1.2, 1.2, h, beam, bevel=0.2, name="post2")
-    rbox(x0, y0, h - 0.3, ex - x0, 1.2, 1.2, beam, bevel=0.2, name="beamB")
-    rbox(x0, y0, h - 0.3, 1.2, ex - y0, 1.2, beam, bevel=0.2, name="beamA")
-    rbox(-18, y0 + wt, h - 3.0, 30, 0.5, 0.7, mat("walllight", "#ffffff", rough=0.3, emit="#fff6e5",
-                                                  emit_strength=2.5), bevel=0.2, name="lightbar")
-    # Regal mit Kisten an der hinteren Wand rechts
-    shelf = mat("shelf", "#9a7650", rough=0.6)
-    rbox(8, y0 + wt, 12, 14, 3.4, 0.5, shelf, bevel=0.1, name="shelf")
-    for i, (bx, col) in enumerate(((9, "#5b8fd1"), (13.4, "#e7a33b"), (17.4, "#7a8794"))):
-        rbox(bx, y0 + wt + 0.3, 12.5, 3.4, 2.8, 2.6 + (i % 2) * 0.8, mat(f"crate{i}", col, rough=0.6), bevel=0.25,
-             name="crate")
-    line = mat("floorline", "#f3c64b", rough=0.6)
+    joint = mat("gjoint", "#949da7", rough=0.6)
+    for k in (-9.3, 8.4):
+        rbox(k, y0 + wt, 0.02, 0.14, ex - y0 - wt, 0.012, joint, bevel=0, name="joint")
+        rbox(x0 + wt, k, 0.02, ex - x0 - wt, 0.14, 0.012, joint, bevel=0, name="joint")
+    rbox(x0, y0 + wt, 0.0, wt, ex - y0 - wt, h, wall, bevel=0.2, name="wallA", top=cap)
+    rbox(x0, y0, 0.0, ex - x0, wt, h, wall2, bevel=0.2, name="wallB", top=cap)
+    # Sockelleisten
+    skirt = mat("gskirt", "#2c333c", rough=0.6)
+    rbox(x0 + wt - 0.02, y0 + wt, 0.0, 0.22, ex - y0 - wt, 0.9, skirt, bevel=0.05, name="skirt")
+    # Holzlamellen auf der dunklen Wand
+    wood = [mat(f"slat{i}", c, rough=0.55) for i, c in enumerate(("#b98a58", "#a97c4d", "#c29563"))]
+    n = 26
+    for i in range(n):
+        x = -4.0 + i * 1.12
+        rbox(x, y0 + wt - 0.02, 0.6, 0.62, 0.55, h - 4.6, wood[(i * 7) % 3], bevel=0.08, segs=2, name="slat")
+    # Lichtlinie über die ganze Wand
+    glow = mat("walllight", "#ffffff", rough=0.3, emit="#fff1d8", emit_strength=4.0)
+    rbox(x0 + 2.5, y0 + wt - 0.02, h - 2.7, ex - x0 - 5.0, 0.35, 0.45, glow, bevel=0.12, name="lightbar")
+    # Sideboard mit Holzplatte
+    cab = mat("cab", "#e9edf1", rough=0.45, coat=0.2)
+    rbox(2.0, y0 + wt + 0.5, 0.7, 20.0, 5.0, 6.2, cab, bevel=0.2, name="cab")
+    rbox(1.7, y0 + wt + 0.45, 6.9, 20.6, 5.3, 0.55, wood[0], bevel=0.12, name="cabtop")
+    gap = mat("cabgap", "#59636f", rough=0.7)
+    for i in range(1, 4):
+        rbox(2.0 + i * 5.0 - 0.06, y0 + wt + 5.44, 1.0, 0.12, 0.1, 5.6, gap, bevel=0, name="gap")
+    for i in range(4):
+        rbox(2.0 + i * 5.0 + 1.6, y0 + wt + 5.45, 6.0, 1.8, 0.14, 0.22, gap, bevel=0.04, name="handle")
+    # zwei Reifenstapel links daneben
+    tire = mat("tire", "#15171b", rough=0.75)
+    for i in range(4):
+        cyl_z(-15.0, y0 + wt + 4.6, 0.05 + i * 1.95, 3.3, 1.85, tire, bevel=0.5, verts=72, name="stack")
+    cyl_z(-15.0, y0 + wt + 4.6, 7.86, 2.3, 0.06, mat("rim", "#c9d0d8", rough=0.22, metal=0.9), bevel=0.02, name="stackrim")
+    # Stellplatz: feine helle Linien
+    line = mat("floorline", "#eef2f5", rough=0.5)
     oy = L["car"]["o"][1]
     for yy in (oy - 11.2, oy + 11.2):
-        rbox(-22, yy - 0.35, 0.02, 44, 0.7, 0.03, line, bevel=0, name="line")
+        rbox(-20, yy - 0.22, 0.02, 42, 0.44, 0.03, line, bevel=0, name="line")
 
 
 def wallbox():
@@ -673,6 +715,10 @@ def tank(cx, cy, r, z0, z1, win, m_body, m_frame):
 
 def scene_water():
     plate()
+    part_water()
+
+
+def part_water():
     W = L["water"]
     cx, cy = W["c"]
     steel = mat("tankwhite", "#f4f6f9", rough=0.25, coat=0.6)
@@ -681,12 +727,14 @@ def scene_water():
     cyl_z(cx, cy, 0, W["r"] * 0.8, W["z0"] + 0.2, feet, bevel=0.4, name="base")
     tank(cx, cy, W["r"], W["z0"], W["z1"], W["win"], steel, frame)
     # Anschlüsse oben (warm) und unten (kalt) nach hinten rechts in den Boden
-    hot, cold = mat("hot", "#d9534f", rough=0.4), mat("cold", "#3b82f6", rough=0.4)
-    for z, m, dy in ((W["z1"] - 5, hot, 0.0), (W["z0"] + 4.0, cold, -2.6)):
-        a = -0.95
-        sx, sy = cx + (W["r"] - 0.3) * math.cos(a), cy + (W["r"] - 0.3) * math.sin(a) + dy * 0
-        bezier([(sx, sy, z), (sx + 4, sy - 2, z), (sx + 6, sy - 3, z * 0.3), (sx + 6, sy - 3, -0.6)], 0.55, m,
-               name="pipe")
+    hot, cold = mat("hot", "#e0564f", rough=0.35, coat=0.3), mat("cold", "#3f86e8", rough=0.35, coat=0.3)
+    brass = mat("brass", "#c9a56a", rough=0.3, metal=0.9)
+    for z, m, dx in ((W["z1"] - 5.5, hot, 6.4), (W["z0"] + 4.0, cold, 3.4)):
+        a = -0.62
+        sx, sy = cx + (W["r"] - 0.3) * math.cos(a), cy + (W["r"] - 0.3) * math.sin(a)
+        cyl_axis("x", (sy, z), sx - 0.6, 1.0, 1.7, brass, bevel=0.15, verts=32, name="fitting")
+        pipe([(sx, sy, z), (sx + dx, sy, z), (sx + dx, sy, -0.5)], 0.62, m, bend=2.2)
+        cyl_z(sx + dx, sy, 0.0, 1.0, 0.35, brass, bevel=0.1, verts=32, name="flange")
     # Regler mit Anzeige am Speicher, Kabel zum Heizstab unten
     C = W["ctrl"]
     rbox(C["x0"], C["y0"], C["z0"], C["x1"] - C["x0"], C["y1"] - C["y0"], C["z1"] - C["z0"],
@@ -706,32 +754,38 @@ def scene_water():
 
 def scene_heatpump():
     plate()
+    part_heatpump()
+
+
+def part_heatpump():
     P = L["hp"]
     x0, x1, y0, y1, z0, z1 = P["x0"], P["x1"], P["y0"], P["y1"], P["z0"], P["z1"]
     feet = mat("feet", "#4b5563", rough=0.6)
     for fx in (x0 + 2, x1 - 4.4):
         rbox(fx, y0 + 0.5, 0, 2.4, y1 - y0 - 1, z0 + 0.2, feet, bevel=0.35, name="foot")
-    body = mat("unit", "#eef1f4", rough=0.28, coat=0.45)
+    body = mat("unit", "#eef1f4", rough=0.32, coat=0.4)
     rbox(x0, y0, z0, x1 - x0, y1 - y0, z1 - z0, body, bevel=1.4, segs=6, name="unit")
+    # Front in Anthrazit, bündig eingelassen
+    rbox(x0 + 0.9, y1 - 0.4, z0 + 0.9, x1 - x0 - 1.8, 0.48, z1 - z0 - 1.8, mat("unitfront", "#39414c", rough=0.42, coat=0.2),
+         bevel=0.9, segs=6, name="front")
     # dunkle Deckelkante oben (Design)
     rbox(x0 + 0.3, y0 + 0.3, z1 - 0.6, x1 - x0 - 0.6, y1 - y0 - 0.6, 1.2, mat("unittop", "#3a4048", rough=0.4),
          bevel=0.5, name="lid")
     F = P["fan"]
-    cyl_axis("y", (F["x"], F["z"]), y1 - 0.02, F["r"] + 0.3, 0.12, holdout(), bevel=0, verts=128, name="fanhole")
-    shroud = mat("shroud", "#d5dae0", rough=0.3)
+    cyl_axis("y", (F["x"], F["z"]), y1 - 0.02, F["r"] + 0.3, 0.16, holdout(), bevel=0, verts=128, name="fanhole")
+    shroud = mat("shroud", "#8b96a3", rough=0.25, metal=0.7)
     tube([(F["x"] + (F["r"] + 0.6) * math.cos(t / 128 * 2 * math.pi), y1 + 0.12,
-           F["z"] + (F["r"] + 0.6) * math.sin(t / 128 * 2 * math.pi)) for t in range(128)], 0.5, shroud, cyclic=True,
+           F["z"] + (F["r"] + 0.6) * math.sin(t / 128 * 2 * math.pi)) for t in range(128)], 0.32, shroud, cyclic=True,
          name="shroud")
-    grille = mat("grille", "#2b3038", rough=0.5, metal=0.3)
-    gy = y1 + 0.7
-    for rr in (2.4, 4.6, 6.8):
-        tube([(F["x"] + rr * math.cos(t / 64 * 2 * math.pi), gy, F["z"] + rr * math.sin(t / 64 * 2 * math.pi))
-              for t in range(64)], 0.1, grille, cyclic=True, name="ring")
-    for k in range(4):
-        a = k * math.pi / 4 + math.pi / 8
-        tube([(F["x"] - (F["r"] + 0.4) * math.cos(a), gy, F["z"] - (F["r"] + 0.4) * math.sin(a)),
-              (F["x"] + (F["r"] + 0.4) * math.cos(a), gy, F["z"] + (F["r"] + 0.4) * math.sin(a))], 0.1, grille,
-             name="spoke")
+    # Lamellengitter vor dem Lüfter: feine waagrechte Stäbe, zum Rand kürzer
+    grille = mat("grille", "#4a525d", rough=0.4, metal=0.5)
+    gy = y1 + 0.62
+    for k in range(-6, 7):
+        dz = k * 1.08
+        hw = math.sqrt(max(0.0, (F["r"] + 0.35) ** 2 - dz * dz))
+        if hw > 0.6:
+            tube([(F["x"] - hw, gy, F["z"] + dz), (F["x"] + hw, gy, F["z"] + dz)], 0.11, grille, name="fin")
+    tube([(F["x"], gy - 0.12, F["z"] - F["r"] - 0.3), (F["x"], gy - 0.12, F["z"] + F["r"] + 0.3)], 0.16, grille, name="finv")
     D = P["disp"]
     rbox(D["x0"], y1 - 0.1, D["z0"], D["x1"] - D["x0"], 0.25, D["z1"] - D["z0"], mat("disp", "#11161c", rough=0.2),
          bevel=0.25, name="disp")
@@ -805,19 +859,27 @@ def scene_climate():
 
 def scene_battery():
     plate()
+    part_battery()
+
+
+def part_battery():
     B = L["bat"]
     x0, x1, y0, y1, z0, z1 = B["x0"], B["x1"], B["y0"], B["y1"], B["z0"], B["z1"]
     white = mat("bat", "#f4f6f9", rough=0.25, coat=0.5)
     dark = mat("batdark", "#1b2027", rough=0.3)
     rbox(x0 + 0.8, y0 + 0.8, 0, x1 - x0 - 1.6, y1 - y0 - 1.6, z0 + 0.3, mat("batfoot", "#4b5563", rough=0.6),
          bevel=0.3, name="foot")
-    rbox(x0, y0, z0, x1 - x0, y1 - y0, z1 - z0, white, bevel=1.3, segs=6, name="cab")
+    mods, gap = 3, 0.22
+    mh = (z1 - z0 - 0.4) / mods
+    rbox(x0 + 0.5, y0 + 0.5, z0 + 0.4, x1 - x0 - 1.0, y1 - y0 - 1.0, z1 - z0 - 1.0, dark, bevel=0.6, name="core")
+    for i in range(mods):
+        rbox(x0, y0, z0 + i * mh + gap / 2, x1 - x0, y1 - y0, mh - gap, white, bevel=0.55, segs=5, name="module")
     # Deckel in Dunkelgrau
     rbox(x0 + 0.2, y0 + 0.2, z1 - 0.4, x1 - x0 - 0.4, y1 - y0 - 0.4, 1.4, mat("battop", "#3a4048", rough=0.35),
          bevel=0.6, name="lid")
     # EINE Ladestands-Leiste
     R = B["bar"]
-    rbox(R["x0"] - 0.7, y1 - 0.1, R["z0"] - 0.7, R["x1"] - R["x0"] + 1.4, 0.25, R["z1"] - R["z0"] + 1.4, dark,
+    rbox(R["x0"] - 0.7, y1 - 0.1, R["z0"] - 0.7, R["x1"] - R["x0"] + 1.4, 0.26, R["z1"] - R["z0"] + 1.4, dark,
          bevel=0.5, name="barframe")
     rbox(R["x0"], y1 + 0.17, R["z0"], R["x1"] - R["x0"], 0.08, R["z1"] - R["z0"], holdout(), bevel=0, name="bar")
     # Seitliche Kühlrippen (rechts)
@@ -892,14 +954,28 @@ def solar_panel(a, b, c, d, cols, rows, frame_m, cell_m, thick=1.2, rim=0.45, ga
     obj_from_bm(bm, "cells", [cell_m], smooth=False, closed=False)
 
 
+def solar_array(a, b, c, d, nu, nv, cells=(3, 5), gap=0.5, **kw):
+    """Feld aus nu × nv gleich großen Modulen mit feinem Alurahmen."""
+    fm = mat("pvframe", "#c3ccd6", rough=0.3, metal=0.75)
+    cm = mat("pvcell", "#10244c", rough=0.16, coat=1.0)
+    A, eu, ev = Vector(a), Vector(b) - Vector(a), Vector(d) - Vector(a)
+    lu, lv = eu.length, ev.length
+    mw, mh = (lu - (nu - 1) * gap) / nu, (lv - (nv - 1) * gap) / nv
+    for i in range(nu):
+        for j in range(nv):
+            u0, v0 = i * (mw + gap), j * (mh + gap)
+            q = [tuple(A + eu * (u / lu) + ev * (v / lv)) for u, v in
+                 ((u0, v0), (u0 + mw, v0), (u0 + mw, v0 + mh), (u0, v0 + mh))]
+            solar_panel(*q, cells[0], cells[1], fm, cm, **kw)
+
+
 def icon_pv():
     plate()
     steel = mat("leg", "#9aa3ad", rough=0.4, metal=0.6)
     for (x, y, h) in ((-14, -10, 23), (14, -10, 23), (-14, 11, 7), (14, 11, 7)):
         cyl_z(x, y, 0, 0.7, h, steel, bevel=0.2, verts=24, name="leg")
     a, b, c, d = (-17, 13, 6), (17, 13, 6), (17, -12, 25), (-17, -12, 25)
-    solar_panel(a, b, c, d, 6, 4, mat("pvframe", "#f1f4f8", rough=0.4, coat=0.3),
-                mat("pvcell", "#1d3a72", rough=0.12, coat=0.8))
+    solar_array(a, b, c, d, 3, 2, cells=(4, 6), thick=0.9, rim=0.32)
 
 
 def icon_grid():
@@ -957,46 +1033,7 @@ def icon_battery():
 
 def icon_house():
     plate()
-    W, Dp, H, R, O = 20, 13, 21, 37, 2.5
-    wall = mat("hwall", "#f4f5f7", rough=0.6)
-    rbox(-W, -Dp, 0, 2 * W, 2 * Dp, H, wall, bevel=0.3, name="walls")
-    # Giebel (rechts und links) als Prisma
-    bm = bmesh.new()
-    pr = [(-W, -Dp, H), (-W, Dp, H), (-W, 0, R), (W, -Dp, H), (W, Dp, H), (W, 0, R)]
-    vs = [bm.verts.new(V(*p)) for p in pr]
-    bm.faces.new((vs[0], vs[1], vs[2]))
-    bm.faces.new((vs[3], vs[5], vs[4]))
-    bm.faces.new((vs[0], vs[3], vs[4], vs[1]))
-    bm.faces.new((vs[1], vs[4], vs[5], vs[2]))
-    bm.faces.new((vs[2], vs[5], vs[3], vs[0]))
-    obj_from_bm(bm, "gable", [wall], smooth=False)
-    # Dachflächen (dunkel), mit Überstand
-    roof_m = mat("roof", "#4a505b", rough=0.6)
-    def roof_face(sgn):
-        y_eave = sgn * (Dp + O)
-        z_eave = H - 1.6
-        return [(-W - O, 0, R + 0.6), (W + O, 0, R + 0.6), (W + O, y_eave, z_eave), (-W - O, y_eave, z_eave)]
-    quad_mesh(roof_face(1), roof_m, name="roofF", thick=0.9)
-    quad_mesh(list(reversed(roof_face(-1))), roof_m, name="roofB", thick=0.9)
-    # Module auf der vorderen Dachfläche
-    rf = roof_face(1)
-    def on_roof(u, v):
-        return lerp3(lerp3(rf[0], rf[1], u), lerp3(rf[3], rf[2], u), v)
-    a, b = on_roof(0.07, 0.86), on_roof(0.93, 0.86)
-    c, d = on_roof(0.93, 0.12), on_roof(0.07, 0.12)
-    a, b, c, d = [(p[0], p[1] + 0.5, p[2] + 1.6) for p in (a, b, c, d)]
-    solar_panel(a, b, c, d, 6, 2, mat("pvframe", "#f1f4f8", rough=0.4, coat=0.3),
-                mat("pvcell", "#1d3a72", rough=0.12, coat=0.8), thick=0.5)
-    # Fenster und Tür
-    win = mat("hwin", "#596273", rough=0.1, coat=0.8)
-    frame = mat("hframe", "#ffffff", rough=0.4)
-    for (x0, x1, z0, z1) in ((-16, -9, 9, 17), (-5, 2, 9, 17)):
-        rbox(x0 - 0.5, Dp - 0.1, z0 - 0.5, x1 - x0 + 1, 0.35, z1 - z0 + 1, frame, bevel=0.15, name="wframe")
-        rbox(x0, Dp + 0.1, z0, x1 - x0, 0.2, z1 - z0, win, bevel=0.1, name="win")
-    rbox(8, Dp - 0.05, 0, 6, 0.35, 14, mat("door", "#596273", rough=0.4), bevel=0.15, name="door")
-    for (y0, y1) in ((-6, 0), (3, 8)):
-        rbox(W - 0.1, y0 - 0.5, 7.5, 0.35, y1 - y0 + 1, 8, frame, bevel=0.15, name="wframe2")
-        rbox(W + 0.1, y0, 8, 0.2, y1 - y0, 7, win, bevel=0.1, name="win2")
+    group(lambda: home_house(pv=True), 0.86, (11.5, 17.5, 0))
 
 
 def icon_car(present: bool):
@@ -1094,6 +1131,295 @@ def icon_climate():
          bevel=0.3, name="acslot")
 
 
+# ================================================================ Hausszene
+#
+# Ein Grundstück mit allen Geräten – Kopfbild der Handy-Übersicht und der
+# Wand-Ansicht. Gerendert werden vier Bilder: mit und ohne Geräte, bei Tag und
+# bei Nacht. Das Frontend blendet jedes vorhandene Gerät aus dem vollen Bild
+# ein (Ausschnitte in layout.json) und legt die Leitungen darüber.
+
+def group(fn, scale, pos):
+    """Baugruppe erzeugen, skalieren und in der Szene platzieren."""
+    before = set(bpy.data.objects)
+    fn()
+    piv = bpy.data.objects.new("pivot", None)
+    bpy.context.scene.collection.objects.link(piv)
+    for o in set(bpy.data.objects) - before:
+        if o.parent is None and o is not piv:
+            o.parent = piv
+    piv.scale = (scale, scale, scale)
+    piv.location = V(*pos)
+    return piv
+
+
+def warm(name, day="#1c2530", strength=3.2):
+    """Fensterglas: tags dunkel spiegelnd, nachts warm erleuchtet."""
+    if NIGHT:
+        return mat(name + "_n", "#ffd9a0", rough=0.4, emit="#ffbe6b", emit_strength=strength)
+    return mat(name, day, rough=0.05, coat=1.0)
+
+
+def window_y(x0, x1, z0, z1, y, bars=1, glow=3.0):
+    fr = mat("winframe", "#2a3038", rough=0.5)
+    rbox(x0 - 0.35, y - 0.3, z0 - 0.35, x1 - x0 + 0.7, 0.45, z1 - z0 + 0.7, fr, bevel=0.1, name="wf")
+    n = bars + 1
+    w = (x1 - x0 - 0.3 * bars) / n
+    for i in range(n):
+        rbox(x0 + i * (w + 0.3), y, z0, w, 0.22, z1 - z0, warm("glassY", strength=glow), bevel=0.04, name="wg")
+    rbox(x0 - 0.6, y, z0 - 0.75, x1 - x0 + 1.2, 0.8, 0.35, mat("sillstone", "#c9cfd6", rough=0.6), bevel=0.08, name="wsill")
+
+
+def window_x(y0, y1, z0, z1, x, bars=1, glow=3.0):
+    fr = mat("winframe", "#2a3038", rough=0.5)
+    rbox(x - 0.3, y0 - 0.35, z0 - 0.35, 0.45, y1 - y0 + 0.7, z1 - z0 + 0.7, fr, bevel=0.1, name="wf")
+    n = bars + 1
+    w = (y1 - y0 - 0.3 * bars) / n
+    for i in range(n):
+        rbox(x, y0 + i * (w + 0.3), z0, 0.22, w, z1 - z0, warm("glassX", strength=glow), bevel=0.04, name="wg")
+
+
+def home_house(pv=True):
+    H = HM["house"]
+    x0, x1, y0, y1, h, R = H["x0"], H["x1"], H["y0"], H["y1"], H["h"], H["ridge"]
+    ym = (y0 + y1) / 2
+    plaster = mat("plaster", "#eceff2", rough=0.85)
+    plinth = mat("plinth", "#4a525c", rough=0.8)
+    # Baukörper mit Giebel als ein Prisma
+    bm = bmesh.new()
+    prof = [(y0, 0), (y1, 0), (y1, h), (ym, R), (y0, h)]
+    A = [bm.verts.new(V(x0, y, z)) for y, z in prof]
+    B = [bm.verts.new(V(x1, y, z)) for y, z in prof]
+    bm.faces.new(A)
+    bm.faces.new(list(reversed(B)))
+    for i in range(5):
+        j = (i + 1) % 5
+        bm.faces.new((A[i], A[j], B[j], B[i]))
+    o = obj_from_bm(bm, "house", [plaster], smooth=False)
+    add_mod(o, "BEVEL", width=0.15, segments=2)
+    rbox(x0 - 0.12, y0 - 0.12, 0, x1 - x0 + 0.24, y1 - y0 + 0.24, 1.5, plinth, bevel=0.1, name="plinth")
+    # Holzverschalung an der Giebelseite oben
+    wood = [mat(f"slat{i}", c, rough=0.6) for i, c in enumerate(("#b98a58", "#a97c4d", "#c29563"))]
+    n = 23
+    span = y1 - y0 - 0.6
+    for i in range(n):
+        yy = y0 + 0.3 + i * span / n
+        yc = yy + span / n / 2
+        ztop = R - (R - h) * abs(yc - ym) / ((y1 - y0) / 2) - 1.0
+        rbox(x1 - 0.05, yy + 0.04, h - 3.0, 0.4, span / n - 0.08, ztop - h + 3.0, wood[(i * 5) % 3], bevel=0.06, segs=2,
+             name="clad")
+    # Dach: zwei Platten mit Überstand, Stehfalz
+    roof = mat("roof", "#343b45", rough=0.55, metal=0.2)
+    seam = mat("roofseam", "#3f4752", rough=0.5, metal=0.2)
+    ov, sl = 2.0, (R - h) / ((y1 - y0) / 2)
+    X0, X1 = x0 - 1.4, x1 + 1.4
+    lift = 0.75
+    def roofpt(x, dy, sg, up=0.0):
+        """Punkt auf der Dachfläche: dy = Abstand vom First."""
+        nl = math.hypot(1, sl)
+        return (x, ym + sg * (dy + up * sl / nl), R + lift - dy * sl + up / nl)
+    D = (y1 - y0) / 2 + ov
+    for sg in (1, -1):
+        bm = bmesh.new()
+        top = [roofpt(X0, 0, sg, 0.5), roofpt(X1, 0, sg, 0.5), roofpt(X1, D, sg, 0.5), roofpt(X0, D, sg, 0.5)]
+        bot = [roofpt(X0, 0, sg, -0.4), roofpt(X1, 0, sg, -0.4), roofpt(X1, D, sg, -0.4), roofpt(X0, D, sg, -0.4)]
+        t, b = [bm.verts.new(V(*p)) for p in top], [bm.verts.new(V(*p)) for p in bot]
+        bm.faces.new(t)
+        bm.faces.new(list(reversed(b)))
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((t[i], b[i], b[j], t[j]))
+        o = obj_from_bm(bm, "roof", [roof], smooth=False)
+        add_mod(o, "BEVEL", width=0.12, segments=2)
+    k = 0
+    xx = X0 + 1.2
+    while xx < X1 - 0.6:
+        tube([roofpt(xx, 0.3, 1, 0.55), roofpt(xx, D - 0.1, 1, 0.55)], 0.11, seam, name="fold")
+        xx += 2.05
+        k += 1
+    tube([roofpt(X0, 0, 1, 0.55), roofpt(X1, 0, 1, 0.55)], 0.42, roof, name="ridge")
+    # Dachrinne und Fallrohr
+    zinc = mat("zinc", "#8a95a1", rough=0.35, metal=0.8)
+    g = roofpt(0, D, 1, -0.1)
+    tube([(X0, g[1] + 0.35, g[2]), (X1, g[1] + 0.35, g[2])], 0.48, zinc, name="gutter")
+    pipe([(x0 + 0.9, g[1] + 0.3, g[2]), (x0 + 0.9, y1 + 0.5, g[2] - 1.6), (x0 + 0.9, y1 + 0.5, 0)], 0.3, zinc, bend=0.8)
+    # Solarfeld: 6 × 2 Module, parallel zum Dach
+    if pv:
+        a, b = roofpt(x0 + 2.0, D - 2.6, 1, 1.0), roofpt(x1 - 2.0, D - 2.6, 1, 1.0)
+        c, d = roofpt(x1 - 2.0, 2.2, 1, 1.0), roofpt(x0 + 2.0, 2.2, 1, 1.0)
+        solar_array(a, b, c, d, 6, 2, cells=(3, 4), gap=0.4, thick=0.35, rim=0.26)
+    # Fassade vorn: Fenster, Haustür mit Vordach und Licht
+    window_y(-31.0, -23.0, 6.5, 14.5, y1)
+    window_y(-19.5, -11.5, 6.5, 14.5, y1, glow=2.2)
+    rbox(-7.6, y1 - 0.3, 0.2, 6.2, 0.5, 14.2, mat("doorframe", "#2a3038", rough=0.5), bevel=0.1, name="doorframe")
+    rbox(-7.1, y1 - 0.1, 0.4, 3.8, 0.45, 13.5, wood[1], bevel=0.1, name="door")
+    rbox(-3.0, y1 - 0.1, 0.4, 1.2, 0.4, 13.5, warm("glassY", strength=2.6), bevel=0.05, name="doorlight")
+    tube([(-3.9, y1 + 0.75, 5), (-3.9, y1 + 0.75, 9.5)], 0.14, zinc, name="doorhandle")
+    rbox(-8.4, y1, 15.2, 7.8, 3.6, 0.5, mat("canopy", "#2a3038", rough=0.5), bevel=0.12, name="canopy")
+    rbox(-8.2, y1, 0, 7.4, 3.4, 0.55, mat("step", "#b9c0c8", rough=0.75), bevel=0.12, name="step")
+    # Giebelfenster oben
+    window_x(ym - 4.0, ym + 4.0, h - 0.6, h + 7.0, x1 + 0.4, glow=2.6)
+    # Hausanschluss/Wechselrichter an der Ecke
+    hx, hy, hz = HM["hub"]
+    rbox(hx - 1.7, y1 - 0.05, hz - 2.6, 3.4, 1.1, 5.2, mat("inv", "#f6f7f9", rough=0.3, coat=0.4), bevel=0.3, name="inv")
+    rbox(hx - 1.0, y1 + 1.02, hz + 0.6, 2.0, 0.12, 1.0, mat("invd", "#11161d", rough=0.2), bevel=0.08, name="invd")
+    rbox(hx - 0.35, y1 + 1.02, hz - 1.6, 0.7, 0.1, 0.18, mat("invled", "#7ee2a8", emit="#3ddc84", emit_strength=4), bevel=0.03,
+         name="invled")
+
+
+def home_annex():
+    """Technikraum mit Glasfront und Flachdach (Dachkante, Kies)."""
+    A = HM["annex"]
+    x0, x1, y0, y1, h = A["x0"], A["x1"], A["y0"], A["y1"], A["h"]
+    plaster = mat("plaster", "#eceff2", rough=0.85)
+    fr = mat("winframe", "#2a3038", rough=0.5)
+    inner = mat("inner", "#dfe4e9", rough=0.9)
+    rbox(x0, y0, 0, x1 - x0, 0.8, h, plaster, bevel=0.1, name="aback")
+    rbox(x0, y0, 0, x1 - x0, y1 - y0, 0.5, mat("afloor", "#9aa3ad", rough=0.5), bevel=0.1, name="afloor")
+    rbox(x0 + 0.02, y0 + 0.8, 0.5, 0.2, y1 - y0 - 0.8, h - 0.5, inner, bevel=0, name="ainner")
+    # Pfosten und Riegel
+    for (x, y) in ((x0 + 0.1, y1 - 0.8), (x1 - 0.8, y1 - 0.8), (x1 - 0.8, y0)):
+        rbox(x, y, 0, 0.8, 0.8, h, fr, bevel=0.08, name="apost")
+    rbox(x0 + (x1 - x0) * 0.5 - 0.2, y1 - 0.6, 0.5, 0.4, 0.4, h - 0.5, fr, bevel=0.05, name="amid")
+    rbox(x1 - 0.6, (y0 + y1) / 2 - 0.2, 0.5, 0.4, 0.4, h - 0.5, fr, bevel=0.05, name="amid2")
+    rbox(x0, y1 - 0.8, 0, x1 - x0, 0.8, 0.9, fr, bevel=0.08, name="asill")
+    rbox(x1 - 0.8, y0, 0, 0.8, y1 - y0, 0.9, fr, bevel=0.08, name="asill2")
+    # Flachdach mit umlaufender Kante
+    roof = mat("aroof", "#343b45", rough=0.55, metal=0.2)
+    ex = 1.2
+    rbox(x0, y0, h, x1 - x0 + ex, y1 - y0 + ex, 1.5, roof, bevel=0.15, name="aroof")
+    rbox(x0 + 0.2, y0 + 0.7, h + 1.3, x1 - x0 + ex - 1.0, y1 - y0 + ex - 1.4, 0.3, mat("gravel", "#9ea7b1", rough=0.95), bevel=0.05,
+         name="gravel")
+    # Lichtband unter der Decke
+    rbox(x0 + 2, y0 + 1.4, h - 0.5, x1 - x0 - 4, 0.5, 0.3,
+         mat("astrip", "#ffffff", emit="#ffe3b8", emit_strength=14.0 if NIGHT else 5.0), bevel=0.05, name="astrip")
+    d = bpy.data.lights.new("annex", "AREA")
+    d.energy = 1500 if NIGHT else 900
+    d.color = hexcol("#ffd9a3" if NIGHT else "#fff6ea")[:3]
+    d.size = 14
+    o = bpy.data.objects.new("annex", d)
+    bpy.context.scene.collection.objects.link(o)
+    o.location = V((x0 + x1) / 2, (y0 + y1) / 2 + 3, h - 0.6)
+
+
+def tree(x, y, h=15.0, r=5.0, seed=1):
+    """Baum: schmaler Stamm, Krone aus verschmolzenen, verrauschten Kugeln."""
+    import random
+    rnd = random.Random(seed)
+    cyl_z(x, y, 0, 0.55, h - r, mat("trunk", "#6d5441", rough=0.9), bevel=0.1, verts=20, name="trunk")
+    leaf = mat(f"leaf{seed % 2}", "#4f8a4b" if seed % 2 else "#5f9a50", rough=0.8)
+    bm = bmesh.new()
+    for i in range(7):
+        k = 1.0 if i == 0 else 0.62
+        ox, oy, oz = (0, 0, 0) if i == 0 else (rnd.uniform(-.55, .55) * r, rnd.uniform(-.55, .55) * r, rnd.uniform(-.45, .6) * r)
+        tmp = bmesh.ops.create_icosphere(bm, subdivisions=4, radius=r * k * rnd.uniform(0.85, 1.05))
+        for v in tmp["verts"]:
+            v.co = V(x + ox + v.co.y, y + oy + v.co.x, h - r * 0.4 + oz + v.co.z)
+    o = obj_from_bm(bm, "crown", [leaf], smooth=True)
+    add_mod(o, "REMESH", mode="VOXEL", voxel_size=0.32)
+    tex = bpy.data.textures.new("lv", "CLOUDS")
+    tex.noise_scale = 1.1
+    dm = add_mod(o, "DISPLACE", strength=0.9, mid_level=0.5)
+    dm.texture = tex
+
+
+def hedge(x0, y0, x1, y1, h=4.5, w=2.6):
+    o = rbox(x0, y0, 0, max(w, x1 - x0), max(w, y1 - y0), h, mat("hedge", "#4c7f49", rough=0.85), bevel=0.7, name="hedge")
+    o.modifiers.clear()
+    add_mod(o, "REMESH", mode="VOXEL", voxel_size=0.3)
+    tex = bpy.data.textures.new("hv", "CLOUDS")
+    tex.noise_scale = 0.9
+    dm = add_mod(o, "DISPLACE", strength=0.8, mid_level=0.5)
+    dm.texture = tex
+
+
+def home_ground():
+    T2 = HM["T"]
+    rbox(-T2, -T2, -6, 2 * T2, 2 * T2, 6, plate_mat(T2), bevel=0.8, name="plate")
+    lawn = mat("lawn", "#86ad62", rough=0.95)
+    rbox(-T2 + 1.6, -T2 + 1.6, -0.2, 2 * T2 - 3.2, 2 * T2 - 3.2, 0.32, lawn, bevel=0.3, name="lawn")
+    pave = mat("pave", "#b7bec6", rough=0.7)
+    joint = mat("pavejoint", "#98a1ab", rough=0.8)
+    # Einfahrt bis zur Plattenkante, Weg zur Tür, Kiesbett für die Wärmepumpe
+    rbox(-32, 8.5, 0.0, T2 + 30.4, 17.5, 0.3, pave, bevel=0.1, name="drive")
+    for i in range(1, 14):
+        rbox(-32 + i * 5.05, 8.7, 0.28, 0.12, 17.1, 0.03, joint, bevel=0, name="dj")
+    rbox(-8.2, -2.8, 0.0, 7.4, 11.6, 0.3, pave, bevel=0.1, name="path")
+    rbox(-31.8, 17.2, 0.28, T2 + 30.0, 0.12, 0.03, joint, bevel=0, name="dj2")
+
+
+def home_pole():
+    x, y = HM["pole"]
+    wood = mat("pole", "#7a828c", rough=0.5, metal=0.5)
+    cyl_z(x, y, 0, 0.55, 36, wood, bevel=0.1, verts=24, name="pole")
+    ins = mat("insul", "#8fd3f4", rough=0.2, coat=0.6)
+    wire = mat("wire", "#2d333b", rough=0.5)
+    for z, w in ((33.5, 5.0), (29.0, 4.0)):
+        rbox(x - w, y - 0.3, z, 2 * w, 0.6, 0.6, wood, bevel=0.1, name="arm")
+        for sx in (-w + 0.5, w - 0.5):
+            cyl_z(x + sx, y, z + 0.6, 0.42, 1.3, ins, bevel=0.12, verts=20, name="ins")
+            bezier([(x + sx, y, z + 1.9), (x + sx, y - 14, z - 0.5), (x + sx, y - 26, z + 1.0), (x + sx, y - 44, z + 5.0)],
+                   0.13, wire, name="w")
+
+
+def home_car():
+    C = HM["car"]
+    k, (ox, oy) = C["s"], C["o"]
+    group(lambda: car(lights_on=True, roof_slot=False), k, (ox, oy, 0.3))
+    # Ladesäule links hinter dem Auto, Kabel zur Ladedose
+    px, py = HM["post"]
+    rbox(px - 0.9, py - 1.6, 0, 1.8, 3.2, 10.5, mat("post", "#2e353f", rough=0.4, metal=0.2), bevel=0.5, name="post")
+    rbox(px + 0.8, py - 1.2, 5.2, 0.3, 2.4, 4.3, mat("wbwhite", "#f6f7f9", rough=0.25, coat=0.5), bevel=0.25, name="wbf")
+    rbox(px + 1.0, py - 0.8, 7.9, 0.18, 1.6, 0.5, mat("wbled", "#9be7b0", emit="#3ddc84", emit_strength=3.0), bevel=0.05,
+         name="wbled")
+    P = L["car"]["port"]
+    e = (ox + P[0] * k, oy + (carbody.HALF_W - 0.35) * k, P[2] * k + 0.3)
+    cable = mat("cable", "#15181d", rough=0.5)
+    bezier([(px + 1.0, py, 5.8), (px + 4.5, py + 1.5, 0.2), (e[0] - 0.4, e[1] + 6.5, 0.2), (e[0], e[1] + 1.0, e[2])], 0.32, cable,
+           name="cable")
+    cyl_axis("y", (e[0], e[2]), e[1] - 0.1, 0.42, 1.3, mat("plug", "#22272e", rough=0.35), bevel=0.12, verts=24, name="plug")
+
+
+def home_ac():
+    """Außengerät der Klimaanlage auf dem Flachdach."""
+    x, y = HM["ac"]
+    z = HM["annex"]["h"] + 1.6
+    for dx in (1.0, 6.4):
+        rbox(x + dx, y + 0.2, z, 0.8, 3.2, 0.9, mat("feet", "#4b5563", rough=0.6), bevel=0.1, name="acf")
+    rbox(x, y, z + 0.8, 8.4, 3.6, 6.2, mat("unit", "#eef1f4", rough=0.32, coat=0.4), bevel=0.4, name="acu")
+    cx, cz = x + 3.2, z + 3.9
+    cyl_axis("y", (cx, cz), y + 3.5, 2.5, 0.16, mat("acfan", "#1a1f26", rough=0.5), bevel=0, verts=64, name="acfan")
+    gr = mat("grille", "#4a525d", rough=0.4, metal=0.5)
+    for k in range(-4, 5):
+        hw = math.sqrt(max(0, 2.5 ** 2 - (k * 0.56) ** 2))
+        tube([(cx - hw, y + 3.75, cz + k * 0.56), (cx + hw, y + 3.75, cz + k * 0.56)], 0.07, gr, name="acg")
+
+
+def scene_home(full: bool):
+    home_ground()
+    home_house()
+    home_annex()
+    home_pole()
+    tree(-36.0, 1.0, h=15, r=4.0, seed=3)
+    tree(35.5, 33.0, h=12, r=3.8, seed=4)
+    hedge(-24, 33.5, 22, 36)
+    if full:
+        home_car()
+        W, B, P = HM["water"], HM["battery"], HM["hp"]
+        group(part_water, W["s"], (*W["o"], 0.5))
+        group(part_battery, B["s"], (*B["o"], 0.5))
+        x, y = P["o"]
+        rbox(x - 8, y - 4.5, 0, 16.5, 8.5, 0.35, mat("pebble", "#a7afb8", rough=0.95), bevel=0.1, name="hpbed")
+        group(part_heatpump, P["s"], (x, y, 0.35))
+        home_ac()
+    if NIGHT:
+        # Wandleuchte an der Tür
+        d = bpy.data.lights.new("doorlamp", "POINT")
+        d.energy, d.color, d.shadow_soft_size = 900, hexcol("#ffcf94")[:3], 0.8
+        o = bpy.data.objects.new("doorlamp", d)
+        bpy.context.scene.collection.objects.link(o)
+        o.location = V(-4.5, -1.5, 13.5)
+
+
 def main():
     reset()
     if SCENE.startswith("car_"):
@@ -1110,6 +1436,8 @@ def main():
         icon_car(False)
     elif SCENE == "icon_car":
         icon_car(True)
+    elif SCENE.startswith("home_"):
+        scene_home(full="_full" in SCENE)
     elif SCENE.startswith("icon_"):
         globals()[SCENE]()
     else:
