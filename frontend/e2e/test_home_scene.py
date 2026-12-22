@@ -37,14 +37,14 @@ def test_wall_fits_one_screen_with_five_devices(phone):
 def test_boost_can_be_started_while_control_is_off(phone):
     ph = phone(scenario="water_off")
     page = ph.open("/")
-    btn = page.locator(".quick-water .segment button", has_text="Boost")
+    btn = page.locator(".quick-water .heat-boost", has_text="Boost starten")
     btn.wait_for(state="visible")
     assert btn.is_enabled()
-    # „Aus“ ist markiert, „Automatik“ schaltet die Steuerung wieder ein
+    # „Aus“ ist markiert, eine Betriebsart schaltet die Steuerung wieder ein
     assert page.locator(".quick-water .segment button", has_text="Aus").get_attribute("aria-checked") == "true"
-    ph.tap(page.locator(".quick-water .segment button", has_text="Automatik"))
+    ph.tap(page.locator(".quick-water .segment button", has_text="Nur Sonne"))
     page.wait_for_timeout(300)
-    assert ph.actions()[-1][2]["action"] == "auto"
+    assert ph.actions()[-1][2] == {"action": "set_mode", "value": "pv_only"}
     page.goto(page.url.rstrip("/") + "/warmwasser", wait_until="networkidle")
     assert page.locator(".btn", has_text="Boost starten").first.is_enabled()
 
@@ -132,3 +132,40 @@ def test_wall_shows_grid_balance(phone):
     page = ph.open("/wall")
     page.locator(".nb-pin").wait_for(state="visible")
     assert "Netz" in (page.locator(".nb").get_attribute("aria-label") or "")
+
+
+def test_night_sky_with_moon_in_both_themes(phone):
+    for theme in ("light", "dark"):
+        ph = phone(scenario="all_night", theme=theme)
+        page = ph.open("/")
+        page.locator(".hs-night.in .hs-moon").wait_for(state="visible")
+        assert page.locator(".sky.night").count() == 1
+        # Werte stehen hell auf dunklem Himmel, die Seite bleibt im gewählten Design
+        color = page.locator(".hs-tag.tl .hs-tag-value").evaluate("e => getComputedStyle(e).color")
+        assert min(int(v) for v in color[4:-1].split(",")) > 200
+        assert page.evaluate("document.documentElement.dataset.theme") == theme
+
+
+def test_charts_wait_until_they_are_near(phone):
+    """Ein Diagramm unterhalb des Bildschirms darf den Seitenwechsel nicht bremsen."""
+    ph = phone(scenario="all_devices")
+    page = ph.open("/warmwasser")
+    page.locator(".chart-wrap").first.wait_for(state="attached")
+    page.wait_for_timeout(500)
+    assert page.locator(".chart-wrap canvas").count() == 0
+    page.locator(".chart-wrap").first.scroll_into_view_if_needed()
+    page.locator(".chart-wrap canvas").first.wait_for(state="visible")
+
+
+def test_page_animations_pause_behind_the_menu(phone):
+    ph = phone(scenario="all_devices", reduced=False)
+    page = ph.open("/")
+    running = """() => document.getAnimations().filter((a) => a.playState === "running"
+        && a.effect.getTiming().iterations === Infinity && document.getElementById("root").contains(a.effect.target)).length"""
+    assert page.evaluate(running) > 0
+    page.locator(".tab-more").click()
+    page.wait_for_timeout(600)
+    assert page.evaluate(running) == 0
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(600)
+    assert page.evaluate(running) > 0

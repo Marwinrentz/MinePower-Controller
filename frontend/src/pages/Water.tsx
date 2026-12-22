@@ -20,7 +20,7 @@ import {
 import { useI18n } from "../i18n";
 import { confirmTouch } from "../components/Confirm";
 import { heatSentence, waterSentence } from "../lib/explain";
-import { HEAT_ICON, HEAT_LABEL, HEAT_TONE, devPower, devTemp, heatKind, type HeatKind } from "../lib/heat";
+import { HEAT_ICON, HEAT_LABEL, HEAT_MODES, HEAT_MODE_ICON, HEAT_TONE, devPower, devTemp, heatKind, type HeatKind, type HeatMode } from "../lib/heat";
 import { fmtCt, fmtDuration, fmtTemp, fmtW } from "../lib/format";
 import type { SnapshotDevice } from "../lib/types";
 import { useDeviceCommand } from "../lib/useCommand";
@@ -36,9 +36,6 @@ function isCooling(dev: SnapshotDevice): boolean {
   return mode === "kühlen" || mode === "cooling" || mode === "cool";
 }
 
-type WMode = "pv_only" | "pv_price" | "schedule" | "off";
-const MODES: WMode[] = ["pv_only", "pv_price", "schedule", "off"];
-const MODE_ICON = { pv_only: "sun", pv_price: "price", schedule: "clock", off: "stop" } as const;
 
 function WaterDetail({ dev }: { dev: SnapshotDevice }) {
   const { t } = useI18n();
@@ -58,7 +55,7 @@ function WaterDetail({ dev }: { dev: SnapshotDevice }) {
 
   const confirmed = useMemo(() => ({ mode: dev.mode ?? "pv_only", boost: dev.boost === true }), [dev.mode, dev.boost]);
   const cmd = useDeviceCommand(dev.id, confirmed);
-  const mode = cmd.shown<string>("mode", confirmed.mode) as WMode;
+  const mode = cmd.shown<string>("mode", confirmed.mode) as HeatMode;
   const boost = cmd.shown<boolean>("boost", confirmed.boost);
   const remaining = useCountdown(dev.boost ? dev.boost_state?.remaining_s : null);
   const boostPointless = !boost && boostTooHot(dev);
@@ -158,13 +155,13 @@ function WaterDetail({ dev }: { dev: SnapshotDevice }) {
 
       <Card>
         <CardHead title={t("heat.mode")} />
-        <Segment<WMode>
+        <Segment<HeatMode>
           size="lg"
           ariaLabel={t("heat.mode")}
           value={mode}
           onChange={(v) => void cmd.send("set_mode", v, { mode: v })}
           pending={cmd.pending("mode") ? mode : null}
-          options={MODES.map((m) => ({ value: m, label: t(`modes.water.${m}`), icon: MODE_ICON[m] }))}
+          options={HEAT_MODES.map((m) => ({ value: m, label: t(`modes.water.${m}`), icon: HEAT_MODE_ICON[m] }))}
         />
         <p className="mode-help" aria-live="polite">{t(`modes.waterHelp.${mode}`)}</p>
         {mode === "schedule" && <ScheduleEditor deviceId={dev.id} />}
@@ -273,7 +270,6 @@ function WaterAdvanced({ saved, onSave, globalLimit }: {
 
 /* ------------------------------------------------------------ Wärmepumpe, Klima */
 
-type HMode = WMode;
 
 /** Wärmepumpe oder Klimaanlage: regelt selbst, MinePower gibt frei. Statt
  *  Speicher und Boost-Temperatur zeigt die Karte das Gerät, den Zustand der
@@ -291,7 +287,7 @@ function HeatPumpDetail({ dev }: { dev: SnapshotDevice }) {
 
   const confirmed = useMemo(() => ({ mode: dev.mode ?? "pv_only", boost: dev.boost === true }), [dev.mode, dev.boost]);
   const cmd = useDeviceCommand(dev.id, confirmed);
-  const mode = cmd.shown<string>("mode", confirmed.mode) as HMode;
+  const mode = cmd.shown<string>("mode", confirmed.mode) as HeatMode;
   const boost = cmd.shown<boolean>("boost", confirmed.boost);
   const remaining = useCountdown(dev.boost ? dev.boost_state?.remaining_s : null);
   const s = heatSentence(dev, t);
@@ -364,13 +360,13 @@ function HeatPumpDetail({ dev }: { dev: SnapshotDevice }) {
 
       <Card>
         <CardHead title={t("heat.mode")} />
-        <Segment<HMode>
+        <Segment<HeatMode>
           size="lg"
           ariaLabel={t("heat.mode")}
           value={mode}
           onChange={(v) => void cmd.send("set_mode", v, { mode: v })}
           pending={cmd.pending("mode") ? mode : null}
-          options={MODES.map((m) => ({ value: m, label: t(`modes.water.${m}`), icon: MODE_ICON[m] }))}
+          options={HEAT_MODES.map((m) => ({ value: m, label: t(`modes.water.${m}`), icon: HEAT_MODE_ICON[m] }))}
         />
         {mode === "schedule" && <ScheduleEditor deviceId={dev.id} />}
       </Card>

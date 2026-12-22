@@ -1,16 +1,18 @@
 /** Bedienung je Gerät als Auswahl – überall gleich gebaut (Handy-Übersicht und
- *  Schnellzugriff am Desktop): links Automatik, in der Mitte der Eingriff,
- *  rechts Aus bzw. Sperren. Was gerade gilt, ist markiert. */
+ *  Schnellzugriff am Desktop): Auto und Batterie mit Automatik, Eingriff und
+ *  Aus bzw. Sperren, Wärmegeräte mit ihren Betriebsarten und dem Boost. */
 import { useEffect, useMemo, useState } from "react";
 import type { T } from "../i18n";
 import { post } from "../lib/api";
 import { boostTooHot, confirmBoost, confirmFast } from "../lib/deviceActions";
 import { fmtDuration } from "../lib/format";
+import { HEAT_MODES, HEAT_MODE_ICON, type HeatMode } from "../lib/heat";
 import type { Snapshot, SnapshotDevice } from "../lib/types";
 import { useDeviceCommand } from "../lib/useCommand";
 import { toast } from "../store/toast";
 import { confirmTouch } from "./Confirm";
-import { Segment, type SegmentOption } from "./ui";
+import { Icon } from "./icons";
+import { Button, Segment, type SegmentOption } from "./ui";
 
 export function CarControl({ dev, t, size }: { dev: SnapshotDevice; t: T; size?: "md" | "lg" }) {
   const confirmed = useMemo(() => ({ override: dev.override ?? null }), [dev.override]);
@@ -32,33 +34,29 @@ export function CarControl({ dev, t, size }: { dev: SnapshotDevice; t: T; size?:
   );
 }
 
-/** Warmwasser, Wärmepumpe, Klima: Automatik, Boost (bzw. Freigabe), Aus. */
+/** Warmwasser, Wärmepumpe, Klima: dieselben Betriebsarten wie auf der
+ *  Detailseite, darunter der Boost (bei Selbstreglern die Freigabe). */
 export function HeatControl({ dev, t, size }: { dev: SnapshotDevice; t: T; size?: "md" | "lg" }) {
-  const real = dev.boost ? "boost" : dev.mode === "off" ? "off" : "auto";
-  const confirmed = useMemo(() => ({ choice: real }), [real]);
+  const confirmed = useMemo(() => ({ mode: dev.mode ?? "pv_only", boost: dev.boost === true }), [dev.mode, dev.boost]);
   const cmd = useDeviceCommand(dev.id, confirmed);
-  const value = cmd.shown<string>("choice", real);
+  const mode = cmd.shown<string>("mode", confirmed.mode) as HeatMode;
+  const boost = cmd.shown<boolean>("boost", confirmed.boost);
   const self = dev.self_regulating === true;
-  const choose = async (v: string) => {
-    if (v === "boost") {
-      if (await confirmBoost(dev, t)) void cmd.send("boost", undefined, { choice: v });
-    } else if (v === "auto") {
-      void cmd.send("auto", undefined, { choice: v });
-    } else if (dev.mode === "off") {
-      void cmd.send("boost_off", undefined, { choice: v });       // war schon aus, nur der Boost läuft
-    } else {
-      void cmd.send("set_mode", "off", { choice: v });
-    }
+  const toggle = async () => {
+    if (!boost && !(await confirmBoost(dev, t))) return;
+    void cmd.send(boost ? "boost_off" : "boost", undefined, { boost: !boost });
   };
   return (
-    <Segment size={size} ariaLabel={`${dev.name}: ${t("heat.mode")}`} value={value} onChange={(v) => void choose(v)}
-             pending={cmd.pending("choice") ? value : null}
-             options={[
-               { value: "auto", label: t("home.carAuto"), icon: "auto" },
-               { value: "boost", label: self ? t("home.release") : t("home.actBoost"), icon: "boost",
-                 disabled: value !== "boost" && (!dev.online || boostTooHot(dev)) },
-               { value: "off", label: t("modes.water.off"), icon: "power" },
-             ]} />
+    <div className="heat-control">
+      <Segment<HeatMode> size={size} ariaLabel={`${dev.name}: ${t("heat.mode")}`} value={mode}
+               onChange={(v) => void cmd.send("set_mode", v, { mode: v })} pending={cmd.pending("mode") ? mode : null}
+               options={HEAT_MODES.map((m) => ({ value: m, label: t(`modes.water.${m}`), icon: HEAT_MODE_ICON[m] }))} />
+      <Button className={`heat-boost ${boost ? "on" : ""}`} pressed={boost} loading={cmd.pending("boost")} onClick={() => void toggle()}
+              disabled={!boost && (!dev.online || boostTooHot(dev))}>
+        <Icon name={boost ? "stop" : "boost"} size={18} />
+        {t(boost ? (self ? "heat.releaseStop" : "heat.boostStop") : (self ? "heat.releaseStart" : "heat.boostStart"))}
+      </Button>
+    </div>
   );
 }
 

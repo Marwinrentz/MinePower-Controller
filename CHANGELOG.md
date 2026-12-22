@@ -4,6 +4,18 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
+## 3.7.6 (unveröffentlicht)
+
+### Neu
+- Nachts steht hinter dem Haus ein dunkler Himmel mit Mond und Sternen, der weich in das helle oder dunkle Design übergeht. Auch in der Wand-Ansicht
+
+### Geändert
+- Warmwasser, Wärmepumpe und Klima zeigen auf der Übersicht ihre echten Betriebsarten (Nur Sonne, Sonne + günstig, Zeitplan, Aus) und darunter den Boost, statt „Automatik“
+
+### Behoben
+- iPhone: keine weiße Leiste mehr oben, die App läuft bis unter Uhr und Akku. Dafür das App-Symbol einmal löschen und neu zum Home-Bildschirm hinzufügen
+- „Mehr“-Menü und Wechsel zwischen den Seiten laufen flüssiger: Diagramme entstehen erst, wenn sie in Sichtweite kommen, und die Animationen dahinter pausieren, solange das Menü offen ist
+
 ## 3.7.5 (2026-12-22)
 
 ### Neu

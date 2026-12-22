@@ -10,15 +10,16 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
-    <!-- Statusleiste und Browser-Leiste in der Farbe der App, nicht in Grün.
-         Hell: iOS-Statusleiste 'default" (dunkle Schrift, Inhalt darunter).
-         Dunkel: 'black-translucent" (Inhalt randlos unter der Statusleiste,
-         Kopfzeile rückt per safe-area-inset-top unter die Dynamic Island). -->
+    <!-- iOS-Statusleiste immer 'black-translucent": Die App läuft randlos
+         unter Uhr und Akku, statt darüber eine weiße Leiste zu zeigen. iOS
+         liest den Wert nur aus dieser Datei, nicht nachträglich per Skript.
+         Die Schrift ist dann weiß; im hellen Design dunkelt theme.css
+         (.shell::before) den Rand dahinter weich ab. -->
     <meta name="theme-color" content="#f3f5f8" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="MinePower" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="format-detection" content="telephone=no" />
     <!-- Farbschema vor dem ersten Bild setzen. Als eigene Datei, nicht
          inline: Die Content-Security-Policy erlaubt nur Skripte vom eigenen

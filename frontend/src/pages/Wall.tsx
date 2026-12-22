@@ -12,7 +12,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BalanceMeter } from "../components/BalanceMeter";
-import { HomeScene, sceneNight } from "../components/HomeScene";
+import { HomeScene, Sky, sceneNight } from "../components/HomeScene";
 import { Icon, type IconName } from "../components/icons";
 import { AnimatedValue } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -183,7 +183,8 @@ export function Wall() {
   ];
 
   return (
-    <div className={`wall tone-${state.tone} ${dim ? "dim" : ""} ${sceneNight(snapshot) ? "hm-night" : "hm-day"}`}>
+    <div className={`wall tone-${state.tone} ${dim ? "dim" : ""}`} data-theme={sceneNight(snapshot) ? "dark" : undefined}>
+      <Sky night={sceneNight(snapshot)} />
       <header className="wall-head">
         <div className="wall-say">
           <h1 className="wall-headline">{state.headline}</h1>

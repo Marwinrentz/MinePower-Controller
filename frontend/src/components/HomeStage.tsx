@@ -9,8 +9,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type TouchEvent } from "react";
 import { useI18n } from "../i18n";
 import { fmtPct, fmtW } from "../lib/format";
+import { setBarColor } from "../store/theme";
 import type { Snapshot } from "../lib/types";
-import { HomeScene } from "./HomeScene";
+import { HomeScene, sceneNight } from "./HomeScene";
 import { PowerFlow } from "./PowerFlow";
 import { Icon } from "./icons";
 
@@ -67,7 +68,7 @@ export function HomeStage({ snapshot, view, onView }: { snapshot: Snapshot; view
   };
 
   return (
-    <section className="stage" aria-label={t(view === "house" ? "home.viewHouse" : "home.viewFlow")} onTouchStart={onStart} onTouchEnd={onEnd}>
+    <section className="stage" data-theme={sceneNight(snapshot) ? "dark" : undefined} aria-label={t(view === "house" ? "home.viewHouse" : "home.viewFlow")} onTouchStart={onStart} onTouchEnd={onEnd}>
       <div className="stage-box" ref={box} style={{ height }}>
         <div className={`stage-pane house ${shown === "house" ? "in" : "out"}`}>
           <HomeScene snapshot={snapshot} onHouse={() => onView("flow")} />
@@ -106,13 +107,13 @@ export function useStageScroll(root: RefObject<HTMLElement | null>, active: bool
     const el = root.current;
     if (!active || !el) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
+    let frame = 0, bar = "";
     const update = () => {
       frame = 0;
       const stage = el.querySelector<HTMLElement>(".stage");
       const sheet = el.querySelector<HTMLElement>(".hm-sheet");
-      const veil = el.querySelector<HTMLElement>(".hm-veil");
-      if (!stage || !sheet || !veil) return;
+      const veil = el.querySelector<HTMLElement>(".hm-veil"), sky = el.querySelector<HTMLElement>(".sky");
+      if (!stage || !sheet || !veil || !sky) return;
       // 0 = oben, 1 = die Karten sind am oberen Rand (offsetTop kennt kein transform)
       const y = Math.max(0, window.scrollY), end = Math.max(1, sheet.offsetTop - 90);
       const p = clamp01(y / end);
@@ -120,11 +121,15 @@ export function useStageScroll(root: RefObject<HTMLElement | null>, active: bool
       stage.style.transform = calm.matches || p === 0 ? "" : `translate3d(0, ${(Math.min(y, end) * LAG).toFixed(1)}px, 0) scale(${(1 - p * 0.06).toFixed(4)})`;
       // weich an- und auslaufen statt linear
       stage.style.opacity = (1 - fade * fade * (3 - 2 * fade)).toFixed(3);
+      // Der Himmel zieht und verblasst mit: oben entsteht nie ein Streifen in Seitenfarbe
+      sky.style.transform = calm.matches || p === 0 ? "" : `translate3d(0, ${(Math.min(y, end) * LAG).toFixed(1)}px, 0)`;
+      sky.style.opacity = stage.style.opacity;
       veil.style.opacity = clamp01(p / 0.3).toFixed(3);
       // Die unteren Werte erreicht die Überschrift der Karten zuerst: früher ausblenden
       stage.querySelectorAll<HTMLElement>(".hs-tag.bl, .hs-tag.br").forEach((tag) => { tag.style.opacity = clamp01(1 - p / 0.18).toFixed(3); });
       el.classList.toggle("gone", p > 0.7);
-      el.classList.toggle("scrolled", y > 6);
+      const color = p > 0.3 ? "" : getComputedStyle(el).getPropertyValue(el.classList.contains("hm-night") ? "--sky-night" : "--sky-day").trim();
+      if (color !== bar) { bar = color; setBarColor(color || null); }
     };
     const onScroll = () => { frame ||= requestAnimationFrame(update); };
     update();
@@ -133,6 +138,6 @@ export function useStageScroll(root: RefObject<HTMLElement | null>, active: bool
     ro.observe(el);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    return () => { cancelAnimationFrame(frame); ro.disconnect(); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
+    return () => { setBarColor(null); cancelAnimationFrame(frame); ro.disconnect(); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
   }, [root, active]);
 }

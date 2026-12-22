@@ -42,7 +42,8 @@ def test_shell_respects_safe_areas(phone, profile):
         assert not hits, hits[:3]
     # Keine Kopfzeile mehr (3.8); der Seitenanfang liegt unterhalb der Statusleiste
     assert page.locator(".topbar").count() == 0
-    for e in page.evaluate(RECTS_JS, ".main > .page > :first-child"):
+    # (der Himmel der Übersicht läuft absichtlich bis unter Uhr und Akku)
+    for e in page.evaluate(RECTS_JS, ".main > .page:not(.hm) > :first-child, .hm > .stage"):
         assert e["y"] >= safe["top"] - 0.5, e
     # Tab-Leiste über dem Home-Indikator, innerhalb der seitlichen Einzüge
     for e in page.evaluate(RECTS_JS, ".tabbar .tab"):
