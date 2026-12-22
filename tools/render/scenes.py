@@ -46,6 +46,7 @@ T = L["T"]
 NIGHT = SCENE.endswith("_night")
 HOLD = not SCENE.startswith("home")
 HM = L["home"]
+WATERGLASS = [False]
 
 #: Verschiebung für Baugruppen (Auto) – wird in allen Erzeugern angewandt
 OFF = [0.0, 0.0, 0.0]
@@ -109,7 +110,7 @@ def reset():
         cam_data.shift_y = (HM["cy"] - HM["vh"] / 2) / HM["vw"]
         sc.render.resolution_y = int(SIZE * HM["vh"] / HM["vw"])
     if NIGHT:
-        studio_light(sc, sun_energy=0.42, sky=0.13, sun_color="#a9c4ff", sky_color="#5b7bb8", refl=0.16)
+        studio_light(sc, sun_energy=0.62, sky=0.24, sun_color="#b9ceff", sky_color="#7d95c4", refl=0.22)
     else:
         studio_light(sc)
 
@@ -200,9 +201,30 @@ def mat(name: str, color: str, rough=0.5, metal=0.0, coat=0.0, emit: str | None 
     return m
 
 
+def calm_reflection(m, color="#76838f"):
+    """In Spiegelungen neutral statt kräftig grün – sonst färbt der Boden
+    Fenster und Lack."""
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    inp = b.inputs["Base Color"]
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs[7].default_value = hexcol(color)
+    if inp.links:
+        nt.links.new(inp.links[0].from_socket, mix.inputs[6])
+    else:
+        mix.inputs[6].default_value = inp.default_value
+    nt.links.new(lp.outputs["Is Glossy Ray"], mix.inputs["Factor"])
+    nt.links.new(mix.outputs[2], inp)
+    return m
+
+
 def holdout() -> bpy.types.Material:
     """Durchsichtig im PNG – hier zeichnet das Frontend live darunter."""
     if not HOLD:
+        if WATERGLASS[0]:
+            return mat("waterglass", "#2a6fb4", rough=0.12, coat=0.8, emit="#3d8fe0", emit_strength=0.55)
         return mat("nohold", "#11161d", rough=0.15, coat=0.8)
     if "holdout" in MATS:
         return MATS["holdout"]
@@ -468,7 +490,7 @@ def plate_mat(T=T):
     nt.links.new(sub.outputs[0], sc.inputs[0])
     nt.links.new(sc.outputs[0], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], b.inputs["Base Color"])
-    MATS["plate"] = m
+    MATS["plate"] = calm_reflection(m)
     return m
 
 
@@ -1038,24 +1060,19 @@ def icon_house():
 
 def icon_car(present: bool):
     plate()
-    steel = mat("post", "#9aa3ad", rough=0.4, metal=0.5)
-    rbox(14, -22, 0, 3, 3, 24, steel, bevel=0.4, name="post")
-    rbox(12, -19, 13, 7, 3, 10, mat("wbwhite", "#f6f7f9", rough=0.25, coat=0.5), bevel=0.8, name="wb")
-    rbox(13, -16.1, 16.5, 5, 0.25, 1.7, mat("wbdark", "#161a20", rough=0.2), bevel=0.15, name="wbdisp")
+    I = L["icons"]["car"]
+    px, py = I["post"]
+    rbox(px - 1.4, py - 2.4, 0, 2.8, 4.8, 15.5, mat("post", "#2e353f", rough=0.4, metal=0.2), bevel=0.7, name="post")
+    rbox(px + 1.3, py - 1.8, 7.6, 0.4, 3.6, 6.4, mat("wbwhite", "#f6f7f9", rough=0.25, coat=0.5), bevel=0.35, name="wbf")
+    rbox(px + 1.6, py - 1.2, 11.8, 0.2, 2.4, 0.7, mat("wbled", "#9be7b0", emit="#3ddc84", emit_strength=3.0), bevel=0.08,
+         name="wbled")
     if present:
-        OFF[:] = [0, 0, 0]
-        before = set(bpy.data.objects)
-        car(lights_on=True, roof_slot=False)
-        k = L["icons"]["carScale"]
-        piv = bpy.data.objects.new("carpivot", None)
-        bpy.context.scene.collection.objects.link(piv)
-        for o in set(bpy.data.objects) - before:
-            if o.parent is None and o is not piv:
-                o.parent = piv
-        piv.scale = (k, k, k)
-        # Kabel nicht skaliert: vom Wallbox-Stecker zur (skalierten) Nase
-        bezier([(15.5, -16.0, 13.5), (20, -12, 0.5), (23.5 * k, -4 * k, 0.5), (19.9 * k, -3.0 * k, 5.2 * k)], 0.6,
-               mat("cable", "#20242a", rough=0.55), name="cable")
+        k, (ox, oy) = I["s"], I["o"]
+        group(lambda: car(lights_on=True, roof_slot=False), k, (ox, oy, 0))
+        e = I["cable"][-1]
+        bezier(I["cable"], 0.5, mat("cable", "#15181d", rough=0.5), name="cable")
+        cyl_axis("y", (e[0], e[2]), e[1] - 2.0, 0.62, 2.2, mat("plug", "#22272e", rough=0.35), bevel=0.18, verts=32,
+                 name="plug")
     else:
         line = mat("pline", "#ffffff", rough=0.6)
         for (x0, y0, dx, dy) in ((-21, -9, 42, 0.6), (-21, 8.4, 42, 0.6), (-21, -9, 0.6, 18), (20.4, -9, 0.6, 18)):
@@ -1155,7 +1172,7 @@ def group(fn, scale, pos):
 def warm(name, day="#1c2530", strength=3.2):
     """Fensterglas: tags dunkel spiegelnd, nachts warm erleuchtet."""
     if NIGHT:
-        return mat(name + "_n", "#ffd9a0", rough=0.4, emit="#ffbe6b", emit_strength=strength)
+        return mat(name + "_n", "#7a5a34", rough=0.25, coat=0.6, emit="#ffb45c", emit_strength=strength * 0.42)
     return mat(name, day, rough=0.05, coat=1.0)
 
 
@@ -1205,7 +1222,7 @@ def home_house(pv=True):
         yy = y0 + 0.3 + i * span / n
         yc = yy + span / n / 2
         ztop = R - (R - h) * abs(yc - ym) / ((y1 - y0) / 2) - 1.0
-        rbox(x1 - 0.05, yy + 0.04, h - 3.0, 0.4, span / n - 0.08, ztop - h + 3.0, wood[(i * 5) % 3], bevel=0.06, segs=2,
+        rbox(x1 - 0.05, yy + 0.04, h - 3.0, 0.4, span / n - 0.08, ztop - h + 3.9, wood[(i * 5) % 3], bevel=0.06, segs=2,
              name="clad")
     # Dach: zwei Platten mit Überstand, Stehfalz
     roof = mat("roof", "#343b45", rough=0.55, metal=0.2)
@@ -1279,8 +1296,6 @@ def home_annex():
     # Pfosten und Riegel
     for (x, y) in ((x0 + 0.1, y1 - 0.8), (x1 - 0.8, y1 - 0.8), (x1 - 0.8, y0)):
         rbox(x, y, 0, 0.8, 0.8, h, fr, bevel=0.08, name="apost")
-    rbox(x0 + (x1 - x0) * 0.5 - 0.2, y1 - 0.6, 0.5, 0.4, 0.4, h - 0.5, fr, bevel=0.05, name="amid")
-    rbox(x1 - 0.6, (y0 + y1) / 2 - 0.2, 0.5, 0.4, 0.4, h - 0.5, fr, bevel=0.05, name="amid2")
     rbox(x0, y1 - 0.8, 0, x1 - x0, 0.8, 0.9, fr, bevel=0.08, name="asill")
     rbox(x1 - 0.8, y0, 0, 0.8, y1 - y0, 0.9, fr, bevel=0.08, name="asill2")
     # Flachdach mit umlaufender Kante
@@ -1335,7 +1350,7 @@ def hedge(x0, y0, x1, y1, h=4.5, w=2.6):
 def home_ground():
     T2 = HM["T"]
     rbox(-T2, -T2, -6, 2 * T2, 2 * T2, 6, plate_mat(T2), bevel=0.8, name="plate")
-    lawn = mat("lawn", "#86ad62", rough=0.95)
+    lawn = calm_reflection(mat("lawn", "#86ad62", rough=0.95))
     rbox(-T2 + 1.6, -T2 + 1.6, -0.2, 2 * T2 - 3.2, 2 * T2 - 3.2, 0.32, lawn, bevel=0.3, name="lawn")
     pave = mat("pave", "#b7bec6", rough=0.7)
     joint = mat("pavejoint", "#98a1ab", rough=0.8)
@@ -1405,7 +1420,9 @@ def scene_home(full: bool):
     if full:
         home_car()
         W, B, P = HM["water"], HM["battery"], HM["hp"]
+        WATERGLASS[0] = True
         group(part_water, W["s"], (*W["o"], 0.5))
+        WATERGLASS[0] = False
         group(part_battery, B["s"], (*B["o"], 0.5))
         x, y = P["o"]
         rbox(x - 8, y - 4.5, 0, 16.5, 8.5, 0.35, mat("pebble", "#a7afb8", rough=0.95), bevel=0.1, name="hpbed")

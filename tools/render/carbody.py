@@ -145,7 +145,7 @@ def build(lights_on, wheels, wheel_z, arch_r, port, soc=None, holdout=True, name
     band = np.where(front, np.minimum(0.62 - np.abs(Z - zl), X - 16.2 + 0.0 * Y), -9)
     m["band"] = band
     drl = np.where(front, np.minimum(0.13 - np.abs(Z - zl - 0.26), X - 16.6), -9)
-    proj = np.where(front, smin(0.30 - np.abs(Z - zl + 0.20), 0.95 - np.abs(np.abs(Y) - 5.55), k=0.08), -9)
+    proj = np.where(front, smin(0.17 - np.abs(Z - zl + 0.22), 1.0 - np.abs(np.abs(Y) - 5.3), k=0.05), -9)
     m["lamp"] = np.maximum(drl, proj)
     m["intake"] = np.where(front, smin(0.62 - np.abs(Z - 3.35), 4.7 - np.abs(Y), k=0.18), -9)
     # Rücklicht als schmales Band um die Ecke
