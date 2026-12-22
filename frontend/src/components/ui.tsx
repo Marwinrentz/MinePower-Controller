@@ -148,7 +148,7 @@ export function ToggleRow({ label, help, on, onChange, disabled, children }: {
 }
 
 export type SegmentOption<T extends string> = {
-  value: T; label: string; title?: string; icon?: IconName; hint?: string;
+  value: T; label: string; title?: string; icon?: IconName; hint?: string; disabled?: boolean;
 };
 
 /** Segment-Auswahl. `size="lg"` füllt die Breite und gibt jedem Feld mindestens
@@ -168,6 +168,7 @@ export function Segment<T extends string>({ options, value, onChange, ariaLabel,
           type="button"
           role="radio"
           title={o.title}
+          disabled={o.disabled}
           aria-checked={o.value === value}
           className={o.value === value ? "active" : ""}
           onClick={() => o.value !== value && onChange(o.value)}

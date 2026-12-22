@@ -125,7 +125,11 @@ def test_heater_intents(loop):
     assert loop._grid_intents([], [heater()], cheap=True)
     assert not loop._grid_intents([], [heater(temp=60)], cheap=True)       # Ziel erreicht
     assert loop._grid_intents([], [heater(mode="pv_only", boost=True)], cheap=False)
-    assert not loop._grid_intents([], [heater(mode="off", boost=True)], cheap=True)
+    # Ausschalten beendet den Boost; bei 'Aus' neu gestartet, zählt er als Last
+    switched_off = heater(mode="pv_only", boost=True)
+    switched_off.controller.s.mode = "off"
+    assert not loop._grid_intents([], [switched_off], cheap=True)
+    assert loop._grid_intents([], [heater(mode="off", boost=True)], cheap=False)
 
 
 def test_device_program_is_foreign_not_grid_intent(loop):

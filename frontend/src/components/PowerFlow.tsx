@@ -12,22 +12,23 @@
  *
  *  Die Leitungen sind dynamisch:
  *   - sie erscheinen farbig nur, wenn wirklich Strom fließt,
- *   - Pfeil und laufende Punkte zeigen die Richtung (Einspeisen, Laden …),
- *   - je mehr Leistung, desto dicker die Leitung und desto schneller die Punkte.
- *  Ohne Bewegungswunsch (prefers-reduced-motion) stehen die Punkte still,
- *  die Richtung zeigt dann der Pfeil.
+ *   - ein Lichtimpuls mit Schweif zeigt die Richtung (Einspeisen, Laden …),
+ *   - je mehr Leistung, desto kräftiger die Leitung und desto schneller der Impuls.
+ *  Ohne Bewegungswunsch (prefers-reduced-motion) steht der Impuls still, sein
+ *  Schweif zeigt die Richtung weiterhin.
  *
  *  Bilder und Leitungen liegen in einem gemeinsamen Koordinatensystem
  *  (400 × 510) mit festem Seitenverhältnis; die Zahlen darüber sind HTML,
  *  damit Schrift auf jedem Bildschirm gleich groß und scharf bleibt.
  */
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useI18n, type T } from "../i18n";
 import { fmtPct, fmtTemp, fmtW } from "../lib/format";
 import { HEAT_LABEL, HEAT_TONE, devPower, devTemp, heatKind } from "../lib/heat";
 import type { Snapshot, SnapshotDevice } from "../lib/types";
 import { BatteryArt, CarArt, ClimateArt, GridArt, HeatPumpArt, HouseArt, PvArt, WaterArt } from "./FlowArt";
+import { FlowPath } from "./FlowPath";
 import { Icon, type IconName } from "./icons";
 
 type Dir = "fwd" | "rev" | "none";
@@ -55,9 +56,6 @@ const PATH = {
 };
 
 const ROW_Y = 396;
-
-/** Animationsdauer aus Leistung: 1 kW ≈ 2,4 s je Durchlauf, 10 kW ≈ 0,7 s. */
-const duration = (w: number) => Math.max(0.6, Math.min(3.2, 3.2 - Math.log10(Math.max(w, 50) / 50) * 1.15));
 
 /** Leitungsstärke aus Leistung: 2 (kaum) bis 5,5 (≥ 11 kW). */
 const width = (w: number) => Math.max(2, Math.min(5.5, 2 + Math.log10(Math.max(w, 50) / 50) * 1.5));
@@ -177,7 +175,7 @@ export function consumers(t: T, snapshot: Snapshot): Consumer[] {
   return shown;
 }
 
-export function PowerFlow({ snapshot }: { snapshot: Snapshot }) {
+export function PowerFlow({ snapshot, onHouse }: { snapshot: Snapshot; onHouse?: () => void }) {
   const { t } = useI18n();
   const grid = snapshot.grid_power ?? 0;
   const bat = snapshot.battery?.power ?? 0;
@@ -225,47 +223,30 @@ export function PowerFlow({ snapshot }: { snapshot: Snapshot }) {
     };
   });
   const nodes = [...fixed, ...bottom];
-  const tones = Array.from(new Set(["pv", "grid-import", "grid-export", "battery", ...bottom.map((n) => n.tone)]));
+
+  const houseStyle = { left: pct(POS.house[0], VW), top: pct(POS.house[1] - (HOUSE_W * RATIO) / 2, VH), width: pct(HOUSE_W, VW) };
+  const house = (
+    <>
+      <span className="pflow-art"><HouseArt /></span>
+      <Label value={fmtW(snapshot.house_power)} sub={t("flow.house")} />
+    </>
+  );
 
   return (
-    <div className={`pflow ${slots.w < ART_W ? "dense" : ""}`} role="img" aria-label={describe(t, snapshot, nodes)}>
+    <div className={`pflow ${slots.w < ART_W ? "dense" : ""}`} role={onHouse ? "group" : "img"} aria-label={describe(t, snapshot, nodes)}>
       <svg className="pflow-lines" viewBox={`0 0 ${VW} ${VH}`} aria-hidden="true">
-        <defs>
-          {tones.map((tone) => (
-            <g key={tone}>
-              <marker id={`pf-arrow-${tone}`} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.2" markerHeight="3.2"
-                orient="auto-start-reverse" markerUnits="strokeWidth">
-                <path d="M 1 1 L 8 5 L 1 9" fill="none" stroke={`var(--c-${tone})`} strokeWidth="2"
-                  strokeLinecap="round" strokeLinejoin="round" />
-              </marker>
-              <marker id={`pf-dot-${tone}`} viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.4" markerHeight="2.4"
-                markerUnits="strokeWidth">
-                <circle cx="5" cy="5" r="4" fill={`var(--c-${tone})`} />
-              </marker>
-            </g>
-          ))}
-        </defs>
-        {nodes.map((n) => {
-          const on = n.dir !== "none";
-          const style = { "--dur": `${duration(n.watts).toFixed(2)}s`, "--w": width(n.watts).toFixed(2) } as CSSProperties;
-          return (
-            <g key={n.key} className={`pflow-wire tone-${n.tone} ${on ? "active" : ""} dir-${n.dir} ${n.absent ? "absent" : ""}`}
-               style={style}>
-              <path className="pflow-track" d={n.path}
-                markerEnd={on ? `url(#pf-${n.dir === "fwd" ? "arrow" : "dot"}-${n.tone})` : undefined}
-                markerStart={on ? `url(#pf-${n.dir === "fwd" ? "dot" : "arrow"}-${n.tone})` : undefined} />
-              {on && <path className="pflow-dots" d={n.path} />}
-            </g>
-          );
-        })}
+        {nodes.map((n) => (
+          <g key={n.key} className={`pflow-wire ${n.absent ? "absent" : ""}`}>
+            <FlowPath d={n.path} dir={n.dir} watts={n.watts} color={`var(--c-${n.tone})`} width={width(n.watts)} len={90} tail={44} />
+          </g>
+        ))}
       </svg>
 
       {nodes.map((n) => <FlowNode key={n.key} n={n} />)}
 
-      <div className="pflow-node tone-house" style={{ left: pct(POS.house[0], VW), top: pct(POS.house[1] - (HOUSE_W * RATIO) / 2, VH), width: pct(HOUSE_W, VW) }}>
-        <span className="pflow-art"><HouseArt /></span>
-        <Label value={fmtW(snapshot.house_power)} sub={t("flow.house")} />
-      </div>
+      {onHouse
+        ? <button type="button" className="pflow-node tone-house" style={houseStyle} aria-label={t("home.showHouse")} onClick={onHouse}>{house}</button>
+        : <div className="pflow-node tone-house" style={houseStyle}>{house}</div>}
     </div>
   );
 }

@@ -64,7 +64,7 @@ NIGHT = f"{DAY}T23:30:00+02:00"
 
 SCENARIOS = [
     "sun", "car_charging", "car_away", "car_asleep", "own_program", "boost", "battery_empty", "battery_full",
-    "offline", "error", "night", "grid_import", "waste",
+    "offline", "error", "night", "grid_import", "waste", "all_devices", "all_night", "water_off",
 ]
 
 
@@ -75,7 +75,7 @@ def _dev(snap: dict, category: str) -> dict:
 def scenario(name: str = "sun") -> dict:
     """Snapshot für einen Zustand. Grundlage ist ein echter Demo-Snapshot."""
     s = copy.deepcopy(BASE)
-    now = datetime.fromisoformat(NIGHT if name == "night" else NOON).astimezone(timezone.utc)
+    now = datetime.fromisoformat(NIGHT if name in ("night", "all_night") else NOON).astimezone(timezone.utc)
     s["time"] = now.isoformat()
     for d in s["devices"]:
         d["last_seen"] = s["time"]
@@ -93,12 +93,12 @@ def scenario(name: str = "sun") -> dict:
     bat.update(name="Hausbatterie", control_enabled=True, guard_mode="auto")
     s["battery_plan"] = {"intent": "auto", "label": "Automatik", "reason": "Automatik", "source": "auto"}
 
-    if name in ("sun", "car_charging"):
+    if name in ("sun", "car_charging", "all_devices"):
         car = 3450.0
         wb["data"].update(state="charging", power=car, current_set=5.0)
         wb.update(presence="charging", mode="pv_only")
         wb["decision"] = {"enable": True, "current_a": 5, "reason": "PV-Überschuss 3450 W"}
-        water = 400.0 if name == "sun" else 0.0
+        water = 0.0 if name == "car_charging" else 400.0
         if water:
             wh["data"].update(power=water, temperature_c=55.0, is_on=True)
             wh["decision"] = {"power_w": water, "reason": "PV-Überschuss 400 W"}
@@ -140,7 +140,7 @@ def scenario(name: str = "sun") -> dict:
         pv, bat_w, soc = 2400.0, 0.0, 58.0
         wh["command_error"] = "Leistung 3000 W nicht übernommen (Gerät meldet 0 W)"
         s["warnings"] = ["Heizstab folgt der Regelung nicht"]
-    elif name == "night":
+    elif name in ("night", "all_night"):
         pv, house, bat_w, soc = 0.0, 380.0, -380.0, 46.0
         wb.update(presence="asleep_plugged")
         wb["data"].update(state="connected", vehicle_reachable=False, soc=72.0)
@@ -158,6 +158,18 @@ def scenario(name: str = "sun") -> dict:
         s.update(waste_w=6900.0, waste_reason="Tesla Model Y: state=idle; Speicher voll")
 
     bat["data"].update(soc=soc, power=bat_w, min_soc=5.0, max_soc=100.0)
+    if name == "water_off":
+        wh.update(mode="off")
+        wh["decision"] = {"power_w": 0.0, "reason": "deaktiviert"}
+    if name in ("all_devices", "all_night"):
+        # Wärmepumpe und Klimaanlage zusätzlich zu Auto, Warmwasser und Speicher
+        for i, (kind, title, power, temp) in enumerate((("heat_pump", "Wärmepumpe", 1450.0, 41.0),
+                                                        ("climate", "Klima Wohnzimmer", 620.0, 22.0))):
+            d = copy.deepcopy(wh)
+            d.update(id=900 + i, name=title, kind=kind, self_regulating=True, target_temp_c=None)
+            d["data"].update(power=power, temperature_c=temp, is_on=True)
+            d["decision"] = {"power_w": power, "reason": f"PV-Überschuss {power:.0f} W"}
+            s["devices"].append(d)
     s["battery"] = {"soc": soc, "power": bat_w, "capacity_kwh": 10.0}
     grid = house + car + water + bat_w - pv
     if name == "waste":
@@ -226,7 +238,7 @@ class Mock:
             init += f"localStorage.setItem('mp_theme', '{theme}');"
         page.add_init_script(init)
         if freeze_time:
-            page.clock.set_fixed_time(datetime.fromisoformat(NIGHT if name == "night" else NOON))
+            page.clock.set_fixed_time(datetime.fromisoformat(NIGHT if name in ("night", "all_night") else NOON))
         page.route(re.compile(r".*/api/(?!ws).*"), self._handle)
         page.route_web_socket(re.compile(r".*/api/ws.*"), self._socket)
 

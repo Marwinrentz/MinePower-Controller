@@ -150,10 +150,10 @@
   --c-grid-import: #f87171;
   --c-grid-export: #60a5fa;
   --c-battery: #fbbf24;
-  --c-car: #22d3ee;
+  --c-car: #4fb3c4;
   --c-water: #a78bfa;
   --c-heatpump: #f472b6;
-  --c-climate: #38bdf8;
+  --c-climate: #6ba6cf;
   --c-house: #94a3b8;
   --c-waste: #fb923c;
   --ok: #34d399;
@@ -271,7 +271,7 @@ body { font-variant-numeric: tabular-nums; }
 }
 .tabbar-pill, .tab-more {
   -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
   border: 1px solid color-mix(in srgb, #ffffff 55%, var(--line));
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
   pointer-events: auto;
@@ -294,7 +294,7 @@ body { font-variant-numeric: tabular-nums; }
 }
 .tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab.active { color: var(--accent); }
-.tab-more { border-radius: 999px; flex: 0 0 64px; min-height: 64px; padding: 0; }
+.tab-more { background: color-mix(in srgb, var(--surface) 95%, transparent); border: 1px solid color-mix(in srgb, #ffffff 55%, var(--line)); border-radius: 999px; flex: 0 0 64px; min-height: 64px; padding: 0; }
 .tab-more span { font-size: 10px; }
 .tab-more.active { background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface)); }
 [data-theme="dark"] .tabbar-pill, [data-theme="dark"] .tab-more {
@@ -843,27 +843,7 @@ button.chip.on { background: var(--accent-soft); border-color: var(--accent); co
 .flow-card .card-head { margin-bottom: 0; }
 .pflow { aspect-ratio: 400 / 510; margin: var(--s2) auto 0; max-width: 540px; position: relative; width: 100%; }
 .pflow-lines { height: 100%; inset: 0; overflow: visible; position: absolute; width: 100%; }
-.pflow-track {
-  fill: none; stroke: var(--line-strong); stroke-dasharray: 1.5 5; stroke-linecap: round; stroke-width: 1.6; opacity: 0.55;
-  transition: stroke-width var(--t-med), opacity var(--t-med);
-}
-.pflow-wire.absent .pflow-track { opacity: 0.25; }
-.pflow-wire.active .pflow-track { opacity: 1; stroke-dasharray: none; stroke-width: calc(var(--w, 2.5) * 1px); }
-.pflow-dots {
-  animation: pflow-fwd var(--dur, 2s) linear infinite; fill: none; stroke: #fff; stroke-dasharray: 0 18;
-  stroke-linecap: round; stroke-width: calc(var(--w, 2.5) * 0.7px + 1px); opacity: 0.95;
-}
-.pflow-wire.dir-rev .pflow-dots { animation-name: pflow-rev; }
-@keyframes pflow-fwd { from { stroke-dashoffset: 18; } to { stroke-dashoffset: 0; } }
-@keyframes pflow-rev { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 18; } }
-.pflow-wire.active.tone-pv .pflow-track { stroke: var(--c-pv); }
-.pflow-wire.active.tone-grid-import .pflow-track { stroke: var(--c-grid-import); }
-.pflow-wire.active.tone-grid-export .pflow-track { stroke: var(--c-grid-export); }
-.pflow-wire.active.tone-battery .pflow-track { stroke: var(--c-battery); }
-.pflow-wire.active.tone-car .pflow-track { stroke: var(--c-car); }
-.pflow-wire.active.tone-water .pflow-track { stroke: var(--c-water); }
-.pflow-wire.active.tone-heatpump .pflow-track { stroke: var(--c-heatpump); }
-.pflow-wire.active.tone-climate .pflow-track { stroke: var(--c-climate); }
+.pflow-wire.absent { opacity: 0.4; }
 
 .pflow-node {
   align-items: center; border-radius: var(--r-lg); color: var(--text-strong); display: flex; flex-direction: column;
@@ -973,8 +953,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .fa-port { fill: #9aa3ad; }
 .fa.on .fa-port { fill: #4ade80; filter: drop-shadow(0 0 1.5px #4ade80); }
 .fa.asleep .fa-lamp { fill: #d5dbe2; }
-@keyframes fa-current { from { stroke-dashoffset: 10.4; } to { stroke-dashoffset: 0; } }
-.fa-current { animation: fa-current 0.9s linear infinite; fill: none; stroke: #4ade80; stroke-dasharray: 1.2 4; stroke-linecap: round; stroke-width: 1.1; }
 
 @keyframes led { 50% { opacity: 0.4; } }
 @keyframes cable { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
@@ -1217,7 +1195,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  .pflow-dots { animation: none !important; }
   .fa-glint { display: none; }
   .fa-fan, .fa-air { animation: none !important; }
   .b-bubble { display: none; }
@@ -1299,23 +1276,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 
 /* Ein gemeinsames Raster für alle Zeilen: Beschriftung und Wert so breit wie
    nötig (nie abgeschnitten, nie umbrochen), der Balken bekommt den Rest. */
-.wbars { align-items: center; column-gap: clamp(12px, 1.4vw, 28px); display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content; row-gap: clamp(12px, 2vh, 26px); }
-.wbar { display: contents; }
-.wbar-label { align-items: center; color: var(--text-strong); display: flex; font-size: clamp(16px, 1.5vw, 30px); font-weight: 600; gap: var(--s3); min-width: 0; white-space: nowrap; }
-.wbar-label svg { flex-shrink: 0; }
-.wbar-track { background: var(--surface-3); border-radius: var(--r-full); height: clamp(18px, 2.6vh, 36px); overflow: hidden; position: relative; }
-.wbar-fill { border-radius: var(--r-full); height: 100%; transition: width 600ms var(--ease-out); }
-.wbar-mid { border-left: 2px dashed var(--line-strong); bottom: 0; left: 50%; opacity: 0.6; position: absolute; top: 0; }
-.wbar-value { color: var(--text-dim); display: flex; flex-direction: column; font-size: clamp(20px, 2vw, 40px); font-weight: 650; letter-spacing: -0.02em; line-height: 1.05; min-width: 4.4em; text-align: right; white-space: nowrap; }
-.wbar-value small { color: var(--text-dim); font-size: clamp(12px, 0.9vw, 18px); font-weight: 650; letter-spacing: 0; }
-.wbar.idle .wbar-label { color: var(--text-dim); }
-.wbars-scale { color: var(--text-dim); font-size: clamp(12px, 0.9vw, 16px); font-weight: 650; grid-column: 2;
-  height: 1.4em; position: relative; }
-.wbars-scale span { position: absolute; top: 0; }
-.wbars-scale span:nth-child(1) { left: 0; }
-.wbars-scale span:nth-child(2) { left: 50%; transform: translateX(-50%); }
-.wbars-scale span:nth-child(3) { right: 0; }
 
 /* Auto schläft angesteckt: Auto da, aber gedämpft, Licht aus */
 
@@ -1429,8 +1389,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .sa-cell.edge, .sa-batfill.edge { animation: sa-blink 1.6s ease-in-out infinite; }
 @keyframes sa-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 .sa-cable { fill: none; stroke: #23272e; stroke-linecap: round; stroke-width: 0.9; }
-.sa-current { animation: fa-current 0.9s linear infinite; fill: none; stroke: #4ade80; stroke-dasharray: 0.6 2.4; stroke-linecap: round; stroke-width: 0.45; }
-.sa-current.rev { animation-direction: reverse; stroke: #fbbf24; }
 .sa-port { fill: #9aa3ad; }
 .sa.plugged .sa-port { fill: #60a5fa; }
 .sa.on .sa-port { fill: #4ade80; filter: drop-shadow(0 0 1.6px #4ade80); }
@@ -1466,7 +1424,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .sa-pipe.hot { stroke: #e5484d; }
 .sa-pipe.cold { stroke: #3b82f6; }
 .sa-bat .sa-pipe.cold { stroke: #2b3038; }
-.sa-flow { animation: fa-current 0.8s linear infinite; fill: none; stroke: #ffffff; stroke-dasharray: 0.8 3.2; stroke-linecap: round; stroke-opacity: 0.9; stroke-width: 0.7; }
 .sa-air { fill: none; stroke-linecap: round; stroke-width: 0.9; opacity: 0; animation: sa-air 2.4s ease-in-out infinite; }
 .sa-air.warm { stroke: #fb923c; }
 .sa-air.cool { stroke: #38bdf8; }
@@ -1476,7 +1433,7 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .sa-boxsoc { transition: width var(--t-slow); }
 [data-theme="dark"] .sa { filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5)); }
 @media (prefers-reduced-motion: reduce) {
-  .sa-fan.spin, .sa-bubble, .sa-air, .sa-current, .sa-flow, .sa-cell.edge, .sa-batfill.edge, .sa-tint, .sa-rod-glow, .sa-surface { animation: none !important; }
+  .sa-fan.spin, .sa-bubble, .sa-air, .sa-cell.edge, .sa-batfill.edge, .sa-tint, .sa-rod-glow, .sa-surface { animation: none !important; }
 }
 .sa-socstrip { filter: drop-shadow(0 0 1px currentColor); }
 .sa-socstrip.on { animation: sa-soft 2.4s ease-in-out infinite; }
@@ -1490,8 +1447,6 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .scene-mark.boost::before { border-color: #eab308; }
 .scene-mark.buffer::before { border-color: #38bdf8; }
 .sa-tick { stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.2; }
-.sa-flow.hot { stroke: #ffe1dc; }
-.sa-flow.cold { stroke: #dbeafe; }
 /* Großer Messwert (HeroMeter) – Farbe je Gerät */
 .hero-meter.tone-heat .hero-meter-fill { background: linear-gradient(90deg, #60a5fa, #f59e0b 55%, #ef4444); opacity: 0.75; }
 .hero-meter.tone-cool .hero-meter-fill { background: linear-gradient(90deg, #38bdf8, #60a5fa); opacity: 0.75; }
@@ -1523,7 +1478,7 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .set-section-title { color: var(--text-strong); font-size: var(--text-2xl, 28px); font-weight: 700; letter-spacing: -0.01em; margin: 0; }
 .car-socbar-target.tick { background: none; border-left: 2px dashed var(--c-pv); width: 0; }
 
-/* 3.8: Handy hochkant – keine Kopfzeile, Schnellaktionen im Blatt „Mehr“ */
+/* 3.7.1: Handy hochkant – keine Kopfzeile, Schnellaktionen im Blatt „Mehr“ */
 .main { padding-top: calc(var(--s4) + var(--safe-top)); }
 .sheet-quick { border-bottom: 1px solid var(--line); margin-bottom: var(--s4); padding-bottom: var(--s4); }
 .sheet-title { color: var(--text-dim); font-size: var(--text-sm); font-weight: 650; letter-spacing: 0.02em; margin: 0 0 var(--s3); text-transform: uppercase; }
@@ -1533,3 +1488,14 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .bat-hero .heat-art .fa, .price-scene .heat-art .fa { max-width: 380px; width: 100%; }
 .hero-meter.tone-cheap .hero-meter-fill { background: var(--c-pv); }
 .hero-meter.tone-expensive .hero-meter-fill { background: var(--warn); opacity: 0.85; }
+
+/* ------------------------------------------------ Stromfluss (FlowPath) */
+.fl path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fl-casing { stroke: rgba(8, 14, 22, 0.34); stroke-width: calc(var(--fw) * 1.9); }
+.fl-base { stroke: var(--line-strong); stroke-width: calc(var(--fw) * 0.8); transition: stroke 500ms, stroke-opacity 500ms; }
+.fl.on .fl-base { stroke: var(--fc); stroke-opacity: 0.38; stroke-width: var(--fw); }
+.fl-run { animation: fl-run var(--fd) linear infinite; stroke-dashoffset: var(--o); stroke: var(--fc); stroke-width: var(--fw); }
+.fl path.fl-run { stroke-linecap: butt; stroke-opacity: 0.3; }
+.fl path.fl-run.head { stroke: color-mix(in srgb, var(--fc) 75%, #fff); stroke-linecap: round; stroke-opacity: 0.85; }
+@keyframes fl-run { from { stroke-dashoffset: var(--o); } to { stroke-dashoffset: var(--e); } }
+@media (prefers-reduced-motion: reduce) { .fl-run { animation: none !important; } }

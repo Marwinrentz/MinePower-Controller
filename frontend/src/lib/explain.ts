@@ -357,3 +357,15 @@ export function explain(s: Snapshot, t: T): Explanation {
 
   return { headline, tone, reasons };
 }
+
+/** Satz ohne vorangestellten Gerätenamen – für Listen, in denen der Name
+ *  schon darüber steht („Läuft mit 1,45 kW …" statt „Wärmepumpe läuft …"). */
+export function withoutName(text: string, ...names: string[]): string {
+  for (const n of names) {
+    if (n && text.startsWith(n) && /^[ :,]/.test(text.slice(n.length))) {
+      const rest = text.slice(n.length).replace(/^[ :,]+/, "");
+      if (rest) return rest[0].toUpperCase() + rest.slice(1);
+    }
+  }
+  return text;
+}

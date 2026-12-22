@@ -19,6 +19,7 @@
 import { useId, type ReactNode } from "react";
 import { fmtNum } from "../lib/format";
 import { Mesh, iso, planeMatrix, pts, waterColor, windOut, type Face, type V3 } from "./scene3d";
+import { FlowPath } from "./FlowPath";
 import LAYOUT from "../assets/scenes/layout.json";
 import carOn from "../assets/scenes/car_on.webp";
 import carSleep from "../assets/scenes/car_sleep.webp";
@@ -90,7 +91,7 @@ export function CarScene({ state, soc }: { state: CarState; soc: number | null }
   return (
     <Stage img={img} viewBox="8 4 104 91" under={under}
            className={`sa-car ${active ? "on" : ""} ${state === "asleep" ? "asleep" : ""} ${plugged ? "plugged" : ""}`}>
-      {active && <path className="sa-current" d={bez(L.carCable)} />}
+      {active && <FlowPath d={bez(L.carCable)} dir="fwd" color="#4ade80" width={0.55} len={30} tail={10} />}
       {present && <circle className="sa-port" cx={iso(port)[0]} cy={iso(port)[1]} r={0.6} />}
       {/* Anzeige der Wallbox (rechte Front, Ebene x = const) */}
       <g transform={planeMatrix("x", [B.x0 + B.d + 0.15, B.disp.y1, B.disp.z1])}>
@@ -227,8 +228,8 @@ export function HeatPumpScene({ temp, power, maxPower: _max, full = false }: { t
            under={<Fan center={[H.fan.x, H.y1 - 0.3, H.fan.z]} r={H.fan.r} spin={on} />}>
       {on && (
         <g>
-          <path d={bez(H.hot)} className="sa-flow hot" />
-          <path d={bez(H.cold)} className="sa-flow cold" />
+          <FlowPath d={bez(H.hot)} dir="fwd" color="#ffd9d2" width={0.6} len={16} tail={7} />
+          <FlowPath d={bez(H.cold)} dir="fwd" color="#d6e8ff" width={0.6} len={16} tail={7} />
         </g>
       )}
       <ReadoutY y={H.y1 + 0.2} x0={H.disp.x0 + 0.3} x1={H.disp.x1 - 0.3} z0={H.disp.z0 + 0.3} z1={H.disp.z1 - 0.3}
@@ -296,7 +297,7 @@ export function BatteryScene({ soc, power, full = false }: { soc: number | null;
   return (
     <Stage full={full} img={batteryImg} viewBox="10 15 100 80" under={under}
            className={`sa-bat ${charging ? "on charging" : ""} ${discharging ? "on discharging" : ""}`}>
-      {(charging || discharging) && <path d={bez(B.cable)} className={`sa-current ${discharging ? "rev" : ""}`} />}
+      {(charging || discharging) && <FlowPath d={bez(B.cable)} dir={discharging ? "fwd" : "rev"} color={discharging ? "#fbbf24" : "#4ade80"} width={0.6} len={16} tail={7} />}
       <ReadoutY y={B.y1 + 0.2} x0={R.x0 - 3} x1={R.x1 + 3} z0={R.z1 + 1.2} z1={R.z1 + 3.4} dark
                 text={soc != null ? `${Math.round(soc)} %` : "–"} />
       <Led at={[B.x1 - 2, B.y1 + 0.2, B.z1 - 3.4]} r={0.5} />

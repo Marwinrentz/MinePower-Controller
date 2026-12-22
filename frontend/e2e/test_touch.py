@@ -29,7 +29,7 @@ def test_swiping_over_home_controls_triggers_nothing(phone):
     """Übersicht: Schnellzugriff-Karten – Wischen löst nie etwas aus."""
     ph = phone()
     page = ph.open("/")
-    for sel in (".quick-car .segment button >> nth=1", ".quick-water .btn.primary"):
+    for sel in (".quick-car .segment button >> nth=1", ".quick-water .segment button >> nth=1"):
         ph.swipe_over(page.locator(sel), 0, -160)
         ph.swipe_over(page.locator(sel), 6, 140)
     page.wait_for_timeout(500)

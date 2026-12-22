@@ -27,7 +27,7 @@ import { useDeviceCommand } from "../lib/useCommand";
 import { useDevices } from "../lib/useDevices";
 import { useDraft } from "../lib/useDraft";
 import { useLive } from "../store/live";
-import { boostPlan, boostTooHot } from "./Dashboard";
+import { boostPlan, boostTooHot } from "../lib/deviceActions";
 
 /** Klimaanlage im Kühlbetrieb? (Betriebsart aus den Gerätedaten) */
 function isCooling(dev: SnapshotDevice): boolean {
@@ -343,7 +343,7 @@ function HeatPumpDetail({ dev }: { dev: SnapshotDevice }) {
                 </Button>
               </>
             ) : (
-              <Button size="xl" variant="primary" block loading={cmd.pending("boost")} disabled={!dev.online || mode === "off"}
+              <Button size="xl" variant="primary" block loading={cmd.pending("boost")} disabled={!dev.online}
                       onClick={async () => {
                         if (await confirmTouch({ title: t("heat.releaseStart"), icon: "boost", confirmLabel: t("heat.releaseStart"),
                                                  text: `${t("heat.releaseHelp")} (${plan})` })) {

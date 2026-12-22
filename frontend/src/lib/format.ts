@@ -42,7 +42,7 @@ export function fmtKwh(kwh: number | null | undefined, digits = 1): string {
 
 export function fmtCt(ct: number | null | undefined, digits = 1): string {
   if (ct === null || ct === undefined || !Number.isFinite(ct)) return "–";
-  return `${fmtNum(ct, digits)} ct`;
+  return `${fmtNum(ct, digits)}\u00a0ct`;   // Zahl und Einheit nie trennen
 }
 
 export function fmtPct(pct: number | null | undefined): string {

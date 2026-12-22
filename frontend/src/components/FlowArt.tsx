@@ -10,6 +10,7 @@
  *  Laden, der Heizstab glüht, der Speicher zeigt seinen Füllstand.
  */
 import { useId, type ReactNode } from "react";
+import { FlowPath } from "./FlowPath";
 import LAYOUT from "../assets/scenes/layout.json";
 import { BatteryScene, ClimateScene, HeatPumpScene, WaterScene } from "./SceneArt";
 import iconPv from "../assets/icons/pv.webp";
@@ -135,9 +136,6 @@ function Rendered({ img, className = "", under, children }: {
 }
 
 const I = LAYOUT.icons;
-/** Auto im Icon etwas größer als in der Garage (layout.json → icons.carScale) */
-const CAR_S = I.carScale;
-
 export function PvArt({ active }: { active: boolean }) {
   const d: P3 = [-17, -12, 25], c: P3 = [17, -12, 25];
   return (
@@ -156,11 +154,12 @@ export function HouseArt() {
 }
 
 export function CarArt({ active, present }: { active: boolean; present: boolean }) {
-  const cable = `M ${iso([15.5, -16, 13.5]).join(" ")} C ${iso([20, -12, 0.5]).join(" ")} ${iso([23.5, -4, 0.5]).join(" ")} ${iso([19.9 * CAR_S, -3 * CAR_S, 5.2 * CAR_S]).join(" ")}`;
+  const C = I.car, q = (i: number) => iso(C.cable[i] as P3).map((v) => v.toFixed(2)).join(" ");
+  const led = iso([C.post[0] + 1.8, C.post[1], 12.1]);
   return (
     <Rendered img={present ? iconCar : iconCarEmpty} className={active ? "on" : ""}>
-      {present && active && <path className="fa-current" d={cable} />}
-      <circle className="fa-led" cx={iso([15.5, -15.8, 20.5])[0]} cy={iso([15.5, -15.8, 20.5])[1]} r={1.0} />
+      {present && active && <FlowPath d={`M ${q(0)} C ${q(1)} ${q(2)} ${q(3)}`} dir="fwd" color="#4ade80" width={0.8} len={30} tail={11} />}
+      <circle className="fa-led" cx={led[0]} cy={led[1]} r={0.8} />
     </Rendered>
   );
 }
@@ -173,7 +172,7 @@ export function CarArt({ active, present }: { active: boolean; present: boolean 
  *  zeigt ein kleines Thermometer die Temperatur. */
 /** Klimaanlage: Innengerät an einem Wandstück, im Betrieb strömt Luft. */
 
-/* Seit 3.8: Akku, Warmwasser, Wärmepumpe und Klima zeigen im Energiefluss
+/* Seit 3.7.1: Akku, Warmwasser, Wärmepumpe und Klima zeigen im Energiefluss
  * dieselben Modelle wie die Detailseiten (SceneArt), auf der ganzen Platte. */
 const ON_W = 1000;
 

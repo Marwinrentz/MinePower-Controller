@@ -28,13 +28,13 @@ import { Sheet } from "./Sheet";
 import { TabBar } from "./TabBar";
 import { UpdatePopup } from "./UpdatePopup";
 
-type NavItem = { to: string; icon: IconName; key: string; primary?: boolean };
+type NavItem = { to: string; icon: IconName; key: string; /** gesetzt = steht in der Tab-Leiste */ tab?: boolean };
 
 const NAV: NavItem[] = [
-  { to: "/", icon: "dashboard", key: "dashboard", primary: true },
-  { to: "/auto", icon: "car", key: "vehicle", primary: true },
-  { to: "/warmwasser", icon: "water", key: "water", primary: true },
-  { to: "/batterie", icon: "battery", key: "battery", primary: true },
+  { to: "/", icon: "dashboard", key: "dashboard", tab: true },
+  { to: "/auto", icon: "car", key: "vehicle", tab: true },
+  { to: "/warmwasser", icon: "thermo", key: "water", tab: true },
+  { to: "/batterie", icon: "battery", key: "battery", tab: true },
   { to: "/tarif", icon: "price", key: "tariff" },
   { to: "/statistik", icon: "statistics", key: "statistics" },
   { to: "/diagnose", icon: "pulse", key: "diagnose" },
@@ -102,7 +102,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         <QuickBar />
       </section>
       <nav className="sheet-grid" aria-label={t("nav.more")}>
-        {NAV.filter((n) => !n.primary).map((n) => (
+        {NAV.filter((n) => !n.tab).map((n) => (
           <NavLink key={n.to} to={n.to} className="sheet-item" onClick={onClose}>
             <Icon name={n.icon} size={22} />
             <span>{t(`nav.${n.key}`)}</span>
@@ -154,7 +154,7 @@ export function AppShell() {
     setMore(false);
   }, [location.pathname]);
 
-  const moreActive = NAV.some((n) => !n.primary && location.pathname.startsWith(n.to));
+  const moreActive = NAV.some((n) => !n.tab && location.pathname.startsWith(n.to));
 
   return (
     <div className="shell">
@@ -171,8 +171,12 @@ export function AppShell() {
             <NavLink key={n.to} to={n.to} end={n.to === "/"}
                      className={({ isActive }) => `side-item ${isActive ? "active" : ""}`}
                      title={t(`nav.${n.key}`)}>
-              <Icon name={n.icon} size={20} />
-              <span className="side-label">{t(`nav.${n.key}`)}</span>
+              {({ isActive }) => (
+                <>
+                  <Icon name={n.icon} size={21} filled={isActive} />
+                  <span className="side-label">{t(`nav.${n.key}`)}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -226,7 +230,7 @@ export function AppShell() {
       </main>
 
       {/* Tab-Leiste (Handy hochkant): Glas-Pille, zum Wischen */}
-      <TabBar items={NAV.filter((n) => n.primary).map((n) => ({ to: n.to, icon: n.icon, label: t(`nav.${n.key}`) }))}
+      <TabBar items={NAV.filter((n) => n.tab).map((n) => ({ to: n.to, icon: n.icon, label: t(`nav.${n.key}`) }))}
               label={t("nav.main")} moreLabel={t("nav.more")} moreActive={moreActive} moreOpen={more}
               onMore={() => setMore(true)} />
 
