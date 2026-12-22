@@ -116,19 +116,19 @@ export function useStageScroll(root: RefObject<HTMLElement | null>, active: bool
       // 0 = oben, 1 = die Karten sind am oberen Rand (offsetTop kennt kein transform)
       const y = Math.max(0, window.scrollY), end = Math.max(1, sheet.offsetTop - 90);
       const p = clamp01(y / end);
-      const fade = clamp01((p - 0.12) / 0.7);
+      const fade = clamp01((p - 0.12) / 0.6);
       stage.style.transform = calm.matches || p === 0 ? "" : `translate3d(0, ${(Math.min(y, end) * LAG).toFixed(1)}px, 0) scale(${(1 - p * 0.06).toFixed(4)})`;
       // weich an- und auslaufen statt linear
       stage.style.opacity = (1 - fade * fade * (3 - 2 * fade)).toFixed(3);
       veil.style.opacity = clamp01(p / 0.3).toFixed(3);
       // Die unteren Werte erreicht die Überschrift der Karten zuerst: früher ausblenden
       stage.querySelectorAll<HTMLElement>(".hs-tag.bl, .hs-tag.br").forEach((tag) => { tag.style.opacity = clamp01(1 - p / 0.18).toFixed(3); });
-      el.classList.toggle("gone", p > 0.84);
+      el.classList.toggle("gone", p > 0.7);
       el.classList.toggle("scrolled", y > 6);
     };
     const onScroll = () => { frame ||= requestAnimationFrame(update); };
     update();
-    // Haus und Energiefluss sind verschieden hoch: nach dem Wechsel neu messen
+    // Höhe ändert sich mit Bildschirm und Inhalt: dann neu messen
     const ro = new ResizeObserver(onScroll);
     ro.observe(el);
     window.addEventListener("scroll", onScroll, { passive: true });

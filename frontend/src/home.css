@@ -68,8 +68,13 @@
 .stage-pane.house.out { transform: scale(0.4); }
 .stage-pane.flow.out { transform: scale(1.7); }
 .stage-pane.out * { animation-play-state: paused !important; }
-.stage-pane.house .hs { padding: 26px 0 22px; }
-.stage-pane.flow .pflow { margin: 0 auto; max-width: 350px; width: 100%; }
+/* Beide Ansichten gleich hoch: der Schalter darunter bleibt beim Wechsel stehen */
+.stage { --stage-h: min(108vw, 440px); }
+.stage-pane.house .hs { align-items: center; display: flex; height: var(--stage-h); justify-content: center; }
+.stage-pane.house .hs-svg { flex-shrink: 0; width: min(100vw, 430px); }
+.stage-pane.flow { height: var(--stage-h); }
+.stage-pane.flow .pflow { margin: -12px auto 0; width: calc((var(--stage-h) + 12px) * 400 / 510); }
+.stage .pflow.dense .pflow-sub { max-width: calc(var(--stage-h) * 0.19); }
 .hs-tap { background: none; border: 0; border-radius: 40px; cursor: pointer; inset: 17% 8%; padding: 0; position: absolute; }
 .stage .hs-tag { z-index: 1; }
 button.pflow-node { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; padding: 0; }
@@ -77,6 +82,7 @@ button.pflow-node { background: none; border: 0; color: inherit; cursor: pointer
 /* Karten laufen über die Bühne. Davor blendet eine Ebene in Seitenfarbe ein,
    deren Oberkante lang und ohne sichtbare Linie ausläuft. */
 .hm-sheet { display: flex; flex-direction: column; gap: var(--s5); isolation: isolate; position: relative; z-index: 2; }
+.hm-top { display: flex; flex-direction: column; gap: var(--s4); }
 .hm-veil {
   background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 14%, transparent) 50px, color-mix(in srgb, var(--bg) 50%, transparent) 110px, color-mix(in srgb, var(--bg) 86%, transparent) 170px, var(--bg) 220px);
   bottom: 0; left: calc(-1 * var(--s4)); opacity: 0; pointer-events: none; position: absolute; right: calc(-1 * var(--s4)); top: -225px; will-change: opacity; z-index: -1;

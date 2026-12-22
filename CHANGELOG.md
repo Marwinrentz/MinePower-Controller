@@ -7,7 +7,7 @@ und nach einem Update als Hinweisfenster.
 ## 3.8.0 (unveröffentlicht)
 
 ### Neu
-- Handy-Übersicht neu aufgebaut: Haus mit allen eingerichteten Geräten als 3D-Szene, Stromfluss live darin, Wechsel zwischen Tag und Nacht. Darunter je Gerät eine Karte mit Zustand, Leistung, Füllstand, Ziel und Bedienung
+- Handy-Übersicht neu aufgebaut: ganz oben das Haus mit allen eingerichteten Geräten als 3D-Szene, Stromfluss live darin, Wechsel zwischen Tag und Nacht. Darunter der Ansichtsschalter, die Aussage mit Begründung und je Gerät eine Karte mit Zustand, Leistung, Füllstand, Ziel und Bedienung
 - Handy-Übersicht: Wechsel zwischen Haus und Energiefluss per Schalter, Tipp aufs Haus oder Wischen. Beim Scrollen bleibt das Haus hinter den Gerätekarten zurück und blendet weich aus, oben erscheint eine schmale Leiste mit den Live-Werten
 - Warmwasser, Wärmepumpe, Klima und Batterie lassen sich auf der Übersicht steuern wie das Auto: Automatik, Boost, Aus bzw. Automatik, Laden, Halten. „Automatik“ stellt die Betriebsart von vor dem Ausschalten wieder her
 - Wand-Ansicht komplett neu: Aussage und Uhrzeit, Hausszene, Geräteliste, Netz-Waage und Tageswerte, passend für jede Bildschirmgröße

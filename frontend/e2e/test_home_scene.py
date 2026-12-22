@@ -81,6 +81,25 @@ def test_house_is_default_and_switches_to_flow_and_back(phone):
     assert flow.is_visible()
 
 
+def test_house_on_top_then_switch_then_info(phone):
+    """Reihenfolge Haus, Schalter, Infobox, Geräte; der Schalter springt beim Wechsel nicht."""
+    for profile in ("iphone15", "android360"):
+        ph = phone(profile=profile, scenario="all_devices", reduced=False)
+        page = ph.open("/")
+        page.locator(".hd").first.wait_for(state="visible")
+        top = "s => document.querySelector(s).getBoundingClientRect().top"
+        tops = [page.evaluate(top, s) for s in (".stage", ".vsw", ".hm-head", ".hd")]
+        assert tops == sorted(tops)
+        ph.tap(page.locator(".vsw button").nth(1))
+        page.evaluate("window.scrollTo(0, 0)")   # das Antippen scrollt im Test mit
+        page.wait_for_timeout(1000)
+        assert abs(page.evaluate(top, ".vsw") - tops[1]) < 1
+        # Energiefluss passt ganz über den Schalter
+        assert page.evaluate("""Math.max(...[...document.querySelectorAll('.pflow-node')]
+          .map(e => e.getBoundingClientRect().bottom)) <= document.querySelector('.vsw').getBoundingClientRect().top + 1""")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def test_stage_leaves_on_scroll_and_bar_appears(phone):
     page = phone(scenario="all_devices", reduced=False).open("/")
     bar = page.locator(".hm-bar")

@@ -343,6 +343,10 @@ export function Dashboard() {
     return (
       <div ref={phoneRoot} className={`page home hm ${sceneNight(snapshot) ? "hm-night" : "hm-day"}`}>
         <StageBar snapshot={snapshot} />
+        <HomeStage snapshot={snapshot} view={view} onView={setView} />
+        <div className="hm-sheet">
+        <div className="hm-veil" aria-hidden="true" />
+        <div className="hm-top">
         <ViewSwitch view={view} onChange={setView} />
         <header className={`hm-head tone-${ex.tone}`}>
           <div>
@@ -365,9 +369,7 @@ export function Dashboard() {
           </Button>
         </header>
         {banners}
-        <HomeStage snapshot={snapshot} view={view} onView={setView} />
-        <div className="hm-sheet">
-          <div className="hm-veil" aria-hidden="true" />
+        </div>
         <HomeDevices snapshot={snapshot} />
 
         <section className="hm-today" aria-labelledby="hm-today-title">
