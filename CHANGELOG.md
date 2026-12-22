@@ -4,7 +4,7 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
-## 3.7.6 (unveröffentlicht)
+## 3.7.6 (2026-12-23)
 
 ### Neu
 - Nachts steht hinter dem Haus ein dunkler Himmel mit Mond und Sternen, der weich in das helle oder dunkle Design übergeht. Auch in der Wand-Ansicht
