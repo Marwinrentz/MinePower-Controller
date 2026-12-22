@@ -4,7 +4,7 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
-## 3.8.0 (unveröffentlicht)
+## 3.7.5 (2026-12-22)
 
 ### Neu
 - Handy-Übersicht neu aufgebaut: ganz oben das Haus mit allen eingerichteten Geräten als 3D-Szene, Stromfluss live darin, Wechsel zwischen Tag und Nacht. Darunter der Ansichtsschalter, die Aussage mit Begründung und je Gerät eine Karte mit Zustand, Leistung, Füllstand, Ziel und Bedienung

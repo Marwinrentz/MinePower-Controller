@@ -207,7 +207,7 @@ function ActionBar({ water, car, inline = false }: { water?: SnapshotDevice; car
 /* ------------------------------------------------------------ Seite */
 
 /** Schnellaktionen: Warmwasser-Boost, Auto, Batterie. Breit neben dem Fluss,
- *  am Handy im Blatt „Mehr“ (seit 3.8). */
+ *  am Handy im Blatt „Mehr“ (seit 3.7.1). */
 export function QuickActions() {
   const snapshot = useLive((s) => s.snapshot);
   if (!snapshot) return null;
@@ -223,7 +223,7 @@ export function QuickActions() {
   );
 }
 
-/** Daumenleiste (Boost, Sofort laden, Auto aus) – seit 3.8 im Blatt „Mehr“
+/** Daumenleiste (Boost, Sofort laden, Auto aus) – seit 3.7.1 im Blatt „Mehr“
  *  statt schwebend über der Übersicht. */
 export function QuickBar() {
   const snapshot = useLive((s) => s.snapshot);

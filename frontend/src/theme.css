@@ -1478,7 +1478,7 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .set-section-title { color: var(--text-strong); font-size: var(--text-2xl, 28px); font-weight: 700; letter-spacing: -0.01em; margin: 0; }
 .car-socbar-target.tick { background: none; border-left: 2px dashed var(--c-pv); width: 0; }
 
-/* 3.8: Handy hochkant – keine Kopfzeile, Schnellaktionen im Blatt „Mehr“ */
+/* 3.7.1: Handy hochkant – keine Kopfzeile, Schnellaktionen im Blatt „Mehr“ */
 .main { padding-top: calc(var(--s4) + var(--safe-top)); }
 .sheet-quick { border-bottom: 1px solid var(--line); margin-bottom: var(--s4); padding-bottom: var(--s4); }
 .sheet-title { color: var(--text-dim); font-size: var(--text-sm); font-weight: 650; letter-spacing: 0.02em; margin: 0 0 var(--s3); text-transform: uppercase; }

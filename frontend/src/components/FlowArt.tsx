@@ -172,7 +172,7 @@ export function CarArt({ active, present }: { active: boolean; present: boolean 
  *  zeigt ein kleines Thermometer die Temperatur. */
 /** Klimaanlage: Innengerät an einem Wandstück, im Betrieb strömt Luft. */
 
-/* Seit 3.8: Akku, Warmwasser, Wärmepumpe und Klima zeigen im Energiefluss
+/* Seit 3.7.1: Akku, Warmwasser, Wärmepumpe und Klima zeigen im Energiefluss
  * dieselben Modelle wie die Detailseiten (SceneArt), auf der ganzen Platte. */
 const ON_W = 1000;
 
