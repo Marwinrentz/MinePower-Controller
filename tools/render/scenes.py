@@ -224,7 +224,7 @@ def holdout() -> bpy.types.Material:
     """Durchsichtig im PNG – hier zeichnet das Frontend live darunter."""
     if not HOLD:
         if WATERGLASS[0]:
-            return mat("waterglass", "#2a6fb4", rough=0.12, coat=0.8, emit="#3d8fe0", emit_strength=0.55)
+            return mat("waterglass", "#27313b", rough=0.22, coat=0.6)  # dunkles Sichtfenster, leuchtet nicht
         return mat("nohold", "#11161d", rough=0.15, coat=0.8)
     if "holdout" in MATS:
         return MATS["holdout"]
