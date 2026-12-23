@@ -9,10 +9,17 @@ function apply(mode: ThemeMode) {
   paintBar();
 }
 
-/** Browserleiste (Safari, Chrome Android) in der Farbe des Seitengrunds. */
+let barColor: string | null = null;
+
+/** Browserleiste (Safari, Chrome Android) mitfärben: Seitengrund oder, solange
+ *  die Übersicht oben steht, die Farbe ihres Himmels. */
 function paintBar() {
   const dark = document.documentElement.dataset.theme === "dark";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b1019" : "#f3f5f8");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColor ?? (dark ? "#0b1019" : "#f3f5f8"));
+}
+export function setBarColor(color: string | null) {
+  barColor = color;
+  paintBar();
 }
 
 type ThemeState = { mode: ThemeMode; setMode: (m: ThemeMode) => void };

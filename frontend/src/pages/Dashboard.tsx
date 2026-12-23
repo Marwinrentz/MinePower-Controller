@@ -12,6 +12,7 @@ import { PowerHistoryChart, type DeviceLine } from "../components/charts";
 import { confirmTouch } from "../components/Confirm";
 import { Icon } from "../components/icons";
 import { HomeDevices } from "../components/HomeDevices";
+import { Sky, sceneNight } from "../components/HomeScene";
 import { HomeStage, StageBar, ViewSwitch, useStageGone, type StageView } from "../components/HomeStage";
 import { ActionButton, Banner, Button, Card, CardHead, Empty, Segment } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -82,7 +83,7 @@ export function Dashboard() {
   const [dismissed, setDismissed] = useState<string[]>([]);
   const hide = (key: string) => setDismissed((d) => [...d, key]);
 
-  useStageGone(root, snapshot != null && snapshot.devices.some((d) => d.enabled));
+  useStageGone(root, snapshot != null && snapshot.devices.some((d) => d.enabled), `${view}${snapshot != null && sceneNight(snapshot)}`);
 
   // Jedes Auto und jedes Wärmegerät als eigene Linie im Verlauf. Nur neu
   // bauen, wenn sich die Geräteliste ändert.
@@ -162,9 +163,12 @@ export function Dashboard() {
     </>
   );
 
+  // Der Nachthimmel gehört zum Haus; der Energiefluss steht auf ruhigem Grund
+  const nightSky = view === "house" && sceneNight(snapshot);
   const pause = snapshot.paused ? t("home.resume") : t("home.pause");
   return (
-    <div ref={root} className="page home hm">
+    <div ref={root} className={`page home hm ${nightSky ? "hm-night" : ""}`}>
+      <Sky night={nightSky} />
       <i className="stage-mark" aria-hidden="true" />
       <i className="stage-cover" aria-hidden="true" />
       <StageBar snapshot={snapshot} />

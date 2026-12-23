@@ -41,6 +41,7 @@ def test_shell_respects_safe_areas(phone, profile):
         hits = [e for e in interactive if overlaps(e, isl)]
         assert not hits, hits[:3]
     # Keine Kopfzeile mehr (3.8); der Seitenanfang liegt unterhalb der Statusleiste
+    # (der Himmel der Übersicht läuft absichtlich bis unter Uhr und Akku)
     assert page.locator(".topbar").count() == 0
     for e in page.evaluate(RECTS_JS, ".main > .page:not(.hm) > :first-child, .hm .stage"):
         assert e["y"] >= safe["top"] - 0.5, e
@@ -51,7 +52,7 @@ def test_shell_respects_safe_areas(phone, profile):
     # Querformat: Leiste links rechts neben dem Einzug, Inhalt vor dem rechten Einzug
     for e in page.evaluate(RECTS_JS, ".sidebar .side-item"):
         assert e["x"] >= safe["left"] - 0.5, e
-    for e in page.evaluate(RECTS_JS, ".main > .page > *:not(.stage-cover), .action-bar"):
+    for e in page.evaluate(RECTS_JS, ".main > .page > *:not(.sky):not(.stage-cover), .action-bar"):
         assert e["r"] <= w - safe["right"] + 0.5, e
         assert e["x"] >= safe["left"] - 0.5, e
     # Sprunglink bleibt versteckt (lugte früher unter der Insel hervor)
