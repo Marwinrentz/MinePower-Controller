@@ -29,7 +29,7 @@ let package = Package(
             // String-Kataloge übersetzt nur Xcode (xcstringstool gibt es unter
             // Linux nicht): xtool-Builds sind deutsch, Xcode/CI zweisprachig.
             exclude: ["Resources/Localizable.xcstrings", "Resources/InfoPlist.xcstrings", "Resources/AppShortcuts.xcstrings"],
-            resources: [.copy("Resources/Fonts")],
+            resources: [.copy("Resources/Fonts"), .copy("Resources/Home")],
             swiftSettings: [.enableUpcomingFeature("ExistentialAny")]
         ),
     ],

@@ -173,7 +173,7 @@ struct Badge: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let icon { Icon(icon, size: 12, strokeWidth: 2) }
+            if let icon { Icon(icon, size: 12) }
             Text(text).lineLimit(1)
         }
         .font(Typo.caption)
@@ -289,11 +289,11 @@ struct WebButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(size == .small ? Typo.subheadlineMedium : size == .xl ? Typo.title3 : Typo.bodyMedium)
+            .font(Typo.bodyMedium)
             .multilineTextAlignment(.center)
             .foregroundStyle(foreground)
             .padding(.horizontal, size == .small ? Space.m : Space.xl)
-            .padding(.vertical, size == .xl ? Space.s : 0)
+            .padding(.vertical, Space.xs)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
             .background(background, in: .rect(cornerRadius: radius, style: .continuous))
             .overlay {
@@ -312,19 +312,13 @@ struct WebButtonStyle: ButtonStyle {
 
     private var height: CGFloat {
         switch size {
-        case .small: 44 // Web 40, auf Touch 44
-        case .regular: 48
-        case .large: 56
-        case .xl: 76
+        // Eine Höhe für alle Knöpfe (`--control-h`)
+        case .small, .regular, .large, .xl: 48
         }
     }
 
     private var radius: CGFloat {
-        switch size {
-        case .xl: Radius.card
-        case .large: Radius.large
-        default: Radius.medium
-        }
+        Radius.medium
     }
 
     private var foreground: Color {
@@ -377,8 +371,8 @@ struct TwoLineLabel: View {
         HStack(spacing: Space.m) {
             Icon(icon, size: 20)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(Typo.title3)
-                if let subtitle { Text(subtitle).font(Typo.subheadline).opacity(0.85) }
+                Text(title).font(Typo.bodyMedium)
+                if let subtitle { Text(subtitle).font(Typo.footnote).opacity(0.85) }
             }
             Spacer(minLength: 0)
         }
@@ -421,19 +415,14 @@ struct SegmentGrid<Value: Hashable>: View {
                             Text(hint).font(Typo.caption2).foregroundStyle(Web.textDim)
                         }
                     }
-                    .foregroundStyle(active ? Palette.accent : Web.textDim)
+                    .foregroundStyle(active ? Web.textStrong : Web.textDim)
                     .padding(.horizontal, Space.m)
                     .padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background {
                         if active {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Web.surface)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Web.thumb)
                                 .shadow(color: Web.shadow, radius: 1, y: 1)
-                        }
-                    }
-                    .overlay {
-                        if active {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Palette.accent, lineWidth: 1.5)
                         }
                     }
                     .overlay(alignment: .topTrailing) {
@@ -448,8 +437,8 @@ struct SegmentGrid<Value: Hashable>: View {
                 .accessibilityAddTraits(active ? .isSelected : [])
             }
         }
-        .padding(4)
-        .background(Web.surface3, in: .rect(cornerRadius: Radius.medium, style: .continuous))
+        .padding(2)
+        .background(Web.track, in: .rect(cornerRadius: Radius.medium, style: .continuous))
         .disabled(disabled)
         .sensoryFeedback(.selection, trigger: selection)
     }

@@ -1,15 +1,14 @@
 import MinePowerKit
 import SwiftUI
 
-/// Übersicht – gleicher Aufbau wie `Dashboard.tsx` der Weboberfläche:
-/// Hinweise, Kopf ("Was passiert, und warum"), Energiefluss, Schnellkarten
-/// je Gerät, Kennzahlen, Verlauf. Dazu unten die schwebende Daumenleiste
-/// (Boost, Sofort laden, Auto aus) als Liquid Glass.
+/// Übersicht – Aufbau wie `Dashboard.tsx` 3.7.8: Haus oder Energiefluss, die
+/// Aussage mit Begründung, Hinweise, je Gerät eine Karte, Tageswerte, Verlauf.
 struct DashboardView: View {
     @Environment(AppSession.self) private var session
     @Environment(Router.self) private var router
     @State private var stats: Resource<Statistics>?
     @State private var forecast: Resource<Forecast>?
+    @State private var stage = StageMode.house
 
     var body: some View {
         Group {
@@ -45,27 +44,81 @@ struct DashboardView: View {
                 }
             }
         } else {
-            let explanation = Explanation(snapshot)
-            Page(refresh: { await refresh() }) {
-                DashboardBanners(snapshot: snapshot)
-                HeroCard(snapshot: snapshot, explanation: explanation)
-                HomeGrid {
-                    Card {
-                        VStack(alignment: .leading, spacing: Space.s) {
-                            CardHead("Energiefluss")
-                            PowerFlowView(snapshot: snapshot) { router.show($0) }
+            overview(snapshot)
+        }
+    }
+
+    private func overview(_ snapshot: Snapshot) -> some View {
+        ScrollView {
+            ViewThatFits(in: .horizontal) {
+                WidthThreshold(1024) {
+                    HomeColumns(spacing: Space.xxl) {
+                        VStack(spacing: Space.l) {
+                            stageView(snapshot)
+                            StageSwitch(stage: $stage)
+                            today(snapshot)
+                            HistoryCard()
+                        }
+                        VStack(spacing: Space.l) {
+                            HeadCard(snapshot: snapshot, explanation: Explanation(snapshot))
+                            DashboardBanners(snapshot: snapshot)
+                            DeviceCards(snapshot: snapshot)
                         }
                     }
-                } side: { arrangement in
-                    QuickCards(snapshot: snapshot, arrangement: arrangement)
                 }
-                Figures(snapshot: snapshot, stats: stats?.value, forecast: forecast?.value)
-                HistoryCard()
+                VStack(spacing: Space.l) {
+                    // Das Haus zieht langsamer als die Karten und verschwindet hinter ihnen
+                    stageView(snapshot)
+                        .visualEffect { content, proxy in
+                            content.offset(y: max(0, -proxy.frame(in: .scrollView).minY) * 0.45)
+                        }
+                        .zIndex(0)
+                    VStack(spacing: Space.l) {
+                        StageSwitch(stage: $stage)
+                        HeadCard(snapshot: snapshot, explanation: Explanation(snapshot))
+                        DashboardBanners(snapshot: snapshot)
+                        DeviceCards(snapshot: snapshot)
+                        today(snapshot)
+                        HistoryCard()
+                    }
+                    .background { Web.bg.padding(.horizontal, -Space.l) }
+                    .zIndex(1)
+                }
             }
-            .safeAreaInset(edge: .bottom) {
-                if session.canControl { ActionBar(snapshot: snapshot) }
+            .padding(.horizontal, Space.l)
+            .padding(.bottom, Space.section)
+            .frame(maxWidth: 1320)
+            .frame(maxWidth: .infinity)
+        }
+        .background { AppBackground() }
+        .softScrollEdges()
+        .refreshable { await refresh() }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func stageView(_ snapshot: Snapshot) -> some View {
+        ZStack {
+            switch stage {
+            case .house:
+                HomeSceneView(snapshot: snapshot, onSelect: { router.show($0) }, onHouse: { stage = .flow })
+                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+            case .flow:
+                PowerFlowView(snapshot: snapshot) { router.show($0) }
+                    .transition(.scale(scale: 1.7).combined(with: .opacity))
             }
         }
+        // Beide Ansichten gleich hoch: der Schalter bleibt beim Wechsel stehen
+        .frame(maxWidth: 620)
+        .frame(height: 430)
+        .animation(.smooth(duration: 0.42), value: stage)
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
+            let dx = drag.translation.width, dy = drag.translation.height
+            if abs(dx) > 48, abs(dx) > 1.6 * abs(dy) { stage = dx < 0 ? .flow : .house }
+        })
+    }
+
+    private func today(_ snapshot: Snapshot) -> some View {
+        TodayCard(snapshot: snapshot, stats: stats?.value, forecast: forecast?.value)
     }
 
     private func loadExtras() async {
@@ -90,36 +143,45 @@ struct DashboardView: View {
     }
 }
 
-// MARK: - Fluss und Schnellzugriff
+// MARK: - Haus oder Energiefluss
 
-/// `.home-grid`: ab 1024 pt Fluss links (1,3) und Schnellkarten rechts
-/// (mindestens 340 pt); darunter untereinander, ab 640 pt die Karten zweispaltig.
-/// `ViewThatFits` wählt in einem Durchgang nach der angebotenen Breite.
-private struct HomeGrid<Flow: View, Side: View>: View {
-    @ViewBuilder var flow: Flow
-    @ViewBuilder var side: (QuickCards.Arrangement) -> Side
+enum StageMode: Hashable { case house, flow }
+
+/// `.vsw`: Haus | Energiefluss
+private struct StageSwitch: View {
+    @Binding var stage: StageMode
+    @Namespace private var thumb
 
     var body: some View {
-        // Die Schwellen als feste Idealbreite: Sonst zählte ViewThatFits die
-        // einzeilige Breite langer Texte mit und wählte zu früh die schmale Form.
-        ViewThatFits(in: .horizontal) {
-            WidthThreshold(1024) {
-                HomeColumns(spacing: Space.xl) {
-                    flow
-                    side(.stack)
-                }
-            }
-            WidthThreshold(640) {
-                VStack(alignment: .leading, spacing: Space.xl) {
-                    flow
-                    side(.twoColumns)
-                }
-            }
-            VStack(alignment: .leading, spacing: Space.xl) {
-                flow
-                side(.stack)
-            }
+        HStack(spacing: 0) {
+            option(.house, Loc.t("Haus", "Home"))
+            option(.flow, Loc.t("Energiefluss", "Energy flow"))
         }
+        .padding(2)
+        .background(Web.track, in: .rect(cornerRadius: Radius.medium, style: .continuous))
+        .frame(maxWidth: 320)
+        .frame(maxWidth: .infinity)
+        .sensoryFeedback(.selection, trigger: stage)
+    }
+
+    private func option(_ value: StageMode, _ title: String) -> some View {
+        Button {
+            withAnimation(.smooth(duration: 0.3)) { stage = value }
+        } label: {
+            Text(verbatim: title).font(Typo.bodyMedium)
+                .foregroundStyle(stage == value ? Web.textStrong : Web.textDim)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background {
+                    if stage == value {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Web.thumb)
+                            .shadow(color: Web.shadow, radius: 1, y: 1)
+                            .matchedGeometryEffect(id: "thumb", in: thumb)
+                    }
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(stage == value ? .isSelected : [])
     }
 }
 
@@ -170,18 +232,16 @@ private struct HomeColumns: Layout {
 
 // MARK: - Kopf
 
-/// `.hero`: Überschrift in Alltagssprache, Chips, erster Grund (+ weitere).
-private struct HeroCard: View {
+/// `.hm-head`: Aussage in Alltagssprache, erster Grund (+ weitere), Anhalten.
+private struct HeadCard: View {
     let snapshot: Snapshot
     let explanation: Explanation
     @Environment(AppSession.self) private var session
     @State private var showAll = false
     @State private var confirmPause = false
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        let grid = snapshot.gridPower ?? 0
-        Card(tone: explanation.tone.domain) {
+        Card {
             VStack(alignment: .leading, spacing: Space.l) {
                 HStack(alignment: .top, spacing: Space.m) {
                     Text(explanation.headline)
@@ -194,30 +254,12 @@ private struct HeroCard: View {
                         Button {
                             if snapshot.isPaused { setPaused(false) } else { confirmPause = true }
                         } label: {
-                            Icon(snapshot.isPaused ? .play : .pause, size: 14)
-                                .frame(width: 44, height: 44)
+                            Icon(snapshot.isPaused ? .play : .pause, size: 18)
+                                .frame(width: 8)
                         }
-                        .buttonStyle(.web(snapshot.isPaused ? .primary : .ghost, size: .small, fullWidth: false))
+                        .buttonStyle(.web(snapshot.isPaused ? .primary : .normal, fullWidth: false))
                         .accessibilityLabel(Text(snapshot.isPaused ? "Fortsetzen" : "Anhalten"))
                         .accessibilityIdentifier("pause")
-                    }
-                }
-                FlowLayout(spacing: Space.s) {
-                    if let battery = snapshot.battery, battery.soc != nil {
-                        Chip(icon: .battery, tone: Palette.battery) { Text(Fmt().percent(battery.soc)).monospacedDigit() }
-                    }
-                    if let price = snapshot.priceCt {
-                        let cheap = snapshot.priceCheap == true
-                        Chip(icon: .price, tone: cheap ? Palette.pv : nil, highlighted: cheap) {
-                            Text(Fmt().cents(price)).monospacedDigit()
-                            Text(cheap ? "günstig" : "teuer").font(Typo.subheadlineMedium)
-                                .foregroundStyle(cheap ? Palette.pv.ink : Web.textDim)
-                        }
-                    }
-                    Chip(icon: .grid, tone: grid > 50 ? Palette.gridImport : grid < -50 ? Palette.gridExport : nil) {
-                        Text(Fmt().watts(abs(grid))).monospacedDigit()
-                        Text(grid > 50 ? "Bezug" : grid < -50 ? "Einspeisung" : "ausgeglichen")
-                            .font(Typo.subheadlineMedium).foregroundStyle(Web.textDim)
                     }
                 }
                 reasons
@@ -234,11 +276,8 @@ private struct HeroCard: View {
     @ViewBuilder
     private var reasons: some View {
         let list = explanation.reasons
-        if sizeClass == .regular || showAll {
+        if showAll {
             VStack(alignment: .leading, spacing: Space.s) {
-                if sizeClass == .regular {
-                    Text("Warum?").font(Typo.subheadlineMedium).foregroundStyle(Web.textDim)
-                }
                 ForEach(list) { ReasonRow(reason: $0) }
             }
         } else if let first = list.first {
@@ -340,45 +379,43 @@ private struct DashboardBanners: View {
     }
 }
 
-// MARK: - Kennzahlen
+// MARK: - Tageswerte
 
-/// `.figures`: Verfügbar, Verschenkt, Prognose, Strompreis.
-private struct Figures: View {
+/// `.hm-today`: die letzten 24 Stunden, dazu Prognose und Strompreis.
+private struct TodayCard: View {
     let snapshot: Snapshot
     let stats: Statistics?
     let forecast: Forecast?
-    private let fmt = Fmt()
 
     var body: some View {
-        Card(padding: 0) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 0)], spacing: 0) {
-                figure("Verfügbar", fmt.watts(max(0, snapshot.surplus ?? 0)), hint: String(localized: "für Auto und Warmwasser"),
-                       color: (snapshot.surplus ?? 0) > 100 ? Palette.pv.ink : Web.textStrong)
-                figure("Verschenkt", fmt.watts(snapshot.wasteW ?? 0),
-                       hint: stats?.wastedKwh.map { String(localized: "\(fmt.kwh($0)) in 24 h") },
-                       color: (snapshot.wasteW ?? 0) > 100 ? Palette.waste.ink : Web.textStrong)
-                if let today = forecast?.todayKwh {
-                    figure("Prognose heute", fmt.kwh(today), hint: nil, color: Palette.pv.ink)
-                }
-                if let price = snapshot.priceCt {
-                    figure("Strompreis", fmt.cents(price),
-                           hint: snapshot.priceLimitCt.map { String(localized: "Grenze \(fmt.cents($0))") },
-                           color: snapshot.priceCheap == true ? Palette.pv.ink : Web.textStrong)
+        let fmt = Fmt()
+        Card {
+            VStack(alignment: .leading, spacing: Space.m) {
+                Text(verbatim: Loc.t("Letzte 24 Stunden", "Last 24 hours"))
+                    .font(Typo.title3).foregroundStyle(Web.textStrong).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: Space.l, alignment: .topLeading)],
+                          alignment: .leading, spacing: Space.l) {
+                    figure(Loc.t("Erzeugt", "Produced"), stats.map { fmt.kwh($0.pvKwh) }, Palette.pv.ink)
+                    figure(Loc.t("Verbraucht", "Used"), stats.map { fmt.kwh($0.consumptionKwh) })
+                    figure(Loc.t("Autarkie", "Autarky"), stats.map { fmt.percent($0.autarkyPct) })
+                    figure(Loc.t("Verschenkt", "Wasted"), stats?.wastedKwh.map { fmt.kwh($0) },
+                           (stats?.wastedKwh ?? 0) > 1 ? Palette.waste.ink : Web.textStrong)
+                    if let today = forecast?.todayKwh { figure(Loc.t("Prognose heute", "Forecast today"), fmt.kwh(today)) }
+                    if let price = snapshot.priceCt {
+                        figure(Loc.t("Strompreis", "Power price"), fmt.cents(price),
+                               snapshot.priceCheap == true ? Palette.pv.ink : Web.textStrong)
+                    }
                 }
             }
         }
     }
 
-    private func figure(_ label: LocalizedStringKey, _ value: String, hint: String?, color: Color) -> some View {
+    private func figure(_ label: String, _ value: String?, _ color: Color = Web.textStrong) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(Typo.subheadlineMedium).foregroundStyle(Web.textDim)
-            Text(value).font(Typo.title).foregroundStyle(color).monospacedDigit().contentTransition(.numericText())
-            Text(hint ?? " ").font(Typo.footnote).foregroundStyle(Web.textDim)
+            Text(verbatim: label).font(Typo.footnote).foregroundStyle(Web.textDim)
+            Text(verbatim: value ?? "–").font(Typo.title3).foregroundStyle(color).monospacedDigit()
+                .contentTransition(.numericText())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Space.l)
-        .overlay(alignment: .trailing) { Rectangle().fill(Web.line).frame(width: 1) }
-        .overlay(alignment: .bottom) { Rectangle().fill(Web.line).frame(height: 1) }
         .accessibilityElement(children: .combine)
     }
 }
@@ -408,6 +445,16 @@ private struct HistoryCard: View {
 // MARK: - Zuordnungen
 
 extension Explanation.Tone {
+    /// Sonne grün, Warnung und Fehler farbig, sonst normal.
+    var textColor: Color {
+        switch self {
+        case .pv: Palette.pv.ink
+        case .warn: Palette.warn.ink
+        case .error: Palette.error.ink
+        default: Web.text
+        }
+    }
+
     var domain: DomainColor {
         switch self {
         case .pv: Palette.pv

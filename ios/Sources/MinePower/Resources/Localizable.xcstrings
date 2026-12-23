@@ -41,16 +41,6 @@
         }
       }
     },
-    "%@ in 24 h" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ in 24 h"
-          }
-        }
-      }
-    },
     "%@ lädt jetzt sofort." : {
       "localizations" : {
         "en" : {
@@ -107,16 +97,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: %@, %lld %% solar"
-          }
-        }
-      }
-    },
-    "%@: Details" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: Details"
           }
         }
       }
@@ -801,16 +781,6 @@
         }
       }
     },
-    "Auto wieder an" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Car back on"
-          }
-        }
-      }
-    },
     "Automatik" : {
       "localizations" : {
         "en" : {
@@ -1227,16 +1197,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "until %@"
-          }
-        }
-      }
-    },
-    "bis Abstecken" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "until unplugged"
           }
         }
       }
@@ -2377,16 +2337,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Functions"
-          }
-        }
-      }
-    },
-    "für Auto und Warmwasser" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "for car and hot water"
           }
         }
       }
@@ -3761,16 +3711,6 @@
         }
       }
     },
-    "Lädt sofort" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fast charging"
-          }
-        }
-      }
-    },
     "Lädt …" : {
       "localizations" : {
         "en" : {
@@ -4607,16 +4547,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Price limit %@ (Tariff)"
-          }
-        }
-      }
-    },
-    "Prognose heute" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forecast today"
           }
         }
       }
@@ -5731,16 +5661,6 @@
         }
       }
     },
-    "Verfügbar" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Available"
-          }
-        }
-      }
-    },
     "Verfügbar je nach Rechten des Schlüssels" : {
       "localizations" : {
         "en" : {
@@ -6041,16 +5961,6 @@
         }
       }
     },
-    "Warum?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Why?"
-          }
-        }
-      }
-    },
     "Was die Anlage gerade tut: Kernaussage, PV, Netz und Batterie." : {
       "localizations" : {
         "en" : {
@@ -6327,6 +6237,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inverter %lld %%, MinePower %lld %%"
+          }
+        }
+      }
+    },
+    "Wärme" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heat"
           }
         }
       }

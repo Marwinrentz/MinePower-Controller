@@ -26,7 +26,7 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY: YES
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.1.0"
     # CI setzt die Build-Nummer aus der Git-Historie (`git rev-list --count HEAD`).
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES

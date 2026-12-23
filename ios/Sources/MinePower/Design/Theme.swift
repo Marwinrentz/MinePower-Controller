@@ -23,24 +23,34 @@ struct DomainColor: Sendable {
 }
 
 enum Palette {
-    static let pv = DomainColor(light: 0x16A34A, dark: 0x34D399, inkLight: 0x15803D)
-    static let gridImport = DomainColor(light: 0xDC4A47, dark: 0xF87171, inkLight: 0xB91C1C)
-    static let gridExport = DomainColor(light: 0x2F76E8, dark: 0x60A5FA, inkLight: 0x1D4ED8)
-    static let battery = DomainColor(light: 0xD39222, dark: 0xFBBF24, inkLight: 0xA15C07)
-    static let car = DomainColor(light: 0x0B9DB0, dark: 0x22D3EE, inkLight: 0x0E7490)
-    static let water = DomainColor(light: 0x8B5CF6, dark: 0xA78BFA, inkLight: 0x6D28D9)
+    static let pv = DomainColor(light: 0x16A34A, dark: 0x4CC793, inkLight: 0x15803D)
+    static let gridImport = DomainColor(light: 0xDC4A47, dark: 0xEE7F7A, inkLight: 0xB91C1C)
+    static let gridExport = DomainColor(light: 0x2F76E8, dark: 0x6EA6EE, inkLight: 0x1D4ED8)
+    static let battery = DomainColor(light: 0xD39222, dark: 0xE4B04C, inkLight: 0xA15C07)
+    static let car = DomainColor(light: 0x0B9DB0, dark: 0x55B3C2, inkLight: 0x0E7490)
+    static let water = DomainColor(light: 0x8B5CF6, dark: 0xA08FE8, inkLight: 0x6D28D9)
+    static let heatpump = DomainColor(light: 0xDB2777, dark: 0xE07CAE, inkLight: 0xBE185D)
+    static let climate = DomainColor(light: 0x0284C7, dark: 0x6AA7D1, inkLight: 0x0369A1)
     static let house = DomainColor(light: 0x748196, dark: 0x94A3B8, inkLight: 0x475569)
-    static let waste = DomainColor(light: 0xD97706, dark: 0xFB923C, inkLight: 0xB45309)
+    static let waste = DomainColor(light: 0xD97706, dark: 0xE6924F, inkLight: 0xB45309)
 
-    static let ok = DomainColor(light: 0x16A34A, dark: 0x34D399, inkLight: 0x15803D)
-    static let warn = DomainColor(light: 0xC26D00, dark: 0xFBBF24, inkLight: 0xA15C07)
-    static let error = DomainColor(light: 0xD33232, dark: 0xF87171, inkLight: 0xB91C1C)
-    static let info = DomainColor(light: 0x2F76E8, dark: 0x60A5FA, inkLight: 0x1D4ED8)
+    static let ok = DomainColor(light: 0x16A34A, dark: 0x4CC793, inkLight: 0x15803D)
+    static let warn = DomainColor(light: 0xC26D00, dark: 0xE4B04C, inkLight: 0xA15C07)
+    static let error = DomainColor(light: 0xD33232, dark: 0xEE7F7A, inkLight: 0xB91C1C)
+    static let info = DomainColor(light: 0x2F76E8, dark: 0x6EA6EE, inkLight: 0x1D4ED8)
 
     /// `--accent`: Knöpfe, Auswahl, Verweise.
-    static let accent = Color(light: 0x0F7A4D, dark: 0x3DDC97)
+    static let accent = Color(light: 0x0F7A4D, dark: 0x4CC793)
     /// Akzent als Abzeichenfarbe (`.badge.accent`).
-    static let accentDomain = DomainColor(light: 0x0F7A4D, dark: 0x3DDC97)
+    static let accentDomain = DomainColor(light: 0x0F7A4D, dark: 0x4CC793)
+
+    static func heat(_ kind: HeatKind) -> DomainColor {
+        switch kind {
+        case .water: water
+        case .heatPump, .heating: heatpump
+        case .climate: climate
+        }
+    }
 
     static func category(_ category: DeviceCategory) -> DomainColor {
         switch category {
@@ -56,16 +66,19 @@ enum Palette {
 
 /// Neutrale Flächen und Grafikfarben der Weboberfläche.
 enum Web {
-    static let bg = Color(light: 0xF3F5F8, dark: 0x0D1015)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x161B23)
-    static let surface2 = Color(light: 0xF7F9FB, dark: 0x1B212A)
-    static let surface3 = Color(light: 0xEDF1F5, dark: 0x232A35)
-    static let line = Color(light: 0xE1E7EE, dark: 0x262E3A)
-    static let lineStrong = Color(light: 0xC9D3DE, dark: 0x364152)
-    static let text = Color(light: 0x3D4A5A, dark: 0xB9C4D3)
-    static let textStrong = Color(light: 0x0F172A, dark: 0xF2F5F9)
-    static let textDim = Color(light: 0x64748B, dark: 0x8592A5)
-    static let accentSoft = Color(light: 0xE4F3EA, dark: 0x3DDC97, darkOpacity: 0.14)
+    static let bg = Color(light: 0xF3F5F8, dark: 0x0B1019)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x141B28)
+    static let surface2 = Color(light: 0xF7F9FB, dark: 0x192231)
+    static let surface3 = Color(light: 0xEDF1F5, dark: 0x212B3C)
+    static let line = Color(light: 0xE1E7EE, dark: 0x202A3A)
+    static let lineStrong = Color(light: 0xC9D3DE, dark: 0x344157)
+    static let text = Color(light: 0x3D4A5A, dark: 0xB4BFCF)
+    static let textStrong = Color(light: 0x0F172A, dark: 0xEDF1F7)
+    static let textDim = Color(light: 0x64748B, dark: 0x8B98AC)
+    /// `--track`, `--thumb`: Auswahlleiste und gewähltes Feld
+    static let track = Color(light: 0xE6EBF1, dark: 0x0E1420)
+    static let thumb = Color(light: 0xFFFFFF, dark: 0x2A3549)
+    static let accentSoft = Color(light: 0xE4F3EA, dark: 0x4CC793, darkOpacity: 0.13)
     static let accentText = Color(light: 0xFFFFFF, dark: 0x05261A)
 
     // Grafiken (Garage, Boiler)
@@ -85,9 +98,6 @@ enum Web {
     static let boilerShade = Color(light: 0xD9E1EA, dark: 0x1C232D)
     static let boilerEmpty = Color(light: 0xEEF2F6, dark: 0x10151C)
 
-    /// `--bg-grad`: zwei weiche Farbwolken oben (grünlich rechts, bläulich links).
-    static let gradGreen = Color(light: 0xE5F2EA, dark: 0x13241B)
-    static let gradBlue = Color(light: 0xE8EEF7, dark: 0x131A25)
 
     /// `--shadow-sm` / `--shadow-md`
     static let shadow = Color(light: 0x0F172A, dark: 0x000000, lightOpacity: 0.07, darkOpacity: 0.4)
@@ -152,18 +162,7 @@ extension UIColor {
 }
 #endif
 
-/// Seitenhintergrund wie `body` im Web: Grundfarbe plus zwei Farbwolken oben.
+/// Seitenhintergrund wie `body` im Web: schlicht hell oder dunkel, ohne Verlauf.
 struct AppBackground: View {
-    var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Web.bg
-                RadialGradient(colors: [Web.gradGreen, Web.gradGreen.opacity(0)], center: UnitPoint(x: 0.85, y: -0.1),
-                               startRadius: 0, endRadius: max(geo.size.width, 600) * 0.75)
-                RadialGradient(colors: [Web.gradBlue, Web.gradBlue.opacity(0)], center: .topLeading,
-                               startRadius: 0, endRadius: max(geo.size.width, 500) * 0.6)
-            }
-        }
-        .ignoresSafeArea()
-    }
+    var body: some View { Web.bg.ignoresSafeArea() }
 }

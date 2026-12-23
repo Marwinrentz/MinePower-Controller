@@ -119,6 +119,11 @@ Apple, den UI-Tests und den Screenshots.
 
 ## Was geprüft ist – und was nicht
 
+Stand 1.1.0 (Übersicht nach 3.7.8): Kit-Tests mit frischen Antworten eines
+3.7.8-Backends bestanden, alle App-Dateien syntaktisch geprüft. Die neuen
+Ansichten sind noch **nicht gegen das iOS-SDK übersetzt**. Der folgende Absatz
+gilt für 1.0.0.
+
 Geprüft (ohne Mac): Kit-Tests unter Linux, Übersetzung der App mit xtool und
 der Widget-Erweiterung gegen das iOS-SDK (Swift 6, strikte Nebenläufigkeit),
 Code-Reviews je Meilenstein.

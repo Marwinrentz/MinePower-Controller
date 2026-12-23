@@ -4,7 +4,7 @@
     python3 ios/tools/sync-web-icons.py
 
 Schreibt ios/Sources/MinePower/Design/WebIconPaths.swift neu. Die App zeichnet
-die Pfade mit demselben 24er-Raster und derselben Strichstärke wie das Web.
+die Pfade im selben 256er-Raster wie das Web.
 """
 import pathlib
 import re
@@ -17,19 +17,25 @@ RENAME = {"import": "importArrow"}  # Swift-Schlüsselwort
 
 def main() -> None:
     src = SRC.read_text()
-    start = src.index("const PATHS")
-    body = src[start:src.index("};", start)]
-    pairs = re.findall(r'^\s*(\w+):\s*"([^"]+)"', body, re.M)
+
+    def table(name: str) -> list[tuple[str, str]]:
+        start = src.index(f"const {name}")
+        return re.findall(r'^\s*(\w+):\s*"([^"]+)"', src[start:src.index("};", start)], re.M)
+
+    pylon = re.search(r'const PYLON = "([^"]+)"', src).group(1)
+    pairs = [*table("PATHS"), ("grid", pylon)]
+    filled = table("FILLED")
     cases = ", ".join(RENAME.get(k, k) for k, _ in pairs)
     lines = "\n".join(f'        case .{RENAME.get(k, k)}: "{v}"' for k, v in pairs)
+    solid = "\n".join(f'        case .{RENAME.get(k, k)}: "{v}"' for k, v in filled)
     OUT.write_text(f'''import MinePowerKit
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
 
-/// Die Strichsymbole der Weboberfläche (`frontend/src/components/icons.tsx`),
-/// gleiche Pfade, gleiches 24er-Raster, gleiche Strichstärke 1,7.
+/// Die Symbole der Weboberfläche (`frontend/src/components/icons.tsx`),
+/// gleiche Pfade, gleiches 256er-Raster. Formen aus Phosphor Icons 2.1 (MIT).
 ///
 /// Erzeugt mit `ios/tools/sync-web-icons.py`; bei neuen Web-Symbolen erneut ausführen.
 enum WebIcon: String, CaseIterable, Sendable {{
@@ -41,10 +47,18 @@ enum WebIcon: String, CaseIterable, Sendable {{
         }}
     }}
 
-    /// Flächen statt Linien (wie `FILLED` im Web).
-    var isFilled: Bool {{ self == .play || self == .stop || self == .dashboard }}
-    /// Punkte: dicke Linie mit runden Enden.
-    var isBold: Bool {{ self == .more }}
+    /// Gefüllte Form (ausgewählter Tab, Kennung der Gerätekarten), falls vorhanden.
+    var filledData: String? {{
+        switch self {{
+{solid}
+        default: nil
+        }}
+    }}
+
+    /// Wiedergabe-Zeichen sind immer gefüllt (wie `SOLID` im Web).
+    var isSolid: Bool {{ self == .play || self == .stop }}
+    /// Nur der Strommast ist als Linie gezeichnet.
+    var isStroked: Bool {{ self == .grid }}
 }}
 ''')
     print(f"{len(pairs)} Symbole -> {OUT.relative_to(ROOT)}")

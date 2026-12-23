@@ -56,22 +56,21 @@ final class SVGPathCache: Sendable {
 struct Icon: View {
     let icon: WebIcon
     @ScaledMetric private var size: CGFloat
-    var strokeWidth: CGFloat = 1.7
+    var filled = false
 
-    init(_ icon: WebIcon, size: CGFloat = 20, strokeWidth: CGFloat = 1.7) {
+    init(_ icon: WebIcon, size: CGFloat = 20, filled: Bool = false) {
         self.icon = icon
         _size = ScaledMetric(wrappedValue: size, relativeTo: .body)
-        self.strokeWidth = strokeWidth
+        self.filled = filled
     }
 
     var body: some View {
-        let shape = SVGShape(icon.pathData)
+        let shape = SVGShape(icon.data(filled: filled), viewBox: WebIcon.viewBox)
         Group {
-            if icon.isFilled {
-                shape.fill(.foreground)
+            if icon.isStroked {
+                shape.stroke(.foreground, style: StrokeStyle(lineWidth: size / 16, lineCap: .round, lineJoin: .round))
             } else {
-                shape.stroke(.foreground, style: StrokeStyle(lineWidth: (icon.isBold ? 3 : strokeWidth) * size / 24,
-                                                             lineCap: .round, lineJoin: .round))
+                shape.fill(.foreground)
             }
         }
         .frame(width: size, height: size)
@@ -79,27 +78,33 @@ struct Icon: View {
     }
 }
 
+extension WebIcon {
+    static let viewBox = CGRect(x: 0, y: 0, width: 256, height: 256)
+
+    func data(filled: Bool) -> String { (filled || isSolid ? filledData : nil) ?? pathData }
+}
+
 #if canImport(UIKit)
 extension WebIcon {
     /// Als Vorlagenbild für Stellen, die ein `Image` verlangen (Tab-Leiste, Widgets, Menüs).
     @MainActor
-    func image(size: CGFloat = 24, strokeWidth: CGFloat = 1.7) -> UIImage {
-        let key = "\(rawValue)-\(size)-\(strokeWidth)" as NSString
+    func image(size: CGFloat = 24, filled: Bool = false) -> UIImage {
+        let key = "\(rawValue)-\(size)-\(filled)" as NSString
         if let cached = WebIconImageCache.shared.object(forKey: key) { return cached }
         let rect = CGRect(x: 0, y: 0, width: size, height: size)
-        let path = SVGShape(pathData).path(in: rect)
+        let path = SVGShape(data(filled: filled), viewBox: Self.viewBox).path(in: rect)
         let renderer = UIGraphicsImageRenderer(size: rect.size)
         let image = renderer.image { context in
             let cg = context.cgContext
             cg.addPath(path.cgPath)
             UIColor.black.set()
-            if isFilled {
-                cg.fillPath()
-            } else {
-                cg.setLineWidth((isBold ? 3 : strokeWidth) * size / 24)
+            if isStroked {
+                cg.setLineWidth(size / 16)
                 cg.setLineCap(.round)
                 cg.setLineJoin(.round)
                 cg.strokePath()
+            } else {
+                cg.fillPath()
             }
         }.withRenderingMode(.alwaysTemplate)
         WebIconImageCache.shared.setObject(image, forKey: key)

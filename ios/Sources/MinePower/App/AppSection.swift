@@ -17,7 +17,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable, Codable {
         switch self {
         case .dashboard: "Übersicht"
         case .car: "Auto"
-        case .water: "Warmwasser"
+        case .water: "Wärme"
         case .battery: "Batterie"
         case .tariff: "Tarif"
         case .statistics: "Statistik"
