@@ -4,7 +4,7 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
-## 3.8.0 (unveröffentlicht)
+## 3.7.8 (2026-12-23)
 
 ### Neu
 - Push-Mitteilungen auf Handy, Tablet und Browser: Strom wird günstig, Ladung beendet, Batterie voll, Sonnenstrom übrig, Störungen. Je Gerät einzeln wählbar, auf Wunsch nachts still. Unter Einstellungen → Darstellung & Push. Braucht HTTPS, am iPhone die App vom Home-Bildschirm
