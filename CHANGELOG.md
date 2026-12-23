@@ -4,7 +4,7 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
-## 3.7.9 (unveröffentlicht)
+## 3.7.9 (2026-12-23)
 
 ### Geändert
 - Übersicht: kein Himmel und kein blauer Schimmer mehr. Der Hintergrund ist schlicht hell oder dunkel, auch in der Wand-Ansicht. Mond und Sterne gibt es nur noch im dunklen Design
