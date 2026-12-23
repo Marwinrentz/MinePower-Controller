@@ -103,7 +103,7 @@ export function Login() {
                       </span>
                       {!b.key_ok && <span className="field-help">{t("login.restoreKey")}</span>}
                     </div>
-                    <Button variant="soft" small disabled={busy} onClick={() => restore(b.name)}>{t("login.restoreUse")}</Button>
+                    <Button variant="soft" disabled={busy} onClick={() => restore(b.name)}>{t("login.restoreUse")}</Button>
                   </li>
                 ))}
               </ul>

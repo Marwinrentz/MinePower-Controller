@@ -9,8 +9,11 @@
  *  - Seitenaufrufe: erst Netz, bei Fehler die zuletzt geladene index.html.
  *  - /assets/** trägt einen Hash im Namen und ändert sich nie: aus dem Cache.
  *  - Übrige statische Dateien (Icons, Manifest): Cache, im Hintergrund erneuert.
+ *
+ * Push: zeigt Mitteilungen des Servers an und öffnet beim Antippen die
+ * passende Seite in der schon offenen App.
  */
-const CACHE = "minepower-v1";
+const CACHE = "minepower-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/logo.svg", "/theme-init.js"];
 
 self.addEventListener("install", (event) => {
@@ -60,6 +63,29 @@ self.addEventListener("fetch", (event) => {
     caches.match(req).then((hit) => {
       const net = fetch(req).then((res) => put(req, res)).catch(() => hit);
       return hit || net;
+    }),
+  );
+});
+
+self.addEventListener("push", (event) => {
+  let m = {};
+  try { m = event.data ? event.data.json() : {}; } catch { /* leere oder fremde Mitteilung */ }
+  // iOS verlangt zu jeder Mitteilung eine Anzeige, sonst endet die Anmeldung
+  event.waitUntil(self.registration.showNotification(m.title || "MinePower", {
+    body: m.body || "", tag: m.tag || "minepower", icon: "/icon-192.png", data: { url: m.url || "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/", self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (list) => {
+      const open = list.find((c) => new URL(c.url).origin === target.origin);
+      if (!open) return self.clients.openWindow(target.href);
+      await open.focus();
+      return open.navigate ? open.navigate(target.href).catch(() => undefined) : undefined;
     }),
   );
 });

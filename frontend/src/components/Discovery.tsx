@@ -82,12 +82,12 @@ export function Discovery({ onPick }: { onPick: (category: DeviceCategory, prese
                   </div>
                   {d.configured
                     ? <Badge tone="ok">{t("discover.configured")}</Badge>
-                    : <Button size="sm" variant="soft" onClick={() => pick(d)}>{t("discover.use")}</Button>}
+                    : <Button variant="soft" onClick={() => pick(d)}>{t("discover.use")}</Button>}
                   {choosing === d && (
                     <div className="chip-row discover-cats">
                       <span className="field-help">{t("discover.whichKind")}</span>
                       {CATEGORIES.map((c) => (
-                        <Button key={c} size="sm" onClick={() => pick(d, c)}>
+                        <Button key={c} onClick={() => pick(d, c)}>
                           <Icon name={CATEGORY_ICON[c]} size={16} /> {t(`device.categories.${c}`)}
                         </Button>
                       ))}

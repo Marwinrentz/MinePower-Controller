@@ -6,18 +6,13 @@
  *  Verlauf nicht umdenken muss. Sie reagieren außerdem auf einen Themenwechsel,
  *  statt bis zum nächsten Datenabruf in den alten Farben stehen zu bleiben.
  */
-import * as echarts from "echarts";
-// ECharts 6 hat neue Standardwerte (Farben, Legende, Achsen). Das v5-Theme
-// hält die Diagramme optisch auf dem bisherigen Stand.
-import "echarts/theme/v5";
-// Monats- und Wochentagsnamen auf den Zeitachsen (sonst englisch: "Oct").
-import langDE from "echarts/lib/i18n/langDE.js";
+import type * as echarts from "echarts";
 import { useEffect, useRef, useState } from "react";
+import { loadCharts } from "../lib/loadCharts";
+import { onceQuiet } from "../lib/quiet";
 import { useI18n } from "../i18n";
 import { get } from "../lib/api";
 import { cssVar, fmtDayMonth, fmtNum } from "../lib/format";
-
-echarts.registerLocale("DE", langDE);
 
 function useThemeVersion(): number {
   // Beobachtet das data-theme-Attribut, damit die Charts beim Umschalten
@@ -38,6 +33,7 @@ function EChart({ option, height, loading = false }: { option: echarts.EChartsOp
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
   const drawn = useRef("");
+  const [ready, setReady] = useState(0);
   // Erst aufbauen, wenn das Diagramm in Sichtweite kommt: Der Aufbau kostet am
   // Handy ein paar hundert Millisekunden und hielt sonst jeden Seitenwechsel auf.
   const [near, setNear] = useState(false);
@@ -45,16 +41,31 @@ function EChart({ option, height, loading = false }: { option: echarts.EChartsOp
     if (!ref.current || near) return;
     const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setNear(true); }, { rootMargin: "160px" });
     io.observe(ref.current);
-    return () => io.disconnect();
+    // Sonst kurz nach dem Öffnen der Seite, solange nichts scrollt: Dann ist es
+    // beim Hinscrollen schon fertig.
+    let cancel = () => {};
+    const timer = window.setTimeout(() => { cancel = onceQuiet(() => setNear(true)); }, 700);
+    return () => { window.clearTimeout(timer); cancel(); io.disconnect(); };
   }, [near]);
 
   useEffect(() => {
     if (!ref.current || !near) return;
-    drawn.current = "";
-    chartRef.current = echarts.init(ref.current, "v5", { locale: lang === "en" ? "EN" : "DE" });
+    let gone = false;
+    let cancel = () => {};
+    void loadCharts().then(({ default: lib }) => {
+      if (gone) return;
+      cancel = onceQuiet(() => {
+        if (!ref.current) return;
+        drawn.current = "";
+        chartRef.current = lib.init(ref.current, "v5", { locale: lang === "en" ? "EN" : "DE" });
+        setReady((n) => n + 1);
+      });
+    }).catch(() => undefined);      // Server gerade weg: die Fläche bleibt leer
     const onResize = () => chartRef.current?.resize();
     window.addEventListener("resize", onResize);
     return () => {
+      gone = true;
+      cancel();
       window.removeEventListener("resize", onResize);
       chartRef.current?.dispose();
       chartRef.current = null;
@@ -69,7 +80,7 @@ function EChart({ option, height, loading = false }: { option: echarts.EChartsOp
     if (key === drawn.current) return;
     drawn.current = key;
     chartRef.current.setOption(option, { notMerge: true });
-  }, [option, lang, near]);
+  }, [option, ready]);
 
   return (
     <div className="chart-wrap" style={{ height }}>

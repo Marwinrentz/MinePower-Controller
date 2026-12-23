@@ -4,6 +4,24 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
+## 3.7.8 (2026-12-23)
+
+### Neu
+- Push-Mitteilungen auf Handy, Tablet und Browser: Strom wird günstig, Ladung beendet, Batterie voll, Sonnenstrom übrig, Störungen. Je Gerät einzeln wählbar, auf Wunsch nachts still. Unter Einstellungen → Darstellung & Push. Braucht HTTPS, am iPhone die App vom Home-Bildschirm
+- Tablet-Ansicht: aufgebaut wie die Handy-App, nur breiter, mit Tarif und Statistik in der Leiste unten. Das Gerät wird automatisch erkannt, auch ein iPad im Querformat
+
+### Geändert
+- Übersicht hat auf Handy, Tablet und Desktop denselben Aufbau
+- Alle Knöpfe sind gleich hoch und sehen gleich aus, Betriebsarten überall mit Symbol und kurzem Text
+- Viele Texte gekürzt, doppelte Angaben entfernt
+- Wärme und Auto zeigen bei mehreren Geräten oben eine Auswahl und darunter nur das gewählte Gerät
+- Einstellungen: am Tablet und Desktop bleibt die Liste links stehen
+- Der Bereich „Benachrichtigungen“ ist weg. Schon eingerichtete Kanäle (ntfy, Telegram, E-Mail, Webhook) senden weiter
+
+### Behoben
+- Ruckeln beim Scrollen: Die Seite scrollt ohne Skript, neue Messwerte und Animationen warten, bis der Finger ruht
+- Menü und Seitenwechsel sind schneller. Beim Start wird nur noch ein Drittel des Codes geladen, die Diagramme folgen im Leerlauf
+
 ## 3.7.7 (2026-12-23)
 
 ### Geändert

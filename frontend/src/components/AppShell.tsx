@@ -1,20 +1,21 @@
-/** App-Rahmen – eine Oberfläche für alle Bildschirme.
+/** App-Rahmen – eine Oberfläche für alle Bildschirme (Geräteart: lib/device.ts).
  *
- *  • Breit (Desktop, Tablet quer): Seitenleiste links.
- *  • Handy hochkant: schwebende Tab-Leiste (Glas-Pille) unten in der
- *    Daumenzone, vier Ziele zum Antippen oder Wischen, daneben 'Mehr'.
+ *  • Desktop: Seitenleiste links.
+ *  • Tablet, hoch und quer: wie am Handy, nur breiter. Die Tab-Leiste zeigt
+ *    zwei Ziele mehr.
+ *  • Handy hochkant: Tab-Leiste unten in der Daumenzone, daneben „Mehr“.
  *  • Handy quer: schmale Symbolleiste links – eine Leiste unten würde dort ein
  *    Viertel der ohnehin knappen Höhe kosten.
  *
- *  Vorher gab es zwei getrennte Oberflächen (Desktop und Handy) mit doppelter
- *  Logik; Funktionen kamen dadurch mal nur in der einen an (etwa die
- *  Batterie-Knöpfe). Jetzt teilen sich alle Größen dieselben Seiten, und nur
- *  die Navigation wechselt per CSS.
+ *  Alle teilen sich dieselben Seiten.
  */
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { QuickBar } from "../pages/Dashboard";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useI18n } from "../i18n";
+import { useLayout } from "../lib/device";
+import { preloadCharts } from "../lib/loadCharts";
+import { leavePush, resyncPush } from "../lib/push";
+import { holdUpdates } from "../lib/quiet";
 import { APP_VERSION, useServerVersion } from "../lib/useVersion";
 import { useAuth } from "../store/auth";
 import { useLive } from "../store/live";
@@ -24,23 +25,33 @@ import { useToasts } from "../store/toast";
 import { Icon, type IconName } from "./icons";
 import { ConfirmHost } from "./Confirm";
 import { Logo } from "./Logo";
+import { QuickBar } from "./QuickBar";
 import { Sheet } from "./Sheet";
 import { TabBar } from "./TabBar";
 import { UpdatePopup } from "./UpdatePopup";
 
-type NavItem = { to: string; icon: IconName; key: string; /** gesetzt = steht in der Tab-Leiste */ tab?: boolean };
+type NavItem = { to: string; icon: IconName; key: string; /** steht in der Tab-Leiste: überall oder nur am Tablet */ tab?: "all" | "tablet" };
 
 const NAV: NavItem[] = [
-  { to: "/", icon: "dashboard", key: "dashboard", tab: true },
-  { to: "/auto", icon: "car", key: "vehicle", tab: true },
-  { to: "/warmwasser", icon: "thermo", key: "water", tab: true },
-  { to: "/batterie", icon: "battery", key: "battery", tab: true },
-  { to: "/tarif", icon: "price", key: "tariff" },
-  { to: "/statistik", icon: "statistics", key: "statistics" },
+  { to: "/", icon: "dashboard", key: "dashboard", tab: "all" },
+  { to: "/auto", icon: "car", key: "vehicle", tab: "all" },
+  { to: "/warmwasser", icon: "thermo", key: "water", tab: "all" },
+  { to: "/batterie", icon: "battery", key: "battery", tab: "all" },
+  { to: "/tarif", icon: "price", key: "tariff", tab: "tablet" },
+  { to: "/statistik", icon: "statistics", key: "statistics", tab: "tablet" },
   { to: "/diagnose", icon: "pulse", key: "diagnose" },
   { to: "/einstellungen", icon: "settings", key: "settings" },
   { to: "/changelog", icon: "events", key: "changelog" },
 ];
+
+const WALL: NavItem = { to: "/wall", icon: "fullscreen", key: "wall" };
+
+/** Abmelden: Danach soll dieses Gerät auch keine Mitteilungen mehr bekommen.
+ *  Höchstens zwei Sekunden darauf warten, etwa wenn der Server weg ist. */
+async function signOut(logout: () => void) {
+  await Promise.race([leavePush().catch(() => undefined), new Promise((r) => window.setTimeout(r, 2000))]);
+  logout();
+}
 
 function LiveDot({ connected, stale }: { connected: boolean; stale: boolean }) {
   const { t } = useI18n();
@@ -60,7 +71,7 @@ function ThemeButton({ compact = false }: { compact?: boolean }) {
   const icon: IconName = mode === "dark" ? "moon" : mode === "light" ? "sun" : "display";
   const label = t(mode === "dark" ? "shell.themeDark" : mode === "light" ? "shell.themeLight" : "shell.themeSystem");
   return (
-    <button type="button" className={compact ? "btn ghost icon" : "btn ghost"} onClick={() => setMode(next[mode])}
+    <button type="button" className={compact ? "btn ghost icon" : "btn"} onClick={() => setMode(next[mode])}
             title={`${t("shell.theme")}: ${label}`} aria-label={`${t("shell.theme")}: ${label}`}>
       <Icon name={icon} size={18} />
       {!compact && <span>{label}</span>}
@@ -91,58 +102,54 @@ function Toaster() {
   );
 }
 
-function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t, lang, setLang } = useI18n();
+/** Blatt „Mehr“: Schnellzugriff, die übrigen Seiten, Darstellung und Abmelden.
+ *  Sprache und GitHub stehen in den Einstellungen. */
+function MoreSheet({ open, onClose, items }: { open: boolean; onClose: () => void; items: NavItem[] }) {
+  const { t } = useI18n();
   const { logout, user } = useAuth();
-  const navigate = useNavigate();
   return (
     <Sheet open={open} onClose={onClose} label={t("nav.more")} className="more-sheet" keep>
       <section className="sheet-quick" aria-label={t("home.quick")}>
         <h2 className="sheet-title">{t("home.quick")}</h2>
-        <QuickBar />
+        <QuickBar live={open} />
       </section>
-      <nav className="sheet-grid" aria-label={t("nav.more")}>
-        {NAV.filter((n) => !n.tab).map((n) => (
-          <NavLink key={n.to} to={n.to} className="sheet-item" onClick={onClose}>
-            <Icon name={n.icon} size={22} />
-            <span>{t(`nav.${n.key}`)}</span>
+      <nav className="set-list" aria-label={t("nav.more")}>
+        {[...items, WALL].map((n) => (
+          <NavLink key={n.to} to={n.to} className="set-list-item sheet-item" onClick={onClose}>
+            <span className="set-list-icon"><Icon name={n.icon} size={20} /></span>
+            <span className="set-list-title">{t(`nav.${n.key}`)}</span>
+            <Icon name="chevron" size={16} />
           </NavLink>
         ))}
-        <button type="button" className="sheet-item" onClick={() => { onClose(); navigate("/wall"); }}>
-          <Icon name="fullscreen" size={22} />
-          <span>{t("nav.wall")}</span>
-        </button>
       </nav>
       <div className="sheet-row">
         <ThemeButton />
-        <button type="button" className="btn ghost" onClick={() => setLang(lang === "de" ? "en" : "de")}>
-          <Icon name="display" size={18} /> {lang === "de" ? "English" : "Deutsch"}
-        </button>
-        <button type="button" className="btn ghost" onClick={() => { onClose(); logout(); }} title={user?.email}>
+        <button type="button" className="btn" onClick={() => { onClose(); void signOut(logout); }} title={user?.email}>
           <Icon name="power" size={18} /> {t("nav.logout")}
         </button>
-        <a className="btn ghost" href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-          <Icon name="github" size={18} /> {t("shell.github")}
-        </a>
       </div>
       <p className="sheet-version">{t("shell.version", { version: APP_VERSION })}</p>
     </Sheet>
   );
 }
 
-/** Tab-Leiste (Handy hochkant) und das Blatt „Mehr“. Eigene Komponente: Beim
- *  Öffnen rechnet React nur diese beiden neu, nicht den ganzen Rahmen. */
+/** Tab-Leiste und das Blatt „Mehr“. Eigene Komponente: Beim Öffnen rechnet
+ *  React nur diese beiden neu, nicht den ganzen Rahmen. */
 function PhoneNav() {
   const { t } = useI18n();
   const { pathname } = useLocation();
+  const layout = useLayout();
   const [more, setMore] = useState(false);
   useEffect(() => { setMore(false); }, [pathname]);
+  if (layout === "desktop") return null;
+  const inBar = (n: NavItem) => n.tab === "all" || (n.tab === "tablet" && layout === "tablet");
+  const rest = NAV.filter((n) => !inBar(n));
   return (
     <>
-      <TabBar items={NAV.filter((n) => n.tab).map((n) => ({ to: n.to, icon: n.icon, label: t(`nav.${n.key}`) }))}
+      <TabBar items={NAV.filter(inBar).map((n) => ({ to: n.to, icon: n.icon, label: t(`nav.${n.key}`) }))}
               label={t("nav.main")} moreLabel={t("nav.more")} moreOpen={more} onMore={() => setMore(true)}
-              moreActive={NAV.some((n) => !n.tab && pathname.startsWith(n.to))} />
-      <MoreSheet open={more} onClose={() => setMore(false)} />
+              moreActive={rest.some((n) => pathname.startsWith(n.to))} />
+      <MoreSheet open={more} onClose={() => setMore(false)} items={rest} />
     </>
   );
 }
@@ -159,7 +166,9 @@ export function AppShell() {
 
   useEffect(() => {
     connect();
-    return () => disconnect();
+    void resyncPush();
+    const stop = preloadCharts();
+    return () => { stop(); disconnect(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -167,6 +176,7 @@ export function AppShell() {
   // mitten im Inhalt, weil die alte weit nach unten gescrollt war.
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    holdUpdates(400);           // erst die neue Seite, dann neue Messwerte
   }, [location.pathname]);
 
   return (
@@ -201,7 +211,10 @@ export function AppShell() {
                     title={t("shell.language")} aria-label={t("shell.language")}>
               <span className="lang-code">{lang.toUpperCase()}</span>
             </button>
-            <button type="button" className="btn ghost icon" onClick={logout}
+            <NavLink to="/wall" className="btn ghost icon" title={t("nav.wall")} aria-label={t("nav.wall")}>
+              <Icon name="fullscreen" size={18} />
+            </NavLink>
+            <button type="button" className="btn ghost icon" onClick={() => void signOut(logout)}
                     title={`${t("nav.logout")} (${user?.email ?? ""})`} aria-label={t("nav.logout")}>
               <Icon name="power" size={18} />
             </button>
@@ -224,7 +237,7 @@ export function AppShell() {
               <span>{t("shell.updateText", { version: server ?? "" })}</span>
             </div>
             <div className="banner-actions">
-              <button type="button" className="btn primary btn-sm" onClick={() => window.location.reload()}>
+              <button type="button" className="btn primary" onClick={() => window.location.reload()}>
                 {t("shell.reload")}
               </button>
             </div>

@@ -1,29 +1,28 @@
 /** Geräteliste der Handy-Übersicht: eine Karte je Gerät, alle gleich gebaut.
  *  Oben Gerät und Zustand, darunter Leistung links und Füllstand mit Ziel
  *  rechts, unten die Bedienung. Details liegen einen Tipp entfernt auf der Geräteseite. */
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useI18n, type T } from "../i18n";
-import { carSentence, heatSentence, withoutName } from "../lib/explain";
+import { carSentence, heatSentence, shortSentence, withoutName } from "../lib/explain";
 import { fmtDuration, fmtPct, fmtTemp, fmtW } from "../lib/format";
 import { HEAT_ICON, HEAT_LABEL, HEAT_TONE, devPower, devTemp, heatKind } from "../lib/heat";
 import type { Snapshot, SnapshotDevice } from "../lib/types";
 import { BatteryControl, CarControl, HeatControl, batterySteerable } from "./DeviceControls";
 import { Icon, type IconName } from "./icons";
-import { AnimatedValue, useCountdown } from "./ui";
+import { useCountdown } from "./ui";
 
-/** Kurzfassungen für die Karten: Leistung und Temperatur stehen dort schon
- *  als Zahl, der Satz nennt nur noch die Ursache. */
-const SHORT: Record<string, string> = {
-  "explain.carSolar": "home.sCarSolar", "explain.carGrid": "home.sCarGrid", "explain.carFast": "home.sCarFast",
-  "explain.carWaiting": "home.sWaiting", "explain.waterSolar": "home.sHeatSolar", "explain.waterGrid": "home.sHeatGrid",
-  "explain.waterOwnProgram": "home.sHeatOwn", "explain.waterBuffer": "home.sHeatBuffer", "explain.waterHot": "home.sHot",
-  "explain.waterBoostTime": "home.sBoostTime", "explain.waterBoostTemp": "home.sBoostTemp",
-  "explain.hpSolar": "home.sRunSolar", "explain.hpGrid": "home.sRunGrid", "explain.hpOwn": "home.sRunOwn",
-  "explain.hpBoost": "home.sReleased", "explain.hpReleased": "home.sReleasedAuto", "explain.hpOff": "home.sControlOff",
-};
-const short = (t: T): T => (k, v) => t(SHORT[k] ?? k, v);
 const line = (text: string) => text.replace(/\.$/, "");
+
+/** Hat sich am Gerät etwas Sichtbares geändert? Der Zeitstempel der letzten
+ *  Meldung ändert sich immer und zählt nicht. Verschachtelte Werte behalten
+ *  ihre Referenz (lib/quiet.ts, share). */
+function sameRow(a: { dev: SnapshotDevice; t: T }, b: { dev: SnapshotDevice; t: T }): boolean {
+  if (a.t !== b.t) return false;
+  const x = a.dev as Record<string, unknown>, y = b.dev as Record<string, unknown>;
+  const keys = Object.keys(y);
+  return keys.length === Object.keys(x).length && keys.every((k) => k === "last_seen" || Object.is(x[k], y[k]));
+}
 
 function Row({ cls, tone, icon, title, link, status, statusTone, watts, value, target, level, mark, offline, children }: {
   cls: string; tone: string; icon: IconName; title: string; link: string; status: string; statusTone?: string;
@@ -44,7 +43,7 @@ function Row({ cls, tone, icon, title, link, status, statusTone, watts, value, t
         </Link>
       </div>
       <div className="hd-figures">
-        <AnimatedValue className="hd-value" value={watts} format={fmtW} />
+        <span className="hd-value num">{fmtW(watts)}</span>
         <span className="hd-level num">
           {target && <span className="hd-target">{target}</span>}
           {value && <strong>{value}</strong>}
@@ -61,8 +60,8 @@ function Row({ cls, tone, icon, title, link, status, statusTone, watts, value, t
   );
 }
 
-function CarRow({ dev, t }: { dev: SnapshotDevice; t: T }) {
-  const s = carSentence(dev, short(t));
+const CarRow = memo(function CarRow({ dev, t }: { dev: SnapshotDevice; t: T }) {
+  const s = carSentence(dev, shortSentence(t));
   const soc = typeof dev.data?.soc === "number" ? (dev.data.soc as number) : null;
   return (
     <Row cls="quick-car" tone="car" title={dev.name} link={`/auto#dev-${dev.id}`} offline={!dev.online} icon="car"
@@ -73,11 +72,11 @@ function CarRow({ dev, t }: { dev: SnapshotDevice; t: T }) {
       <CarControl dev={dev} t={t} />
     </Row>
   );
-}
+}, sameRow);
 
-function HeatRow({ dev, t }: { dev: SnapshotDevice; t: T }) {
+const HeatRow = memo(function HeatRow({ dev, t }: { dev: SnapshotDevice; t: T }) {
   const kind = heatKind(dev), temp = devTemp(dev), self = dev.self_regulating === true;
-  const s = heatSentence(dev, short(t));
+  const s = heatSentence(dev, shortSentence(t));
   // Leiste nur beim Speicher (15–80 °C): Wärmepumpe und Klima regeln selbst,
   // eine Raumtemperatur ist kein Füllstand.
   const pos = (v: number | null | undefined) => (self || v == null ? null : ((v - 15) / 65) * 100);
@@ -90,9 +89,9 @@ function HeatRow({ dev, t }: { dev: SnapshotDevice; t: T }) {
       <HeatControl dev={dev} t={t} />
     </Row>
   );
-}
+}, sameRow);
 
-function BatteryRow({ snapshot, t }: { snapshot: Snapshot; t: T }) {
+const BatteryRow = memo(function BatteryRow({ snapshot, t }: { snapshot: Snapshot; t: T }) {
   const manual = snapshot.battery_manual;
   const left = useCountdown(manual?.remaining_s);
   const bat = snapshot.battery!;
@@ -108,7 +107,8 @@ function BatteryRow({ snapshot, t }: { snapshot: Snapshot; t: T }) {
       {batterySteerable(snapshot) && <BatteryControl snapshot={snapshot} t={t} />}
     </Row>
   );
-}
+}, (a, b) => a.t === b.t && (["battery", "battery_manual", "battery_plan", "battery_reserve_soc", "devices"] as const)
+  .every((k) => Object.is(a.snapshot[k], b.snapshot[k])));
 
 export function HomeDevices({ snapshot }: { snapshot: Snapshot }) {
   const { t } = useI18n();

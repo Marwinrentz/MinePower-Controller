@@ -81,9 +81,9 @@ export function Statistics() {
         <div className="row tight wrap">
           <Segment options={RANGES.map((r) => ({ value: r, label: t(`stats.range.${r}`) }))}
                    value={range} onChange={setRange} />
-          <Button small onClick={downloadHistoryCsv}>{t("stats.downloadHistoryCsv")}</Button>
+          <Button onClick={downloadHistoryCsv}>{t("stats.downloadHistoryCsv")}</Button>
           {isAdmin && (
-            <Button small onClick={downloadDiagnosticReport} disabled={reportBusy}
+            <Button onClick={downloadDiagnosticReport} disabled={reportBusy}
                     title={t("stats.diagnosticReportHelp")}>
               {t("stats.diagnosticReport")}
             </Button>
@@ -134,7 +134,7 @@ export function Statistics() {
       <section className="page-section">
         <div className="sec-head">
           <span className="section-label">{t("stats.sessions")}</span>
-          <Button small onClick={downloadCsv}>{t("stats.downloadCsv")}</Button>
+          <Button onClick={downloadCsv}>{t("stats.downloadCsv")}</Button>
         </div>
         <Card>
           {sessions.length === 0 ? (

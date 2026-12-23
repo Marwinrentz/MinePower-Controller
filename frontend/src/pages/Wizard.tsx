@@ -114,7 +114,7 @@ export function Wizard() {
             {step.category === "inverter" && <p className="dim">{t("wizard.inverterHint")}</p>}
             {step.category === "battery" && (
               <Banner tone="info" title={t("device.batteryPassive")}
-                      action={<Button small onClick={next}>{t("wizard.batterySkip")}</Button>}>
+                      action={<Button onClick={next}>{t("wizard.batterySkip")}</Button>}>
                 {t("wizard.batteryHint")}
               </Banner>
             )}
@@ -135,7 +135,7 @@ export function Wizard() {
             <div className="row between">
               <Button onClick={back}>← {t("common.back")}</Button>
               <div className="row tight">
-                {savedInStep && !full && <Button small onClick={() => setSavedInStep(false)}>+ {t("common.add")}</Button>}
+                {savedInStep && !full && <Button onClick={() => setSavedInStep(false)}>+ {t("common.add")}</Button>}
                 <Button variant="primary" onClick={next}>
                   {savedInStep || inCategory.length > 0 ? `${t("common.next")} →` : `${t("common.skip")} →`}
                 </Button>

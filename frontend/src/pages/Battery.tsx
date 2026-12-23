@@ -93,7 +93,7 @@ function ManualControl({ dev, reserve }: { dev: SnapshotDevice; reserve: number 
     return (
       <Callout tone="info" title={t("bat.manualTitle")}
                action={dev.control_capable !== false
-                 ? <Button size="sm" onClick={() => navigate("/einstellungen?tab=devices")}>{t("bat.enable")}</Button>
+                 ? <Button onClick={() => navigate("/einstellungen?tab=devices")}>{t("bat.enable")}</Button>
                  : undefined}>
         {dev.control_capable === false ? t("bat.notCapable") : t("bat.notEnabled")}
       </Callout>
@@ -107,7 +107,7 @@ function ManualControl({ dev, reserve }: { dev: SnapshotDevice; reserve: number 
         <span className="manual-running-title"><Icon name={ACTIONS.find((x) => x.key === a)?.icon ?? "auto"} size={18} /> {t(`bat.act.${a}`)}</span>
         <span className="num">{t("bat.runningLeft", { time: fmtDuration(remaining) })}
           {manual.target_soc != null && (a === "charge" || a === "discharge") ? ` · ${t("bat.until", { soc: Math.round(manual.target_soc) })}` : ""}</span>
-        <Button size="lg" block loading={busy && want === "auto"} onClick={() => void send("auto")}>
+        <Button block loading={busy && want === "auto"} onClick={() => void send("auto")}>
           <Icon name="auto" size={18} /> {t("bat.backToAuto")}
         </Button>
       </div>
@@ -116,16 +116,9 @@ function ManualControl({ dev, reserve }: { dev: SnapshotDevice; reserve: number 
 
   return (
     <>
-      <div className="manual-modes" role="radiogroup" aria-label={t("bat.manualTitle")}>
-        {ACTIONS.filter((x) => x.key !== "auto").map((x) => (
-          <button key={x.key} type="button" role="radio" aria-checked={pick === x.key}
-                  className={`manual-mode ${pick === x.key ? "active" : ""}`} onClick={() => setPick(x.key)}>
-            <Icon name={x.icon} size={20} />
-            <span className="manual-mode-label">{t(`bat.act.${x.key}`)}</span>
-            <span className="manual-mode-help">{t(`bat.actHelp.${x.key}`)}</span>
-          </button>
-        ))}
-      </div>
+      <Segment ariaLabel={t("bat.manualTitle")} value={pick} onChange={setPick}
+               options={ACTIONS.filter((x) => x.key !== "auto").map((x) => ({ value: x.key, label: t(`bat.act.${x.key}`), icon: x.icon }))} />
+      <p className="field-help" aria-live="polite">{t(`bat.actHelp.${pick}`)}</p>
       <div className="manual-params">
         <div className="field">
           <label>{t("bat.duration")}</label>
@@ -142,7 +135,7 @@ function ManualControl({ dev, reserve }: { dev: SnapshotDevice; reserve: number 
                     format={(v) => `${v} %`} onChange={setTarget} onCommit={setTarget} />
           </div>
         )}
-        <Button size="lg" variant="primary" block loading={busy && want === pick} disabled={busy}
+        <Button variant="primary" block loading={busy && want === pick} disabled={busy}
                 onClick={() => void send(pick)}>
           <Icon name={ACTIONS.find((x) => x.key === pick)?.icon ?? "auto"} size={18} />
           {t("bat.start", { what: t(`bat.act.${pick}`), time: fmtDuration(minutes * 60) })}
@@ -178,7 +171,7 @@ export function Battery() {
   if (!bat && !dev) {
     return (
       <div className="page">
-        <PageHead title={t("bat.title")} sub={t("bat.sub")} />
+        <PageHead title={t("bat.title")} />
         <Card><Empty icon={<Icon name="battery" size={32} />} title={t("bat.none")}>{t("bat.noneSub")}</Empty></Card>
       </div>
     );
@@ -207,7 +200,7 @@ export function Battery() {
 
   return (
     <div className="page">
-      <PageHead title={t("bat.title")} sub={t("bat.sub")} />
+      <PageHead title={t("bat.title")} />
 
       <Card className="heat-hero bat-hero">
         <div className="heat-art" aria-hidden="true"><BatteryScene soc={soc} power={p} /></div>
@@ -215,7 +208,6 @@ export function Battery() {
           <div className="row wrap tight">
             <Badge tone={plan && plan.intent !== "auto" ? "accent" : undefined}>{plan?.label ?? t("bat.act.auto")}</Badge>
             {snapshot.battery_manual && <Badge tone="info">{t("bat.manualBadge")}</Badge>}
-            <span className="num heat-power">{fmtW(Math.abs(p))}</span>
           </div>
           <HeroMeter label={t("bat.title")} value={soc} unit="%" min={0} max={100} tone="battery"
                      target={reserve} targetText={`${t("bat.reserve")} ${reserve} %`} active={Math.abs(p) > 30}
@@ -225,8 +217,6 @@ export function Battery() {
           {planText && <p className="bat-plan">{planText}</p>}
           <p className="field-help">{snapshot.battery_gate_reason}</p>
           <div className="stats">
-            <Stat label={t("car.power")} value={fmtW(Math.abs(p))}
-                  sub={p > 30 ? t("flow.charging") : p < -30 ? t("flow.discharging") : t("flow.idle")} />
             {eta && (
               <Stat label={t(eta.to === "full" ? "bat.etaFull" : "bat.etaReserve")} value={fmtDuration(eta.hours * 3600)} />
             )}
@@ -251,7 +241,7 @@ export function Battery() {
 
       <Card>
         <CardHead title={t("bat.day")}>
-          <Link className="btn ghost btn-sm" to="/einstellungen?tab=battery"><Icon name="settings" size={16} /> {t("bat.toSettings")}</Link>
+          <Link className="btn ghost" to="/einstellungen?tab=battery"><Icon name="settings" size={16} /> {t("bat.toSettings")}</Link>
         </CardHead>
         <SocChart range="24h" />
       </Card>

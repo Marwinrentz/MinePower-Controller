@@ -1,4 +1,4 @@
-/** Einstellungen → Reihenfolge, Benachrichtigungen, Benutzer, Darstellung, Sicherung. */
+/** Einstellungen → Reihenfolge, Benutzer, Darstellung, Sicherung. */
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PriorityChain } from "../../components/PriorityChain";
@@ -6,6 +6,7 @@ import { Icon } from "../../components/icons";
 import { ActionButton, Badge, Button, Card, CardHead, Field, Segment } from "../../components/ui";
 import { APP_VERSION, useServerVersion } from "../../lib/useVersion";
 import { useI18n } from "../../i18n";
+import { GITHUB_URL } from "../../lib/links";
 import { ApiError, del, get, post, put } from "../../lib/api";
 import { fmtTime } from "../../lib/format";
 import type { User } from "../../lib/types";
@@ -36,79 +37,13 @@ export function PrioritySettings() {
   return (
     <Card>
       <CardHead title={t("set.sec.priority")} sub={t("set.priority.help")}>
-        <Button size="sm" variant="ghost" onClick={() => navigate("/einstellungen?tab=battery")}>
+        <Button variant="ghost" onClick={() => navigate("/einstellungen?tab=battery")}>
           <Icon name="battery" size={16} /> {t("set.priority.toBattery")}
         </Button>
       </CardHead>
       {devices ? <PriorityChain devices={devices} order={order.filter((id) => devices.some((d) => d.id === id && d.category !== "battery"))} onChange={save} />
         : <div className="skeleton" style={{ height: 160 }} />}
     </Card>
-  );
-}
-
-export function NotificationSettings() {
-  const { t } = useI18n();
-  const n = useSection("notifications");
-  return (
-    <Card>
-      <CardHead title={t("set.sec.notifications")} sub={t("set.notifications.help")} />
-      <Field label={t("set.notifications.ntfy")} help={t("set.notifications.ntfyHelp")}>
-        <input className="input" inputMode="url" value={n.str("ntfy_url", "")} placeholder="https://ntfy.sh/…"
-               onChange={(e) => n.set("ntfy_url", e.target.value)} />
-      </Field>
-      <div className="form-grid">
-        <Field label={t("set.notifications.telegramToken")}>
-          <input className="input" type="password" autoComplete="off" value={n.str("telegram_token", "")}
-                 onChange={(e) => n.set("telegram_token", e.target.value)} />
-        </Field>
-        <Field label={t("set.notifications.telegramChat")}>
-          <input className="input" value={n.str("telegram_chat_id", "")} onChange={(e) => n.set("telegram_chat_id", e.target.value)} />
-        </Field>
-      </div>
-      <Field label={t("set.notifications.webhook")} help={t("set.notifications.webhookHelp")}>
-        <input className="input" inputMode="url" value={n.str("webhook_url", "")} placeholder="https://…"
-               onChange={(e) => n.set("webhook_url", e.target.value)} />
-      </Field>
-      <NotifyTest />
-    </Card>
-  );
-}
-
-/** Testnachricht an die gespeicherten Kanäle; zeigt je Kanal, ob sie ankam. */
-function NotifyTest() {
-  const { t } = useI18n();
-  const isAdmin = useAuth((s) => s.user?.role === "admin");
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ channel: string; ok: boolean; error: string | null }[] | null>(null);
-  if (!isAdmin) return null;
-  const send = async () => {
-    setBusy(true);
-    setResult(null);
-    try {
-      const r = await post<{ channels: { channel: string; ok: boolean; error: string | null }[] }>("/api/system/notify-test");
-      setResult(r.channels);
-    } catch (e) {
-      const status = e instanceof ApiError ? e.status : 0;
-      toast.err(status === 409 ? t("set.notifications.testNone") : e instanceof Error ? e.message : String(e));
-    } finally { setBusy(false); }
-  };
-  return (
-    <>
-      <div className="form-actions start">
-        <ActionButton disabled={busy} onClick={send}>{t("set.notifications.test")}</ActionButton>
-      </div>
-      <p className="field-help">{t("set.notifications.testHelp")}</p>
-      {result && (
-        <ul className="field-help" role="status">
-          {result.map((c) => (
-            <li key={c.channel} className={c.ok ? undefined : "err-text"}>
-              {c.ok ? t("set.notifications.testOk", { channel: c.channel })
-                : t("set.notifications.testFail", { channel: c.channel, error: c.error ?? "" })}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
   );
 }
 
@@ -178,7 +113,7 @@ export function UsersSettings() {
             </div>
             <div className="row tight">
               <Badge tone={u.role === "admin" ? "accent" : undefined}>{ROLE_LABEL[u.role] ?? u.role}</Badge>
-              {u.id !== me?.id && <ActionButton size="sm" variant="danger" onClick={() => remove(u)}>{t("common.delete")}</ActionButton>}
+              {u.id !== me?.id && <ActionButton variant="danger" onClick={() => remove(u)}>{t("common.delete")}</ActionButton>}
             </div>
           </li>
         ))}
@@ -257,7 +192,7 @@ export function AppearanceSettings() {
   const navigate = useNavigate();
   return (
     <Card>
-      <CardHead title={t("set.sec.appearance")} />
+      <CardHead title={t("set.appearance.title")} />
       <Field label={t("set.appearance.theme")}>
         <Segment<ThemeMode> size="lg" value={mode} onChange={setMode} options={[
           { value: "light", label: t("shell.themeLight"), icon: "sun" },
@@ -386,9 +321,9 @@ export function BackupSettings() {
                   <span className="user-state">{kindLabel(file.kind)} · {fmtBytes(file.bytes)}</span>
                 </div>
                 <div className="row tight">
-                  {file.kind === "data" && <Button size="sm" onClick={() => download(file)}>{t("set.backup.download")}</Button>}
+                  {file.kind === "data" && <Button onClick={() => download(file)}>{t("set.backup.download")}</Button>}
                   {file.kind !== "pre-migration" && (
-                    <ActionButton size="sm" disabled={busy} onClick={() => restore(file)}>{t("set.backup.restore")}</ActionButton>
+                    <ActionButton disabled={busy} onClick={() => restore(file)}>{t("set.backup.restore")}</ActionButton>
                   )}
                 </div>
               </li>
@@ -444,7 +379,10 @@ export function InfoSettings() {
         <dt>{t("set.info.version")}</dt><dd className="num">{server ?? APP_VERSION}</dd>
         <dt>{t("set.info.ui")}</dt><dd className="num">{APP_VERSION}</dd>
       </dl>
-      <Button onClick={() => navigate("/changelog")}><Icon name="events" size={16} /> {t("changelog.title")}</Button>
+      <div className="btn-row">
+        <Button onClick={() => navigate("/changelog")}><Icon name="events" size={18} /> {t("changelog.title")}</Button>
+        <a className="btn" href={GITHUB_URL} target="_blank" rel="noopener noreferrer"><Icon name="github" size={18} /> {t("shell.github")}</a>
+      </div>
     </Card>
   );
 }

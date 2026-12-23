@@ -44,7 +44,7 @@ export function BatterySettings() {
   return (
     <>
       {live.length > 0 && !controllable && (
-        <Callout tone="warn" action={<Button size="sm" onClick={() => navigate("/einstellungen?tab=devices")}>{t("set.battery.controlEnable")}</Button>}>
+        <Callout tone="warn" action={<Button onClick={() => navigate("/einstellungen?tab=devices")}>{t("set.battery.controlEnable")}</Button>}>
           {t("set.battery.controlOff")}
         </Callout>
       )}

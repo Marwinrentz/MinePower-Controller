@@ -2478,7 +2478,7 @@ class ControlLoop:
                                 if self.notifier:
                                     await self.notifier.send(
                                         f"🔋 Ladung beendet an {dev.name}: {cs.energy_kwh:.1f} kWh "
-                                        f"(Solaranteil {100 * cs.solar_kwh / cs.energy_kwh if cs.energy_kwh else 0:.0f} %)"
+                                        f"(Solaranteil {100 * cs.solar_kwh / cs.energy_kwh if cs.energy_kwh else 0:.0f} %)", topic="car",
                                     )
                     await session.commit()
         except Exception as exc:  # noqa: BLE001

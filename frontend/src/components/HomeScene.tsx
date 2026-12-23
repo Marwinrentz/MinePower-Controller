@@ -27,7 +27,6 @@ import acDay from "../assets/home/ac_day.webp";
 import acNight from "../assets/home/ac_night.webp";
 import { FlowCanvas } from "./FlowCanvas";
 import { FlowPath, type FlowDir } from "./FlowPath";
-import { AnimatedValue } from "./ui";
 import { Icon, type IconName } from "./icons";
 
 type P3 = [number, number, number];
@@ -170,7 +169,7 @@ function Tag({ pos, icon, label, watts, tone, sub, link, onSky = false }: {
   const inner = (
     <>
       <span className="hs-tag-label"><Icon name={icon} size={15} />{label}</span>
-      <AnimatedValue className="hs-tag-value" value={watts} format={fmtW} />
+      <span className="hs-tag-value num">{fmtW(watts)}</span>
       {sub && <span className="hs-tag-sub">{sub}</span>}
     </>
   );

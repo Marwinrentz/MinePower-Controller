@@ -15,7 +15,7 @@
 .prio-rank {
   align-items: center; background: var(--accent-soft); border-radius: var(--r-sm);
   color: var(--accent); display: inline-flex; flex-shrink: 0; font-size: var(--text-sm);
-  font-weight: 650; height: 26px; justify-content: center; width: 26px;
+  font-weight: 600; height: 26px; justify-content: center; width: 26px;
 }
 .prio-move { display: flex; flex-direction: column; gap: 2px; }
 .prio-move button {
@@ -69,7 +69,7 @@
 .bal-top { align-items: baseline; display: flex; gap: var(--s2); justify-content: space-between; }
 .bal-caption { color: var(--text-dim); font-size: var(--text-sm); font-weight: 600; }
 .bal-state {
-  color: var(--bal-tone); font-size: var(--text-sm); font-weight: 650;
+  color: var(--bal-tone); font-size: var(--text-sm); font-weight: 600;
   transition: color var(--t-slow) var(--ease);
 }
 .bal-lg .bal-caption { font-size: clamp(10px, 0.95vw, 16px); }
@@ -77,7 +77,7 @@
 
 .bal-readout { align-items: baseline; display: flex; gap: var(--s1); }
 .bal-value {
-  color: var(--bal-tone); font-size: var(--text-2xl); font-weight: 650;
+  color: var(--bal-tone); font-size: var(--text-2xl); font-weight: 600;
   letter-spacing: -0.02em; line-height: 1;
   transition: color var(--t-slow) var(--ease);
 }
@@ -120,6 +120,6 @@
   color: var(--text-dim); display: flex; font-size: var(--text-xs);
   font-weight: 600; justify-content: space-between;
 }
-.bal-scale-mid { color: var(--text); font-weight: 650; }
+.bal-scale-mid { color: var(--text); font-weight: 600; }
 .bal-lg .bal-scale { font-size: clamp(10px, 1vw, 17px); }
 

@@ -18,6 +18,7 @@ from .api import (
     history,
     mcp,
     oauth,
+    push,
     sessions,
     settings_api,
     statistics,
@@ -34,6 +35,7 @@ from .services.backup import BackupService
 from .services.forecast import ForecastService
 from .services.mqtt import MqttPublisher
 from .services.notifications import Notifier
+from .services.push import PushWatcher
 from .services.tariff import TariffService
 
 log = logging.getLogger("app")
@@ -91,6 +93,8 @@ async def lifespan(app: FastAPI):
     loop.start()
     backup_service.start()
     hourly_service.start()
+    push_watcher = PushWatcher(loop)
+    push_watcher.start()
     legacy_import.start_background()
     log.info("MinePower gestartet (Datenbank: %s)", engine.dialect.name)
 
@@ -104,6 +108,7 @@ async def lifespan(app: FastAPI):
     await loop.forecast.stop()
     await backup_service.stop()
     await hourly_service.stop()
+    await push_watcher.stop()
     await legacy_import.stop()
     await loop.notifier.close()
     if loop.mqtt:
@@ -212,7 +217,7 @@ if cors:
     )
 
 for router_module in (auth, drivers, devices, battery, settings_api, status, history,
-                      sessions, events, vehicles, system, statistics, mcp, oauth):
+                      sessions, events, vehicles, system, statistics, mcp, oauth, push):
     app.include_router(router_module.router)
 
 

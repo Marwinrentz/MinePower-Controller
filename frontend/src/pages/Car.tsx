@@ -17,7 +17,7 @@ import {
 import { useI18n } from "../i18n";
 import { confirmTouch } from "../components/Confirm";
 import { get } from "../lib/api";
-import { carSentence, carState, shortError, startIn } from "../lib/explain";
+import { carSentence, carState, shortError, shortSentence, startIn } from "../lib/explain";
 import { fmtAgo, fmtClock, fmtCt, fmtKwh, fmtPct, fmtW, fmtNum } from "../lib/format";
 import type { SnapshotDevice } from "../lib/types";
 import { useDeviceCommand } from "../lib/useCommand";
@@ -25,7 +25,7 @@ import { useDevices } from "../lib/useDevices";
 import { useDraft } from "../lib/useDraft";
 import { useLive } from "../store/live";
 import { toast } from "../store/toast";
-import { useDeviceAnchor } from "./Water";
+import { DeviceTabs, useSelectedDevice } from "../components/DeviceTabs";
 
 type ModeKey = "off" | "pv_only" | "min_pv" | "pv_price" | "target" | "fast";
 const MODES: ModeKey[] = ["pv_only", "min_pv", "pv_price", "target", "fast", "off"];
@@ -129,7 +129,7 @@ function CarAdvanced({ dev, saved, onSave, globalLimit }: {
       </Field>
       {detected != null && setN != null && detected !== setN ? (
         <Callout tone="warn" action={
-          <Button size="sm" onClick={() => d.set("phases_mode", detected === 3 ? "fixed3" : "fixed1")}>
+          <Button onClick={() => d.set("phases_mode", detected === 3 ? "fixed3" : "fixed1")}>
             {t(detected === 3 ? "car.phase3" : "car.phase1")}
           </Button>
         }>
@@ -260,7 +260,7 @@ function CarDetail({ dev }: { dev: SnapshotDevice }) {
   const isTarget = value === "target";
   const targetSoc = isTarget ? numSetting(saved?.target_soc, 80) : limit;
   const targetTime = isTarget ? strSetting(saved?.target_time, "07:00") : null;
-  const sentence = carSentence(dev, t);
+  const sentence = carSentence(dev, shortSentence(t));
   const charging = state === "charging";
   // Woher der Strom gerade kommt: aus der Begründung des Reglers, bei
   // 'Sofort voll' aus dem Netzbezug am Zähler.
@@ -403,7 +403,7 @@ function CarDetail({ dev }: { dev: SnapshotDevice }) {
           pending={pendingMode}
           options={MODES.map((m) => ({ value: m, label: t(`modes.car.${m}`), icon: MODE_ICON[m] }))}
         />
-        <p className="mode-help" aria-live="polite">{helpText}</p>
+        <p className="field-help" aria-live="polite">{helpText}</p>
         {caps.includes("wake") && (
           <div className="row wrap">
             <ActionButton variant="ghost" onClick={wake} title={t("car.wakeHelp")}>
@@ -445,15 +445,13 @@ export function Car() {
   const navigate = useNavigate();
   const snapshot = useLive((s) => s.snapshot);
   const cars = snapshot?.devices.filter((d) => d.category === "wallbox" && d.enabled) ?? [];
-  useDeviceAnchor(cars.length > 0);
+  const [chosen, choose] = useSelectedDevice(cars);
 
   if (!snapshot) return <div className="page"><div className="skeleton" style={{ height: 300 }} /></div>;
-  const priority = snapshot.priority ?? [];
-  const multi = cars.length > 1;
 
   return (
     <div className="page">
-      <PageHead title={t("car.title")} sub={t("car.sub")} />
+      <PageHead title={t("car.title")} />
       {!cars.length ? (
         <Card>
           <Empty icon={<Icon name="car" size={32} />} title={t("car.none")}
@@ -463,41 +461,13 @@ export function Car() {
         </Card>
       ) : (
         <>
-          {multi && (
-            <section className="heat-overview" aria-label={t("car.title")}>
-              {cars.map((c) => {
-                const s = carSentence(c, t);
-                const soc = typeof c.data?.soc === "number" ? (c.data.soc as number) : null;
-                const pos = priority.indexOf(c.id);
-                return (
-                  <a key={c.id} href={`#dev-${c.id}`} className={`card heat-tile tone-car ${Number(c.data?.power ?? 0) > 50 ? "on" : ""}`}
-                     onClick={(e) => { e.preventDefault(); document.getElementById(`dev-${c.id}`)?.scrollIntoView({ behavior: "smooth" }); }}>
-                    <span className="quick-icon tone-car"><Icon name="car" size={22} /></span>
-                    <span className="heat-tile-main">
-                      <strong>{c.name}</strong>
-                      <small>{t(`car.state.${carState(c)}`)}{pos >= 0 ? ` · ${t("heat.priority", { n: pos + 1 })}` : ""}</small>
-                      <span className={`heat-tile-status tone-${s.tone}`}>{s.text}</span>
-                    </span>
-                    <span className="heat-tile-values num">
-                      <b>{fmtW(Number(c.data?.power ?? 0))}</b>
-                      {soc != null && <small>{fmtPct(soc)}</small>}
-                    </span>
-                  </a>
-                );
-              })}
-            </section>
-          )}
-          {cars.map((c) => (
-            <section key={c.id} id={`dev-${c.id}`} className="device-section">
-              {multi && (
-                <h2 className="device-section-head">
-                  <span className="quick-icon tone-car"><Icon name="car" size={20} /></span>
-                  {c.name}
-                </h2>
-              )}
-              <CarDetail dev={c} />
-            </section>
-          ))}
+          <DeviceTabs label={t("car.title")} selected={chosen!.id} onSelect={choose} tabs={cars.map((c) => ({
+            dev: c, icon: "car", tone: "car", on: Number(c.data?.power ?? 0) > 50,
+            value: typeof c.data?.soc === "number" ? fmtPct(c.data.soc as number) : t(`car.state.${carState(c)}`),
+          }))} />
+          <section key={chosen!.id} id={`dev-${chosen!.id}`} className="device-section" aria-label={chosen!.name}>
+            <CarDetail dev={chosen!} />
+          </section>
         </>
       )}
     </div>

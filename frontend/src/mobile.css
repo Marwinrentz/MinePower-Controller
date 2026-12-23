@@ -58,7 +58,8 @@
 
 /* ---------------------------------------------------------------- Blatt */
 
-.msheet-root { inset: 0; position: fixed; z-index: 70; }
+/* Gesten außerhalb des Inhalts verpuffen per touch-action, ganz ohne Skript */
+.msheet-root { inset: 0; position: fixed; touch-action: none; z-index: 70; }
 .msheet-backdrop { animation: fade-in 260ms var(--ease-out) both; background: var(--scrim); inset: 0; position: absolute; }
 .msheet {
   animation: msheet-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform;
@@ -80,7 +81,7 @@
 .msheet-head { cursor: grab; flex-shrink: 0; padding: 8px calc(20px + var(--safe-right)) 4px calc(20px + var(--safe-left)); touch-action: none; }
 .msheet-grip { background: var(--line-strong); border-radius: var(--r-full); height: 5px; margin: 0 auto var(--s2); width: 40px; }
 .msheet-title-row { align-items: center; display: flex; gap: var(--s3); justify-content: space-between; min-height: 48px; }
-.msheet-title { font-size: var(--text-xl); font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; margin: 0; min-width: 0; }
+.msheet-title { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; margin: 0; min-width: 0; }
 .msheet-close {
   align-items: center; background: var(--surface-3); border: 0; border-radius: 50%; color: var(--text-strong); cursor: pointer;
   display: inline-flex; flex-shrink: 0; height: 40px; justify-content: center; width: 40px;
@@ -88,23 +89,21 @@
 .msheet-close::after { content: ""; inset: -4px; position: absolute; }
 .msheet-close { position: relative; }
 .msheet-body {
-  -webkit-overflow-scrolling: touch; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
   padding: var(--s2) calc(20px + var(--safe-right)) var(--s5) calc(20px + var(--safe-left));
 }
 .msheet-body:last-child { padding-bottom: calc(20px + max(var(--safe-bottom), 8px)); }
+/* Immer ein Hauch höher als das Blatt: nur dann hält overscroll-behavior die Seite dahinter fest */
+.msheet-inner { min-height: calc(100% + 1px); }
 .msheet-foot {
   background: var(--surface); border-top: 1px solid var(--line); display: flex; flex-direction: column; flex-shrink: 0; gap: var(--s3);
   padding: 12px calc(20px + var(--safe-right)) calc(12px + max(var(--safe-bottom), 8px)) calc(20px + var(--safe-left));
 }
-.more-sheet .sheet-grid { margin-top: 4px; }
-.more-sheet .sheet-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.more-sheet .sheet-row .btn { justify-content: flex-start; min-height: 48px; padding-left: var(--s4); }
-
 /* Knöpfe im Blatt und auf der Startseite */
 .mbtn {
-  align-items: center; background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 16px;
-  color: var(--text-strong); cursor: pointer; display: inline-flex; font: inherit; font-size: 16px; font-weight: 600;
-  gap: var(--s2); justify-content: center; min-height: 52px; padding: 0 var(--s4); width: 100%;
+  align-items: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md);
+  color: var(--text-strong); cursor: pointer; display: inline-flex; font: inherit; font-size: var(--text-md); font-weight: 600;
+  gap: var(--s2); justify-content: center; min-height: var(--control-h); padding: 0 var(--s4); width: 100%;
 }
 .mbtn:active:not(:disabled) { transform: scale(0.97); }
 .mbtn:disabled { opacity: 0.5; }
@@ -113,7 +112,7 @@
 .mbtn.ghost { background: transparent; border-color: transparent; color: var(--accent); }
 .mbtn.big { justify-content: flex-start; min-height: 68px; text-align: left; }
 .mbtn-two { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.mbtn-two small { color: inherit; font-size: 13px; font-weight: 550; opacity: 0.88; }
+.mbtn-two small { color: inherit; font-size: 13px; font-weight: 500; opacity: 0.88; }
 
 /* Bestätigung */
 .confirm-body { align-items: center; display: flex; flex-direction: column; gap: var(--s3); padding: var(--s1) 0 var(--s2); text-align: center; }
@@ -122,7 +121,7 @@
   height: 64px; justify-content: center; width: 64px;
 }
 .confirm-icon.danger { background: color-mix(in srgb, var(--err) 14%, transparent); color: var(--err); }
-.confirm-title { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; margin: 0; }
+.confirm-title { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
 .confirm-text { color: var(--text); font-size: 15.5px; margin: 0; max-width: 34ch; }
 .confirm-actions { display: grid; gap: var(--s3); grid-template-columns: 1fr 1.4fr; }
 
@@ -130,7 +129,7 @@
 .toast.has-action { cursor: default; padding-right: var(--s2); }
 .toast-action {
   background: transparent; border: 0; border-radius: var(--r-md); color: var(--accent); cursor: pointer; font: inherit;
-  font-weight: 650; margin-left: var(--s2); min-height: 40px; padding: 0 12px;
+  font-weight: 600; margin-left: var(--s2); min-height: 40px; padding: 0 12px;
 }
 [data-theme="dark"] .toast-action { color: #0f7a4d; }
 
@@ -142,7 +141,7 @@
 .tval + .tval, .slider + .tval, .tval + .slider { margin-top: var(--s5); }
 .tval-head { align-items: baseline; display: flex; gap: var(--s3); justify-content: space-between; }
 .tval-label { color: var(--text-strong); font-size: 15px; font-weight: 600; }
-.tval-value { color: var(--text-strong); font-size: 24px; font-weight: 650; letter-spacing: -0.02em; white-space: nowrap; }
+.tval-value { color: var(--text-strong); font-size: 24px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
 .tval-row { align-items: center; display: grid; gap: 12px; grid-template-columns: 52px minmax(0, 1fr) 52px; }
 .tval-step {
   align-items: center; background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 50%;
@@ -164,7 +163,7 @@
 .tval-sheet { --tone: var(--accent); display: flex; flex-direction: column; gap: var(--s4); padding-top: var(--s1); }
 .tval-sheet.tone-car { --tone: var(--c-car); } .tval-sheet.tone-water { --tone: var(--c-water); }
 .tval-sheet.tone-battery { --tone: var(--c-battery); } .tval-sheet.tone-pv { --tone: var(--c-pv); }
-.tval-big { color: var(--text-strong); font-size: 46px; font-weight: 650; letter-spacing: -0.03em; text-align: center; }
+.tval-big { color: var(--text-strong); font-size: 46px; font-weight: 600; letter-spacing: -0.03em; text-align: center; }
 .trange { height: 76px; margin: 0 14px; outline: none; position: relative; touch-action: pan-y; }
 .trange-track { background: var(--surface-3); border-radius: var(--r-full); height: 14px; left: 0; overflow: hidden; position: absolute; right: 0; top: 22px; }
 .trange-fill { background: var(--tone); display: block; height: 100%; transform-origin: left center; }

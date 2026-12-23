@@ -229,6 +229,7 @@ class Mock:
                                      "created_at": NOON, "last_used_at": NOON}]
         self.name = name
         self.snapshot = scenario(name)
+        self.push_state = {"subscribed": False, "topics": [], "quiet_night": True}
         self.writes: list[tuple[str, str, object]] = []
         self.sockets: list = []
         token = "mock-token"
@@ -254,6 +255,12 @@ class Mock:
             except Exception:  # noqa: BLE001
                 body = req.post_data
             self.writes.append((req.method, path, body))
+            if path.startswith("push/"):
+                if path == "push/subscription":
+                    self.push_state = {"subscribed": True, "topics": body["topics"], "quiet_night": body["quiet_night"]}
+                elif path == "push/unsubscribe":
+                    self.push_state = {"subscribed": False, "topics": [], "quiet_night": True}
+                return route.fulfill(status=200, json=self.push_state)
             if path == "mcp/tokens" and req.method == "POST":
                 tok = {"id": 2, "name": (body or {}).get("name", "KI"), "prefix": "mp_Ab3x", "role": (body or {}).get("role", "readonly"),
                        "created_at": NOON, "last_used_at": None, "token": "mp_Ab3xBEISPIELNURFUERTESTS0000000000000000"}
@@ -276,6 +283,8 @@ class Mock:
             return route.fulfill(json=STATS)
         if path == "statistics/tariff" and self.name == "tibber":
             return route.fulfill(json=tibber_prices())
+        if path == "push/key":
+            return route.fulfill(json={"key": "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8"})
         if path == "mcp/tokens":
             return route.fulfill(json=self.tokens)
         if path == "mcp/tools":

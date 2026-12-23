@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef } from "react";
 import { motionHeld } from "../lib/motion";
+import { isMoving } from "../lib/quiet";
 import { flowPace, type FlowDir } from "./FlowPath";
 
 export type CanvasFlow = {
@@ -114,10 +115,14 @@ export function FlowCanvas({ box, flows, className = "" }: { box: [number, numbe
         }
       }
     };
-    const idle = () => motionHeld() || canvas.closest(".gone, .stage-pane.out") !== null;
+    // Steht still hinter einem Blatt, außer Sicht und solange gescrollt wird
+    let seen = true;
+    const idle = () => motionHeld() || isMoving() || !seen || canvas.closest(".stage-pane.out") !== null;
     const tick = (now: number) => {
       frame = 0;
       if (idle()) { last = 0; timer = window.setTimeout(next, 200); return; }
+      // 30 Bilder je Sekunde genügen dem Stromfluss und halbieren die Last
+      if (last && now - last < 30) { next(); return; }
       draw(last ? Math.min(0.06, (now - last) / 1000) : 0);
       last = now;
       next();
@@ -133,10 +138,12 @@ export function FlowCanvas({ box, flows, className = "" }: { box: [number, numbe
     // ersten Bild. Vorher zu messen würde ein zusätzliches Layout erzwingen.
     const ro = new ResizeObserver(() => { refresh(); next(); });
     ro.observe(canvas);
+    const io = new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; });
+    io.observe(canvas);
     // Hell/Dunkel (Seite oder Szene) ändert die Farbvariablen
     const mo = new MutationObserver(refresh);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); ro.disconnect(); mo.disconnect(); wake.current = () => {}; };
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); ro.disconnect(); io.disconnect(); mo.disconnect(); wake.current = () => {}; };
   }, [vx, vy, vw, vh]);
 
   // Neue Messwerte: weiterlaufen lassen, falls gerade nichts floss

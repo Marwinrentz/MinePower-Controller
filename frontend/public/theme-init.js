@@ -9,3 +9,11 @@
     document.querySelector('meta[name="theme-color"]').content = dark ? "#0b1019" : "#f3f5f8";
   } catch (e) { /* Speicher gesperrt: Standard hell */ }
 })();
+// Geräteart vor dem ersten Bild (gleiche Regeln wie src/lib/device.ts).
+(function () {
+  var mq = function (q) { return matchMedia(q).matches; };
+  var ua = navigator.userAgent;
+  var touch = /iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || mq("(pointer: coarse)");
+  var phone = mq("(max-width: 640px), (max-width: 1023px) and (max-height: 540px) and (orientation: landscape)");
+  document.documentElement.dataset.layout = phone ? "phone" : mq("(min-width: 1024px)") && !touch ? "desktop" : "tablet";
+})();

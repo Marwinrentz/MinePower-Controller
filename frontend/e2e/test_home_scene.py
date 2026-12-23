@@ -106,24 +106,24 @@ def test_stage_leaves_on_scroll_and_bar_appears(phone):
     assert not bar.is_visible()
     page.evaluate("window.scrollTo(0, 800)")
     page.wait_for_timeout(600)
-    assert bar.is_visible() and not page.locator(".stage").is_visible()
+    assert bar.is_visible()
+    assert page.locator(".stage").evaluate("e => e.getBoundingClientRect().bottom") < 0
     page.evaluate("window.scrollTo(0, 0)")
     page.wait_for_timeout(600)
     assert not bar.is_visible() and page.locator(".stage").is_visible()
 
 
-def test_stage_moves_slower_than_cards_and_fades(phone):
+def test_stage_scrolls_like_any_other_content(phone):
+    """Kein Skript bewegt die Bühne: Safari zeigte das als Ruckeln."""
     page = phone(scenario="all_devices", reduced=False).open("/")
     page.locator(".hd").first.wait_for(state="visible")
     top = "s => document.querySelector(s).getBoundingClientRect().top"
-    stage, sheet = page.evaluate(top, ".stage"), page.evaluate(top, ".hm-sheet")
-    page.evaluate("window.scrollTo(0, 250)")
-    page.wait_for_timeout(500)
-    d_stage, d_sheet = stage - page.evaluate(top, ".stage"), sheet - page.evaluate(top, ".hm-sheet")
-    assert abs(d_sheet - 250) < 2
-    assert 60 < d_stage < 0.75 * d_sheet
-    assert float(page.evaluate("getComputedStyle(document.querySelector('.stage')).opacity")) < 0.95
-    assert float(page.evaluate("getComputedStyle(document.querySelector('.hm-veil')).opacity")) > 0.5
+    before = [page.evaluate(top, s) for s in (".stage", ".hm-head", ".hd")]
+    page.evaluate("window.scrollTo(0, 200)")
+    page.wait_for_timeout(300)
+    after = [page.evaluate(top, s) for s in (".stage", ".hm-head", ".hd")]
+    assert all(abs(x - y - 200) < 2 for x, y in zip(before, after))
+    assert page.locator(".stage").get_attribute("style") in (None, "")
 
 
 def test_wall_shows_grid_balance(phone):
@@ -146,15 +146,19 @@ def test_night_sky_with_moon_in_both_themes(phone):
         assert page.evaluate("document.documentElement.dataset.theme") == theme
 
 
-def test_charts_wait_until_they_are_near(phone):
-    """Ein Diagramm unterhalb des Bildschirms darf den Seitenwechsel nicht bremsen."""
-    ph = phone(scenario="all_devices")
+def test_charts_never_appear_while_scrolling(phone):
+    """Der Aufbau eines Diagramms kostet am Handy spürbar Zeit. Er wartet, bis die Seite ruht."""
+    ph = phone(scenario="all_devices", reduced=False)
     page = ph.open("/warmwasser")
-    page.locator(".chart-wrap").first.wait_for(state="attached")
-    page.wait_for_timeout(500)
-    assert page.locator(".chart-wrap canvas").count() == 0
-    page.locator(".chart-wrap").first.scroll_into_view_if_needed()
-    page.locator(".chart-wrap canvas").first.wait_for(state="visible")
+    assert page.evaluate("""() => new Promise((done) => {
+        let n = 0, seen = 0;
+        const id = setInterval(() => {
+            window.scrollBy(0, n++ % 2 ? -40 : 40);
+            seen = Math.max(seen, document.querySelectorAll('.chart-wrap canvas').length);
+            if (n > 25) { clearInterval(id); done(seen); }
+        }, 60);
+    })""") <= page.locator(".chart-wrap canvas").count()
+    page.locator(".chart-wrap canvas").first.wait_for(state="attached")
 
 
 def test_page_animations_pause_behind_the_menu(phone):

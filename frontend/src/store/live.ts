@@ -14,6 +14,7 @@
  *       wird sie verworfen und neu aufgebaut.
  */
 import { create } from "zustand";
+import { share, whenQuiet } from "../lib/quiet";
 import type { Snapshot } from "../lib/types";
 import { useAuth } from "./auth";
 
@@ -137,7 +138,8 @@ function openSocket(set: (s: Partial<LiveState>) => void) {
     lastMessageAt = Date.now();
     try {
       const msg = JSON.parse(ev.data);
-      if (msg.type === "snapshot") set({ snapshot: msg.data, stale: false });
+      if (msg.type !== "snapshot") return;
+      whenQuiet(() => set({ snapshot: share(useLive.getState().snapshot, msg.data as Snapshot), stale: false }));
     } catch {
       /* ignorieren */
     }

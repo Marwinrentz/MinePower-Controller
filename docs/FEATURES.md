@@ -8,7 +8,7 @@ kleinem Aufwand am meisten bringt.
 
 | Funktion | Stand |
 |---|---|
-| Benachrichtigungen über ntfy und Telegram | vorhanden; E-Mail im Backend, ohne Oberfläche |
+| Push-Mitteilungen (Web Push), dazu ntfy, Telegram, E-Mail und Webhook im Backend | Push je Gerät wählbar unter Darstellung & Push; die übrigen Kanäle ohne Oberfläche |
 | MQTT mit Home-Assistant-Erkennung (nur Messwerte) | vorhanden |
 | Dynamische Tarife (Tibber, aWATTar), automatische Preisgrenze | vorhanden |
 | Sicherheitsstopp ohne Netzmessung, Rückfall der Batterie auf Eigenverbrauch | vorhanden |
@@ -21,7 +21,7 @@ kleinem Aufwand am meisten bringt.
 
 | Funktion | Nutzen | Aufwand | Anmerkung |
 |---|---|---|---|
-| Testnachricht je Kanal | hoch: Ein falsches Token fiel bisher erst auf, wenn die Meldung im Ernstfall fehlte | S | Einstellungen → Benachrichtigungen |
+| Testnachricht je Kanal | hoch: Ein falsches Token fiel bisher erst auf, wenn die Meldung im Ernstfall fehlte | S | Nur noch per API (`POST /api/system/notify-test`); Push hat einen eigenen Test |
 | Webhook als Kanal | mittel: bindet beliebige Dienste an (Home Assistant, n8n, eigene Skripte) | S | POST mit `title`, `message`, `source` |
 | Regelkreis-Überwachung im Healthcheck | hoch: Ein stehender Regelkreis fiel nicht auf, solange die Oberfläche antwortete | S | `/api/system/ready`, Docker meldet „unhealthy“ |
 | Diagnose: Antwortzeit und Fehlerzähler je Gerät, Verbindungstest | hoch für die Fehlersuche | S | Diagnose → Geräte |
