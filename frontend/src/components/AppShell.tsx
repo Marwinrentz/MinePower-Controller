@@ -102,6 +102,9 @@ function Toaster() {
   );
 }
 
+/** Brücke der Android-App (android/), im Browser nicht vorhanden. */
+const androidApp = () => (window as { MinePowerApp?: { postMessage(message: string): void } }).MinePowerApp;
+
 /** Blatt „Mehr“: Schnellzugriff, die übrigen Seiten, Darstellung und Abmelden.
  *  Sprache und GitHub stehen in den Einstellungen. */
 function MoreSheet({ open, onClose, items }: { open: boolean; onClose: () => void; items: NavItem[] }) {
@@ -127,6 +130,11 @@ function MoreSheet({ open, onClose, items }: { open: boolean; onClose: () => voi
         <button type="button" className="btn" onClick={() => { onClose(); void signOut(logout); }} title={user?.email}>
           <Icon name="power" size={18} /> {t("nav.logout")}
         </button>
+        {androidApp() && (
+          <button type="button" className="btn wide" onClick={() => { onClose(); androidApp()?.postMessage('{"type":"server"}'); }}>
+            {t("nav.changeServer")}
+          </button>
+        )}
       </div>
       <p className="sheet-version">{t("shell.version", { version: APP_VERSION })}</p>
     </Sheet>

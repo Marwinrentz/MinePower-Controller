@@ -815,6 +815,7 @@ export const de = {
     diagnose: "Diagnose",
     events: "Ereignisse",
     logout: "Abmelden",
+    changeServer: "Server ändern",
     main: "Hauptnavigation",
     more: "Mehr",
     settings: "Einstellungen",

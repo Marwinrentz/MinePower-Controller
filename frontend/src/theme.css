@@ -353,6 +353,7 @@ body { font-variant-numeric: tabular-nums; }
 
 /* „Mehr“-Blatt: Schnellzugriff, Liste der Seiten, zwei Knöpfe */
 .sheet-row { display: grid; gap: var(--s2); grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--s4); }
+.sheet-row .wide { grid-column: 1 / -1; }
 .sheet-version { color: var(--text-dim); font-size: var(--text-xs); margin: var(--s3) 0 0; text-align: center; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 

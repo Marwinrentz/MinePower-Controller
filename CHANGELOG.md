@@ -12,6 +12,7 @@ und nach einem Update als Hinweisfenster.
 - Statistik am Handy: Kennzahlen in zwei Spalten, kürzere Knöpfe, Ladevorgänge ohne seitliches Scrollen
 - Legende der Diagramme steht darunter und bricht um. Antippen blendet eine Linie aus
 - Push-Mitteilungen kommen in der Sprache des Geräts
+- In der Android-App steht unter „Mehr“ der Knopf „Server ändern“
 
 ### Behoben
 - Diagramme am Handy: Bei mehreren Geräten lag die Legende auf den Uhrzeiten

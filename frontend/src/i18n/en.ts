@@ -817,6 +817,7 @@ export const en: Dict = {
     diagnose: "Diagnostics",
     events: "Events",
     logout: "Log out",
+    changeServer: "Change server",
     main: "Main navigation",
     more: "More",
     settings: "Settings",

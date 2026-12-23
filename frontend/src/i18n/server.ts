@@ -6,6 +6,8 @@
  */
 let exact: Record<string, string> | null = null;
 let patterns: { re: RegExp; out: string }[] = [];
+/** Anfangs- und Endstücke: Einträge mit Leerzeichen am Rand („ (Hausanschluss-Limit)“). */
+let affixes: { re: RegExp; out: string; end: boolean }[] = [];
 let on = false;
 const cache = new Map<string, string>();
 
@@ -22,6 +24,13 @@ export async function loadServerTexts(lang: string): Promise<void> {
         // Mehr fester Text zuerst, damit „{}: {}“ nicht alles abfängt
         .sort(([a], [b]) => b.replace(/\{\}/g, "").length - a.replace(/\{\}/g, "").length)
         .map(([de, out]) => ({ re: new RegExp(`^${de.split("{}").map(escape).join("([\\s\\S]*?)")}$`), out }));
+      affixes = Object.entries(serverEn)
+        .filter(([de]) => de.startsWith(" ") || de.endsWith(" "))
+        .sort(([a], [b]) => b.length - a.length)
+        .map(([de, out]) => {
+          const end = de.startsWith(" "), part = de.split("{}").map(escape).join("(\\S+?)");
+          return { re: new RegExp(end ? `${part}$` : `^${part}`), out, end };
+        });
     } catch { /* Server gerade weg: Texte bleiben deutsch */ }
   }
   on = lang !== "de";
@@ -35,6 +44,12 @@ function translate(text: string, depth: number): string {
     const m = text.match(re);
     // Eingesetzte Werte können selbst Servertexte sein („… ins Netz: {Grund}“)
     if (m) return out.replace(/\{(\d+)\}/g, (_, n) => { const v = m[Number(n)] ?? ""; return depth > 0 ? translate(v, depth - 1) : v; });
+  }
+  for (const { re, out, end } of affixes) {
+    const m = text.match(re);
+    if (!m || m[0].length === text.length) continue;
+    const piece = out.replace(/\{(\d+)\}/g, (_, n) => m[Number(n)] ?? "");
+    return end ? translate(text.slice(0, m.index), depth) + piece : piece + translate(text.slice(m[0].length), depth);
   }
   if (depth <= 0) return text;
   // Aus Teilen zusammengesetzt: Aufzählungen und angehängte Sätze

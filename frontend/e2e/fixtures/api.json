@@ -181,8 +181,8 @@
    {
     "level": "info",
     "title": "Wallbox: BLE-Proxy 1× offline",
-    "detail": "Proxy 192.0.2.33:8080 nicht erreichbar.",
-    "fix": "BLE-Proxy (Raspberry Pi) prüfen: läuft er, stimmt IP/Port, Abstand zum Auto?",
+    "detail": "Gateway 192.0.2.33:8080 nicht erreichbar.",
+    "fix": "Gateway (TeslaBleHttpProxy) prüfen: Dienst, IP-Adresse, Port, Abstand zum Fahrzeug.",
     "count": 1
    }
   ]
