@@ -21,7 +21,7 @@ export function PushSettings() {
       if (next) setState(next);
     } catch (e) {
       setBlocker(pushBlocker());
-      if (!(e instanceof Error && e.message === "denied")) toast.err(e instanceof Error ? e.message : String(e));
+      toast.err(e instanceof Error && e.message !== "denied" ? e.message : t("push.notAllowed"));
     } finally { setBusy(false); }
   };
 
@@ -41,6 +41,7 @@ export function PushSettings() {
     <Card className="push-card">
       <CardHead title={t("push.title")} />
       <ToggleRow label={t("push.device")} on={on} disabled={!state || busy}
+                 help={busy && !on ? t("push.connecting") : undefined}
                  onChange={(want) => void run(async () => {
                    if (want) return savePush([...PUSH_TOPICS], true);
                    await leavePush();
@@ -54,7 +55,7 @@ export function PushSettings() {
           ))}
           <ToggleRow label={t("push.quiet")} help={t("push.quietHelp")} on={state!.quiet_night} disabled={busy}
                      onChange={(want) => void run(() => savePush(topics, want))} />
-          <ActionButton onClick={() => testPush().catch((e) => { toast.err(e instanceof Error ? e.message : String(e)); })}>{t("push.test")}</ActionButton>
+          <ActionButton disabled={busy} onClick={() => void run(async () => { await testPush(); toast.ok(t("push.testSent")); })}>{t("push.test")}</ActionButton>
         </>
       )}
     </Card>

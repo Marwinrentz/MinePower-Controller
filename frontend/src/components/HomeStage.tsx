@@ -2,12 +2,12 @@
  *
  *  Gewechselt wird per Schalter, per Tipp aufs Haus oder per Wischen. Der
  *  Wechsel wirkt wie ein Zoom: vom Haus hinaus auf die ganze Anlage und zurück.
- *  Gescrollt wird sie wie jeder andere Inhalt, ohne Skript.
+ *  Beim Scrollen zieht sie langsamer und verschwindet hinter den Karten; das
+ *  macht allein CSS (home.css).
  */
 import { useEffect, useRef, useState, type RefObject, type TouchEvent } from "react";
 import { useI18n } from "../i18n";
 import { fmtPct, fmtW } from "../lib/format";
-import { setBarColor } from "../store/theme";
 import type { Snapshot } from "../lib/types";
 import { HomeScene } from "./HomeScene";
 import { PowerFlow } from "./PowerFlow";
@@ -84,29 +84,24 @@ export function StageBar({ snapshot }: { snapshot: Snapshot }) {
   );
 }
 
-/** Merkt sich, ob die Bühne aus dem Bild gescrollt ist (.gone zeigt dann die
- *  schmale Leiste), und färbt die Browserleiste mit.
+/** Merkt sich, wie weit die Bühne aus dem Bild ist: .gone zeigt die schmale
+ *  Leiste, .covered (ganz verdeckt) blendet das Haus aus, damit es unter den
+ *  Karten nichts mehr kostet.
  *
  *  Bewusst ohne Scroll-Ereignis: Safari scrollt auf der Grafikkarte, ein Skript
- *  hinkt immer ein Bild hinterher. Genau das war als Ruckeln zu sehen. Der
- *  Beobachter meldet sich nur, wenn die Kante überschritten wird. */
-export function useStageGone(root: RefObject<HTMLElement | null>, active: boolean, sky: string) {
+ *  hinkt immer ein Bild hinterher. Genau das war als Ruckeln zu sehen. Das
+ *  langsamere Ziehen des Hauses macht deshalb allein CSS (home.css). Beobachtet
+ *  wird die Marke am Platz der Bühne, denn die Bühne selbst bleibt oben haften. */
+export function useStageGone(root: RefObject<HTMLElement | null>, active: boolean) {
   useEffect(() => {
-    const el = root.current, stage = el?.querySelector(".stage");
-    if (!active || !el || !stage) return;
-    let gone = false;
-    const paint = () => {
-      const name = gone ? "" : el.classList.contains("hm-night") ? "--sky-night" : "--sky-day";
-      setBarColor(name ? getComputedStyle(el).getPropertyValue(name).trim() : null);
-    };
+    const el = root.current, mark = el?.querySelector(".stage-mark");
+    if (!active || !el || !mark) return;
     const io = new IntersectionObserver((e) => {
-      gone = e[e.length - 1].intersectionRatio < 0.3;
-      el.classList.toggle("gone", gone);
-      paint();
-    }, { threshold: [0, 0.3] });
-    io.observe(stage);
-    const mo = new MutationObserver(paint);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => { io.disconnect(); mo.disconnect(); setBarColor(null); };
-  }, [root, active, sky]);
+      const seen = e[e.length - 1].intersectionRatio;
+      el.classList.toggle("gone", seen < 0.3);
+      el.classList.toggle("covered", seen <= 0.01);
+    }, { threshold: [0, 0.01, 0.3] });
+    io.observe(mark);
+    return () => io.disconnect();
+  }, [root, active]);
 }

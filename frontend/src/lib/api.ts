@@ -1,5 +1,7 @@
 /** REST-Client mit JWT aus dem Auth-Store. */
 import { useAuth } from "../store/auth";
+import { tr } from "../i18n";
+import { st } from "../i18n/server";
 
 export class ApiError extends Error {
   status: number;
@@ -8,7 +10,7 @@ export class ApiError extends Error {
   /** Feldfehler bei "invalid_config" */
   fields?: { key: string; label: string; error: string }[];
   constructor(status: number, message: string, code?: string, fields?: ApiError["fields"]) {
-    super(message);
+    super(st(message));
     this.status = status;
     this.code = code;
     this.fields = fields;
@@ -29,7 +31,7 @@ export async function api<T = unknown>(path: string, options: RequestInit = {}):
     // meldet verify() ab; sonst bleibt die Anmeldung bestehen und der Aufrufer
     // sieht nur diesen einen Fehlschlag.
     void useAuth.getState().verify();
-    throw new ApiError(401, "Sitzung abgelaufen");
+    throw new ApiError(401, tr("common.sessionExpired"));
   }
   if (!resp.ok) {
     let detail = resp.statusText;

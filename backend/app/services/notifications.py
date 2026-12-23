@@ -57,19 +57,21 @@ class Notifier:
         self._cfg = reveal_settings("notifications", (row.value if row else {}) or {})
         self._loaded = True
 
-    async def send(self, message: str, title: str = "MinePower", topic: str = "fault") -> None:
+    async def send(self, message: str, title: str = "MinePower", topic: str = "fault",
+                   en: str | None = None) -> None:
         """Nachricht im Hintergrund verschicken – blockiert den Aufrufer nicht."""
         if len(self._tasks) >= _MAX_PENDING:
             log.warning("Benachrichtigung verworfen (zu viele ausstehend): %s", message)
             return
-        task = asyncio.create_task(self._deliver_logged(message, title, topic), name="notify")
+        task = asyncio.create_task(self._deliver_logged(message, title, topic, en), name="notify")
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    async def _deliver_logged(self, message: str, title: str, topic: str = "fault") -> None:
+    async def _deliver_logged(self, message: str, title: str, topic: str = "fault", en: str | None = None) -> None:
         try:
             head, body = push_text(message, topic)
-            await push.broadcast(push.Message(topic, head, body, "/auto" if topic == "car" else "/diagnose"))
+            await push.broadcast(push.Message(topic, head, body, "/auto" if topic == "car" else "/diagnose",
+                                             en=push_text(en, topic) if en else None))
         except Exception as exc:  # noqa: BLE001 – die übrigen Kanäle trotzdem bedienen
             log.warning("Push fehlgeschlagen: %s", redact(str(exc)))
         try:

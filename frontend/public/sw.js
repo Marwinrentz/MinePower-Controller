@@ -72,7 +72,10 @@ self.addEventListener("push", (event) => {
   try { m = event.data ? event.data.json() : {}; } catch { /* leere oder fremde Mitteilung */ }
   // iOS verlangt zu jeder Mitteilung eine Anzeige, sonst endet die Anmeldung
   event.waitUntil(self.registration.showNotification(m.title || "MinePower", {
-    body: m.body || "", tag: m.tag || "minepower", icon: "/icon-192.png", data: { url: m.url || "/" },
+    body: m.body || "", icon: "/icon-192.png", badge: "/badge-96.png", data: { url: m.url || "/" },
+    // Gleiches Thema ersetzt die ältere Mitteilung. Ohne renotify geschähe das
+    // lautlos: Das Handy bliebe still, als wäre nichts gekommen.
+    tag: m.tag || "minepower", renotify: true, timestamp: Date.now(),
   }));
 });
 

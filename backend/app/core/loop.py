@@ -851,7 +851,7 @@ class ControlLoop:
             if not dev.online and dev.failures >= OFFLINE_AFTER_FAILURES:
                 await log_event(f"Gerät wieder online: {dev.name}", category="device")
                 if self.notifier:
-                    await self.notifier.send(f"✅ {dev.name} ist wieder online")
+                    await self.notifier.send(f"✅ {dev.name} ist wieder online", en=f"{dev.name} is back online")
             dev.online = True
             dev.failures = 0
             dev.read_retry_at = 0.0
@@ -872,7 +872,8 @@ class ControlLoop:
                     f"Gerät offline: {dev.name} ({dev.last_error})", level="warning", category="device"
                 )
                 if self.notifier:
-                    await self.notifier.send(f"⚠️ {dev.name} ist offline: {dev.last_error}")
+                    await self.notifier.send(f"⚠️ {dev.name} ist offline: {dev.last_error}",
+                                             en=f"{dev.name} is offline: see Diagnostics")
 
     async def _note_vehicle_link(self, dev: ManagedDevice) -> None:
         """Abgerissenen Funkkontakt zum Fahrzeug sichtbar machen – ohne Spam.
@@ -1937,7 +1938,8 @@ class ControlLoop:
                     level="warning", category="control",
                 )
                 if self.notifier:
-                    await self.notifier.send(f"⚠️ {dev.name}: Befehl wird nicht übernommen – {exc}")
+                    await self.notifier.send(f"⚠️ {dev.name}: Befehl wird nicht übernommen – {exc}",
+                                             en=f"{dev.name}: command is not being applied")
 
     async def _obeyed(self, dev: ManagedDevice, measured_w: float, allowed_w: float, what: str) -> None:
         """Gegenprüfen, ob die Last dem letzten Befehl wirklich folgt.
@@ -2011,7 +2013,7 @@ class ControlLoop:
             dev.obey_logged = True
             await log_event(msg, level="warning", category="control")
             if self.notifier:
-                await self.notifier.send(f"⚠️ {msg}")
+                await self.notifier.send(f"⚠️ {msg}", en=f"{dev.name}: does not follow the regulation")
         else:
             log.info(msg)
 
@@ -2479,6 +2481,8 @@ class ControlLoop:
                                     await self.notifier.send(
                                         f"🔋 Ladung beendet an {dev.name}: {cs.energy_kwh:.1f} kWh "
                                         f"(Solaranteil {100 * cs.solar_kwh / cs.energy_kwh if cs.energy_kwh else 0:.0f} %)", topic="car",
+                                        en=f"Charging finished at {dev.name}: {cs.energy_kwh:.1f} kWh "
+                                           f"({100 * cs.solar_kwh / cs.energy_kwh if cs.energy_kwh else 0:.0f} % solar)",
                                     )
                     await session.commit()
         except Exception as exc:  # noqa: BLE001

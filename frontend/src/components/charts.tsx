@@ -26,6 +26,33 @@ function useThemeVersion(): number {
   return version;
 }
 
+type LegendItem = { name: string; color: string; dash?: string };
+
+/** Legende unter dem Diagramm. Als HTML bricht sie bei vielen Geräten um und
+ *  schiebt nichts übereinander; in ECharts lag die zweite Zeile am Handy auf
+ *  der Zeitachse. Antippen blendet eine Linie aus. */
+function Legend({ items, off, onToggle }: { items: LegendItem[]; off: string[]; onToggle: (name: string) => void }) {
+  return (
+    <div className="chart-legend">
+      {items.map((x) => (
+        <button key={x.name} type="button" aria-pressed={!off.includes(x.name)} onClick={() => onToggle(x.name)}>
+          <i style={{ borderTopColor: x.color, borderTopStyle: x.dash === "dashed" || x.dash === "dotted" ? x.dash : "solid" }} aria-hidden="true" />
+          <span>{x.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function legendItems(option: echarts.EChartsOption | null): LegendItem[] {
+  const series = option?.series;
+  if (!Array.isArray(series)) return [];
+  return series.filter((x) => x.name != null).map((x) => ({
+    name: String(x.name), color: String((x as { color?: unknown }).color ?? ""),
+    dash: (x as { lineStyle?: { type?: string } }).lineStyle?.type,
+  }));
+}
+
 /** Diagramm-Hülle. Ohne `option` zeigt sie statt einer leeren Fläche, ob
  *  noch geladen wird oder ob es (noch) keine Daten gibt. */
 function EChart({ option, height, loading = false }: { option: echarts.EChartsOption | null; height: number; loading?: boolean }) {
@@ -74,15 +101,20 @@ function EChart({ option, height, loading = false }: { option: echarts.EChartsOp
 
   // Die Seite rendert mit jeder Live-Meldung neu; gezeichnet wird nur, wenn
   // sich am Diagramm wirklich etwas geändert hat.
+  const [off, setOff] = useState<string[]>([]);
   useEffect(() => {
     if (!option || !chartRef.current) return;
-    const key = JSON.stringify(option);
+    const shown = { ...option, legend: { show: false, selected: Object.fromEntries(off.map((n) => [n, false])) } };
+    const key = JSON.stringify(shown);
     if (key === drawn.current) return;
     drawn.current = key;
-    chartRef.current.setOption(option, { notMerge: true });
-  }, [option, ready]);
+    chartRef.current.setOption(shown, { notMerge: true });
+  }, [option, ready, off]);
+
+  const items = legendItems(option);
 
   return (
+    <>
     <div className="chart-wrap" style={{ height }}>
       <div ref={ref} style={{ height, width: "100%", visibility: option ? "visible" : "hidden" }} />
       {!option && (
@@ -90,6 +122,10 @@ function EChart({ option, height, loading = false }: { option: echarts.EChartsOp
           : <div className="chart-empty"><span>{t("common.noData")}</span></div>
       )}
     </div>
+    {items.length > 1 && (
+      <Legend items={items} off={off} onToggle={(n) => setOff((o) => (o.includes(n) ? o.filter((x) => x !== n) : [...o, n]))} />
+    )}
+    </>
   );
 }
 
@@ -101,19 +137,23 @@ function baseOption(): Partial<echarts.EChartsOption> {
   return {
     backgroundColor: "transparent",
     textStyle: { color: dim, fontFamily: "inherit", fontSize: 11.5 },
-    grid: { left: 52, right: 16, top: 24, bottom: 42 },
+    grid: { left: 48, right: 12, top: 28, bottom: 26 },
     tooltip: {
       trigger: "axis",
       backgroundColor: cssVar("--surface"),
       borderColor: line,
       textStyle: { color: cssVar("--text-strong") },
     },
-    legend: { textStyle: { color: dim }, bottom: 0, icon: "roundRect", itemHeight: 8, itemWidth: 12 },
+    // Gezeichnet wird die Legende als HTML unter dem Diagramm (siehe Legend)
+    legend: { show: false },
   };
 }
 
 function timeAxis() {
-  return { type: "time" as const, axisLine: { lineStyle: { color: cssVar("--line") } }, axisTick: { show: false } };
+  return {
+    type: "time" as const, axisLine: { lineStyle: { color: cssVar("--line") } }, axisTick: { show: false },
+    axisLabel: { hideOverlap: true, margin: 10 }, splitNumber: window.innerWidth < 640 ? 4 : 8,
+  };
 }
 
 function valueAxis(name: string) {
@@ -171,6 +211,7 @@ function useDeviceSeries(lines: DeviceLine[], range: string, intervalMs = 60000)
 const DASHES = ["solid", "dashed", "dotted"] as const;
 
 export function PowerHistoryChart({ range, devices = [] }: { range: string; devices?: DeviceLine[] }) {
+  const { t } = useI18n();
   const data = usePolledData<SeriesData>(
     `/api/history?fields=pv_power,house_power,grid_power,battery_power&range=${range}`,
   );
@@ -194,23 +235,24 @@ export function PowerHistoryChart({ range, devices = [] }: { range: string; devi
       xAxis: timeAxis(),
       yAxis: valueAxis("W"),
       series: [
-        { name: "PV", type: "line", showSymbol: false, smooth: true, areaStyle: { opacity: 0.18 },
+        { name: t("chart.pv"), type: "line", showSymbol: false, smooth: true, areaStyle: { opacity: 0.18 },
           lineStyle: { width: 2 }, color: cssVar("--c-pv"), data: mk("pv_power") },
-        { name: "Haus", type: "line", showSymbol: false, smooth: true,
+        { name: t("chart.house"), type: "line", showSymbol: false, smooth: true,
           lineStyle: { width: 1.6 }, color: cssVar("--c-house"), data: mk("house_power") },
-        { name: "Netz", type: "line", showSymbol: false, smooth: true,
+        { name: t("chart.grid"), type: "line", showSymbol: false, smooth: true,
           lineStyle: { width: 1.6 }, color: cssVar("--c-grid-import"), data: mk("grid_power") },
-        { name: "Batterie", type: "line", showSymbol: false, smooth: true,
+        { name: t("chart.battery"), type: "line", showSymbol: false, smooth: true,
           lineStyle: { width: 1.6 }, color: cssVar("--c-battery"), data: mk("battery_power") },
         ...deviceSeries,
       ],
     };
   }
-  return <EChart key={theme} option={option} height={devices.length > 2 ? 330 : 300} loading={data === undefined} />;
+  return <EChart key={theme} option={option} height={280} loading={data === undefined} />;
 }
 
 /** Verschenkter Solarstrom über die Zeit – macht das Regelziel überprüfbar. */
 export function WasteChart({ range }: { range: string }) {
+  const { t } = useI18n();
   const data = usePolledData<SeriesData>(`/api/history?fields=waste_power,surplus&range=${range}`);
   const theme = useThemeVersion();
   let option: echarts.EChartsOption | null = null;
@@ -221,10 +263,10 @@ export function WasteChart({ range }: { range: string }) {
       xAxis: timeAxis(),
       yAxis: valueAxis("W"),
       series: [
-        { name: "Verschenkt", type: "line", showSymbol: false, smooth: true,
+        { name: t("chart.wasted"), type: "line", showSymbol: false, smooth: true,
           areaStyle: { opacity: 0.3 }, lineStyle: { width: 1.8 },
           color: cssVar("--c-waste"), data: mk("waste_power") },
-        { name: "Überschuss", type: "line", showSymbol: false, smooth: true,
+        { name: t("chart.surplus"), type: "line", showSymbol: false, smooth: true,
           lineStyle: { width: 1.4, type: "dashed" }, color: cssVar("--c-pv"), data: mk("surplus") },
       ],
     };
@@ -233,6 +275,7 @@ export function WasteChart({ range }: { range: string }) {
 }
 
 export function SocChart({ range }: { range: string }) {
+  const { t } = useI18n();
   const data = usePolledData<SeriesData>(`/api/history?fields=battery_soc&range=${range}`);
   const theme = useThemeVersion();
   let option: echarts.EChartsOption | null = null;
@@ -242,7 +285,7 @@ export function SocChart({ range }: { range: string }) {
       xAxis: timeAxis(),
       yAxis: { ...valueAxis("%"), min: 0, max: 100 },
       series: [
-        { name: "Batterie-SoC", type: "line", showSymbol: false, smooth: true, color: cssVar("--c-battery"),
+        { name: t("chart.soc"), type: "line", showSymbol: false, smooth: true, color: cssVar("--c-battery"),
           areaStyle: { opacity: 0.2 }, data: (data.battery_soc || []).map((p) => [p.time, p.value]) },
       ],
     };
@@ -251,6 +294,7 @@ export function SocChart({ range }: { range: string }) {
 }
 
 export function EnergyBalanceChart({ range }: { range: string }) {
+  const { t } = useI18n();
   const data = usePolledData<Record<string, Record<string, number>>>(
     `/api/history/energy?range=${range}`, 300000,
   );
@@ -263,15 +307,15 @@ export function EnergyBalanceChart({ range }: { range: string }) {
       ...baseOption(),
       xAxis: {
         type: "category", data: short,
-        axisLine: { lineStyle: { color: cssVar("--line") } }, axisTick: { show: false },
+        axisLine: { lineStyle: { color: cssVar("--line") } }, axisTick: { show: false }, axisLabel: { hideOverlap: true, margin: 10 },
       },
       yAxis: valueAxis("kWh"),
       series: [
-        { name: "PV", type: "bar", color: cssVar("--c-pv"), itemStyle: { borderRadius: [3, 3, 0, 0] },
+        { name: t("chart.pv"), type: "bar", color: cssVar("--c-pv"), itemStyle: { borderRadius: [3, 3, 0, 0] },
           data: days.map((x) => +(data[x]?.pv_power ?? 0).toFixed(1)) },
-        { name: "Bezug", type: "bar", color: cssVar("--c-grid-import"), itemStyle: { borderRadius: [3, 3, 0, 0] },
+        { name: t("chart.import"), type: "bar", color: cssVar("--c-grid-import"), itemStyle: { borderRadius: [3, 3, 0, 0] },
           data: days.map((x) => +(data[x]?.grid_import ?? 0).toFixed(1)) },
-        { name: "Einspeisung", type: "bar", color: cssVar("--c-grid-export"), itemStyle: { borderRadius: [3, 3, 0, 0] },
+        { name: t("chart.export"), type: "bar", color: cssVar("--c-grid-export"), itemStyle: { borderRadius: [3, 3, 0, 0] },
           data: days.map((x) => +(data[x]?.grid_export ?? 0).toFixed(1)) },
       ],
     };
@@ -300,7 +344,7 @@ export function PriceCurve({ prices, limit, height = 220 }: {
       tooltip: {
         ...(base.tooltip as object),
         trigger: "axis",
-        valueFormatter: (v) => `${Number(v).toFixed(1).replace(".", ",")} ct`,
+        valueFormatter: (v) => `${fmtNum(Number(v), 1)} ct`,
       },
       xAxis: {
         type: "category", data: labels,
@@ -323,7 +367,7 @@ export function PriceCurve({ prices, limit, height = 220 }: {
         markLine: limit == null ? undefined : {
           symbol: "none", silent: true,
           lineStyle: { color: cssVar("--c-pv"), type: "dashed", width: 1.5 },
-          label: { formatter: `${limit.toFixed(1).replace(".", ",")} ct`, color: cssVar("--text-dim"), position: "insideEndTop" },
+          label: { formatter: `${fmtNum(limit, 1)} ct`, color: cssVar("--text-dim"), position: "insideEndTop" },
           data: [{ yAxis: limit }],
         },
       }],
@@ -334,6 +378,7 @@ export function PriceCurve({ prices, limit, height = 220 }: {
 
 /** Heizleistung (Fläche) und Wassertemperatur (Linie) der letzten 24 h. */
 export function WaterDayChart({ deviceId }: { deviceId: number }) {
+  const { t } = useI18n();
   const data = usePolledData<SeriesData>(
     `/api/history?fields=water_power,water_temp&range=24h&source=device:${deviceId}`, 120000,
   );
@@ -343,17 +388,17 @@ export function WaterDayChart({ deviceId }: { deviceId: number }) {
     const mk = (field: string) => (data[field] || []).map((p) => [p.time, p.value]);
     option = {
       ...baseOption(),
-      grid: { left: 46, right: 40, top: 20, bottom: 40 },
+      grid: { left: 46, right: 40, top: 28, bottom: 26 },
       xAxis: timeAxis(),
       yAxis: [
         valueAxis("W"),
         { ...valueAxis("°C"), splitLine: { show: false }, min: 10, max: 80 },
       ],
       series: [
-        { name: "Leistung", type: "line", showSymbol: false, smooth: true, step: false,
+        { name: t("chart.power"), type: "line", showSymbol: false, smooth: true, step: false,
           areaStyle: { opacity: 0.25 }, lineStyle: { width: 1.2 },
           color: cssVar("--c-water"), data: mk("water_power") },
-        { name: "Temperatur", type: "line", showSymbol: false, smooth: true, yAxisIndex: 1,
+        { name: t("chart.temp"), type: "line", showSymbol: false, smooth: true, yAxisIndex: 1,
           lineStyle: { width: 2 }, color: cssVar("--water-hot"), data: mk("water_temp") },
       ],
     };

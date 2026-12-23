@@ -6,6 +6,8 @@ import { get, post } from "../lib/api";
 import type { DeviceCategory, DriverMeta } from "../lib/types";
 import { Icon, CATEGORY_ICON } from "./icons";
 import { Badge, Button, Card, CardHead, Field } from "./ui";
+import { st } from "../i18n/server";
+import { loadDrivers } from "../lib/drivers";
 
 export type FoundDevice = {
   ip: string; name: string; driver_id: string | null; port: number | null;
@@ -26,7 +28,7 @@ export function Discovery({ onPick }: { onPick: (category: DeviceCategory, prese
   const [choosing, setChoosing] = useState<FoundDevice | null>(null);
 
   useEffect(() => {
-    get<DriverMeta[]>("/api/drivers").then(setDrivers).catch(() => {});
+    loadDrivers().then(setDrivers).catch(() => {});
   }, []);
 
   const search = async () => {
@@ -78,7 +80,7 @@ export function Discovery({ onPick }: { onPick: (category: DeviceCategory, prese
                 <li key={`${d.ip}-${d.driver_id ?? d.name}`} className="discover-item">
                   <div className="discover-meta">
                     <strong>{d.name}</strong>
-                    <span className="dim"><span className="num">{d.ip}{d.port && d.port !== 80 ? `:${d.port}` : ""}</span> · {d.detail}</span>
+                    <span className="dim"><span className="num">{d.ip}{d.port && d.port !== 80 ? `:${d.port}` : ""}</span> · {st(d.detail)}</span>
                   </div>
                   {d.configured
                     ? <Badge tone="ok">{t("discover.configured")}</Badge>

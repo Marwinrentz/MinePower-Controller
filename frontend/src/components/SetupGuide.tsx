@@ -15,6 +15,7 @@ import { post } from "../lib/api";
 import type { DriverMeta } from "../lib/types";
 import { Icon } from "./icons";
 import { Badge, Banner, Button, Field } from "./ui";
+import { st } from "../i18n/server";
 
 export const OAUTH_CHANNEL = "minepower-oauth";
 
@@ -118,7 +119,7 @@ export function OAuthConnect({ driver, config, deviceId, onToken }: {
         state: stateRef.current, code_or_url: codeOrUrl,
       });
       onToken(res.field, res.refresh_token);
-      setDone(res.message);
+      setDone(st(res.message));
       setState(null);
       setAuthUrl(null);
       setPasted("");

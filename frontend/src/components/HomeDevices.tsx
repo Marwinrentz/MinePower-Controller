@@ -11,6 +11,7 @@ import type { Snapshot, SnapshotDevice } from "../lib/types";
 import { BatteryControl, CarControl, HeatControl, batterySteerable } from "./DeviceControls";
 import { Icon, type IconName } from "./icons";
 import { useCountdown } from "./ui";
+import { st } from "../i18n/server";
 
 const line = (text: string) => text.replace(/\.$/, "");
 
@@ -98,7 +99,7 @@ const BatteryRow = memo(function BatteryRow({ snapshot, t }: { snapshot: Snapsho
   const p = bat.power, plan = snapshot.battery_plan, reserve = snapshot.battery_reserve_soc;
   const status = manual
     ? `${t(`bat.act.${manual.intent ?? (manual.mode === "force_charge" ? "charge" : "discharge")}`)} · ${t("bat.runningLeft", { time: fmtDuration(left) })}`
-    : plan && plan.intent !== "auto" ? plan.reason
+    : plan && plan.intent !== "auto" ? st(plan.reason)
     : p > 30 ? t("home.sBatCharging") : p < -30 ? t("home.sBatDischarging") : t("home.sBatIdle");
   return (
     <Row cls="quick-battery" tone="battery" title={t("bat.title")} link="/batterie" status={status}

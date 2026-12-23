@@ -42,7 +42,6 @@ def test_shell_respects_safe_areas(phone, profile):
         assert not hits, hits[:3]
     # Keine Kopfzeile mehr (3.8); der Seitenanfang liegt unterhalb der Statusleiste
     assert page.locator(".topbar").count() == 0
-    # (der Himmel der Übersicht läuft absichtlich bis unter Uhr und Akku)
     for e in page.evaluate(RECTS_JS, ".main > .page:not(.hm) > :first-child, .hm .stage"):
         assert e["y"] >= safe["top"] - 0.5, e
     # Tab-Leiste über dem Home-Indikator, innerhalb der seitlichen Einzüge
@@ -52,7 +51,7 @@ def test_shell_respects_safe_areas(phone, profile):
     # Querformat: Leiste links rechts neben dem Einzug, Inhalt vor dem rechten Einzug
     for e in page.evaluate(RECTS_JS, ".sidebar .side-item"):
         assert e["x"] >= safe["left"] - 0.5, e
-    for e in page.evaluate(RECTS_JS, ".main > .page > *:not(.sky), .action-bar"):
+    for e in page.evaluate(RECTS_JS, ".main > .page > *:not(.stage-cover), .action-bar"):
         assert e["r"] <= w - safe["right"] + 0.5, e
         assert e["x"] >= safe["left"] - 0.5, e
     # Sprunglink bleibt versteckt (lugte früher unter der Insel hervor)
@@ -94,3 +93,13 @@ def test_no_horizontal_overflow(phone, path):
     ph = phone(profile="android360")
     page = ph.open(path)
     assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+
+
+def test_statistics_values_stay_on_one_line(phone):
+    for profile in ("android360", "iphone15"):
+        page = phone(profile=profile).open("/statistik")
+        page.locator(".figure-value").first.wait_for(state="visible")
+        wrapped = page.evaluate("""() => [...document.querySelectorAll('.figure-value, .stats-tools button')]
+          .filter(e => e.scrollWidth > e.clientWidth + 1 || e.getClientRects().length > 1).map(e => e.textContent)""")
+        assert not wrapped, wrapped
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

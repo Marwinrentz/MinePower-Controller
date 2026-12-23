@@ -651,6 +651,9 @@ body { font-variant-numeric: tabular-nums; }
   transform: translate(-50%, 4px); transition: opacity var(--t-fast), transform var(--t-fast); z-index: 60;
 }
 .tip:hover .tip-text, .tip:focus-within .tip-text { opacity: 1; transform: translate(-50%, 0); }
+/* Am Finger-Gerät als Zeile über der Tab-Leiste: neben dem Symbol wäre sie abgeschnitten */
+html:not([data-layout="desktop"]) .tip-text { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--s4)); left: var(--s4); margin: 0 auto; max-width: 420px; min-width: 0; position: fixed; right: var(--s4); transform: translateY(4px); visibility: hidden; }
+html:not([data-layout="desktop"]) .tip:focus-within .tip-text { transform: none; visibility: visible; }
 
 .bar-wrap { align-items: center; display: flex; gap: var(--s2); }
 .bar { background: var(--surface-3); border-radius: var(--r-full); flex: 1; height: 8px; overflow: hidden; }
@@ -683,17 +686,17 @@ body { font-variant-numeric: tabular-nums; }
 .t-battery { color: var(--c-battery) !important; }
 .t-water { color: var(--c-water) !important; }
 
+/* Handy: zwei Spalten, die beiden Leitzahlen über die ganze Breite */
 .figures {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); overflow: hidden;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); overflow: hidden;
 }
 .figure { border-left: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s1); margin: -1px 0 0 -1px; padding: var(--s4); }
 .figure-label { align-items: center; color: var(--text-dim); display: flex; font-size: var(--text-sm); font-weight: 500; gap: 2px; }
-.figure-value { color: var(--text-strong); font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.figure-value { white-space: nowrap; color: var(--text-strong); font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
 .figure-hint { color: var(--text-dim); font-size: var(--text-xs); }
 .figure-lead { grid-column: span 2; }
 .figure-lead .figure-value { font-size: var(--text-2xl); }
-@media (max-width: 480px) { .figure-lead { grid-column: auto; } }
 .figures-note { color: var(--text-dim); font-size: var(--text-sm); }
 .metric { display: flex; flex-direction: column; gap: 1px; min-width: 96px; }
 .metric-value { color: var(--text-strong); font-size: var(--text-xl); font-weight: 600; line-height: 1.15; }
@@ -710,6 +713,11 @@ table.table td.num { text-align: right; }
 .table-scroll { margin: 0 calc(-1 * var(--s4)); overflow-x: auto; padding: 0 var(--s4); }
 
 .chart-wrap { position: relative; width: 100%; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 0 var(--s4); margin-top: var(--s2); }
+.chart-legend button { align-items: center; background: none; border: 0; color: var(--text); cursor: pointer; display: inline-flex; font: inherit; font-size: var(--text-sm); gap: 6px; max-width: 100%; min-height: 32px; padding: 0; }
+.chart-legend button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart-legend i { border-top: 3px solid; flex-shrink: 0; width: 16px; }
+.chart-legend button[aria-pressed="false"] { opacity: 0.45; text-decoration: line-through; }
 .chart-empty {
   align-items: center; color: var(--text-dim); display: flex; font-size: var(--text-sm); inset: 0;
   justify-content: center; padding: var(--s4); position: absolute; text-align: center;
@@ -1412,3 +1420,12 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 .fl path.fl-run.head { stroke: color-mix(in srgb, var(--fc) 75%, #fff); stroke-linecap: round; stroke-opacity: 0.85; }
 @keyframes fl-run { from { stroke-dashoffset: var(--o); } to { stroke-dashoffset: var(--e); } }
 @media (prefers-reduced-motion: reduce) { .fl-run { animation: none !important; } }
+
+/* Statistik: Zeitraum über die ganze Breite, Knöpfe darunter nebeneinander */
+.stats-tools { align-items: center; display: flex; flex-wrap: wrap; gap: var(--s2); }
+[data-layout="phone"] .stats-tools { width: 100%; }
+[data-layout="phone"] .stats-tools > .segment { flex-basis: 100%; }
+[data-layout="phone"] .stats-tools > .btn { flex: 1; min-width: 0; padding-inline: var(--s2); }
+[data-layout="phone"] .wide-only { display: none; }
+/* Zwei Spalten: Bleibt eine Zahl allein in der Reihe, nimmt sie die ganze Breite */
+[data-layout="phone"] .figures > .figure:last-child:nth-child(odd) { grid-column: 1 / -1; }

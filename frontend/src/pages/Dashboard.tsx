@@ -12,7 +12,6 @@ import { PowerHistoryChart, type DeviceLine } from "../components/charts";
 import { confirmTouch } from "../components/Confirm";
 import { Icon } from "../components/icons";
 import { HomeDevices } from "../components/HomeDevices";
-import { Sky, sceneNight } from "../components/HomeScene";
 import { HomeStage, StageBar, ViewSwitch, useStageGone, type StageView } from "../components/HomeStage";
 import { ActionButton, Banner, Button, Card, CardHead, Empty, Segment } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -23,6 +22,7 @@ import { fmtCt, fmtKwh, fmtPct } from "../lib/format";
 import type { Statistics } from "../lib/types";
 import { useLive } from "../store/live";
 import { toast } from "../store/toast";
+import { st } from "../i18n/server";
 
 const RANGES = ["6h", "24h", "7d"] as const;
 type Forecast = { today_kwh?: number | null; active?: boolean };
@@ -82,7 +82,7 @@ export function Dashboard() {
   const [dismissed, setDismissed] = useState<string[]>([]);
   const hide = (key: string) => setDismissed((d) => [...d, key]);
 
-  useStageGone(root, snapshot != null && snapshot.devices.some((d) => d.enabled), `${view}${snapshot != null && sceneNight(snapshot)}`);
+  useStageGone(root, snapshot != null && snapshot.devices.some((d) => d.enabled));
 
   // Jedes Auto und jedes Wärmegerät als eigene Linie im Verlauf. Nur neu
   // bauen, wenn sich die Geräteliste ändert.
@@ -142,7 +142,7 @@ export function Dashboard() {
         </Banner>
       )}
       {!snapshot.paused && snapshot.safety && (
-        <Banner tone="err" title={t("home.safetyTitle")}>{snapshot.safety}</Banner>
+        <Banner tone="err" title={t("home.safetyTitle")}>{st(snapshot.safety)}</Banner>
       )}
       {offline.length > 0 && !dismissed.includes(offlineKey) && (
         <Banner tone="warn" title={t("home.deviceOffline")} onDismiss={() => hide(offlineKey)} dismissLabel={t("common.close")}>
@@ -151,23 +151,22 @@ export function Dashboard() {
       )}
       {failing.length > 0 && !dismissed.includes(failingKey) && (
         <Banner tone="err" title={t("home.commandFailed")} onDismiss={() => hide(failingKey)} dismissLabel={t("common.close")}>
-          {failing.map((d) => `${d.name}: ${d.command_error}`).join(" · ")}
+          {failing.map((d) => `${d.name}: ${st(d.command_error)}`).join(" · ")}
         </Banner>
       )}
       {warnings.length > 0 && !dismissed.includes(warnKey) && (
         <Banner tone="warn" title={t("home.warnings")} onDismiss={() => hide(warnKey)} dismissLabel={t("common.close")}>
-          {warnings.join(" · ")}
+          {warnings.map((w) => st(w)).join(" · ")}
         </Banner>
       )}
     </>
   );
 
-  // Der Nachthimmel gehört zum Haus; der Energiefluss steht auf ruhigem Grund
-  const nightSky = view === "house" && sceneNight(snapshot);
   const pause = snapshot.paused ? t("home.resume") : t("home.pause");
   return (
-    <div ref={root} className={`page home hm ${nightSky ? "hm-night" : ""}`}>
-      <Sky night={nightSky} />
+    <div ref={root} className="page home hm">
+      <i className="stage-mark" aria-hidden="true" />
+      <i className="stage-cover" aria-hidden="true" />
       <StageBar snapshot={snapshot} />
       <div className="hm-left">
         <HomeStage snapshot={snapshot} view={view} onView={setView} />

@@ -3,9 +3,9 @@ import { setFormatLocale } from "../lib/format";
 import { STORAGE } from "../lib/storage";
 import { de, type Dict } from "./de";
 import { en } from "./en";
+import { loadServerTexts } from "./server";
 
-/** Englisch darf unvollständig sein: Fehlt ein Text, wird der deutsche
- *  angezeigt statt des rohen Schlüssels. Deutsch ist die Leitsprache. */
+/** Deutsch ist die Leitsprache; en.ts muss jeden Text haben (prüft der Typ). */
 const dicts: Record<string, unknown> = { de, en };
 
 export type Vars = Record<string, string | number>;
@@ -36,7 +36,7 @@ let active: unknown = de;
 
 export const tr: T = (path, vars) => fill(lookup(active, path) ?? lookup(de, path) ?? path, vars);
 
-function readLang(): string {
+export function readLang(): string {
   try {
     const stored = localStorage.getItem(STORAGE.lang);
     if (stored) return stored;
@@ -54,11 +54,12 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* egal – gilt dann nur bis zum Neuladen */
     }
-    setLangState(l);
+    void loadServerTexts(l).then(() => setLangState(l));
   }, []);
   const dict = dicts[lang] ?? de;
   active = dict;
   setFormatLocale(lang);
+  document.documentElement.lang = lang;
   const t = useCallback(
     (path: string, vars?: Vars): string => fill(lookup(dict, path) ?? lookup(de, path) ?? path, vars),
     [dict],

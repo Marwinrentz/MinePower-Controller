@@ -24,6 +24,7 @@ import type { BatteryMode, SnapshotDevice } from "../lib/types";
 import { useLive } from "../store/live";
 import { useSettings } from "../store/settings";
 import { toast } from "../store/toast";
+import { st } from "../i18n/server";
 
 type Action = "auto" | "no_discharge" | "hold" | "charge" | "discharge";
 const ACTIONS: { key: Action; icon: "auto" | "shield" | "lock" | "bolt" | "arrowDown" }[] = [
@@ -142,7 +143,7 @@ function ManualControl({ dev, reserve }: { dev: SnapshotDevice; reserve: number 
         </Button>
       </div>
       {snapshot?.battery_manual_last && (
-        <p className="field-help">{t("bat.lastEnded", { reason: snapshot.battery_manual_last.reason })}</p>
+        <p className="field-help">{t("bat.lastEnded", { reason: st(snapshot.battery_manual_last.reason) })}</p>
       )}
     </>
   );
@@ -195,7 +196,7 @@ export function Battery() {
   const status = snapshot.battery_grid_charging ? t("bat.sGrid")
     : p > 30 ? t("bat.sCharging", { power: fmtW(p) })
     : p < -30 ? t("bat.sDischarging", { power: fmtW(-p) }) : t("bat.sIdle");
-  const planText = plan && plan.intent !== "auto" ? plan.reason : null;
+  const planText = plan && plan.intent !== "auto" ? st(plan.reason) : null;
   const eta = batteryEta(soc, p, bat?.capacity_kwh, reserve);
 
   return (
@@ -206,7 +207,7 @@ export function Battery() {
         <div className="heat-art" aria-hidden="true"><BatteryScene soc={soc} power={p} /></div>
         <div className="heat-main">
           <div className="row wrap tight">
-            <Badge tone={plan && plan.intent !== "auto" ? "accent" : undefined}>{plan?.label ?? t("bat.act.auto")}</Badge>
+            <Badge tone={plan && plan.intent !== "auto" ? "accent" : undefined}>{st(plan?.label) ?? t("bat.act.auto")}</Badge>
             {snapshot.battery_manual && <Badge tone="info">{t("bat.manualBadge")}</Badge>}
           </div>
           <HeroMeter label={t("bat.title")} value={soc} unit="%" min={0} max={100} tone="battery"

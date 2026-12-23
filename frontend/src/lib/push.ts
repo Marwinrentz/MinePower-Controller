@@ -4,7 +4,8 @@
  *  außerdem nur in der installierten App (Home-Bildschirm, ab iOS 16.4).
  *  `pushBlocker` sagt, woran es liegt, statt den Schalter einfach zu verstecken.
  */
-import { api, get, post } from "./api";
+import { readLang, tr } from "../i18n";
+import { ApiError, api, get, post } from "./api";
 
 export const PUSH_TOPICS = ["price", "car", "battery", "surplus", "fault"] as const;
 export type PushTopic = (typeof PUSH_TOPICS)[number];
@@ -49,7 +50,16 @@ async function ensure(): Promise<PushSubscription> {
     await sub.unsubscribe();
     sub = null;
   }
-  return sub ?? reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  if (sub) return sub;
+  // Der Push-Dienst des Browsers antwortet manchmal erst nach vielen Sekunden
+  // und in Browsern ohne Google-Dienste gar nicht
+  let timer = 0;
+  const late = new Promise<never>((_, fail) => { timer = window.setTimeout(() => fail(new Error(tr("push.noService"))), 45_000); });
+  const joining = reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).catch((e: unknown) => {
+    if (e instanceof DOMException && e.name === "NotAllowedError") throw new Error("denied");
+    throw new Error(tr("push.noService"));
+  });
+  return Promise.race([joining, late]).finally(() => window.clearTimeout(timer));
 }
 
 export async function readPush(): Promise<PushState> {
@@ -63,7 +73,7 @@ export async function savePush(topics: PushTopic[], quietNight: boolean): Promis
   if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") throw new Error("denied");
   const { endpoint, keys } = (await ensure()).toJSON();
   const state = await api<PushState>("/api/push/subscription", {
-    method: "PUT", body: JSON.stringify({ endpoint, keys, topics, quiet_night: quietNight }),
+    method: "PUT", body: JSON.stringify({ endpoint, keys, topics, quiet_night: quietNight, lang: readLang() }),
   });
   localStorage.setItem(WANTED, JSON.stringify({ topics: state.topics, quiet: state.quiet_night }));
   return state;
@@ -77,17 +87,43 @@ export async function leavePush(): Promise<void> {
   await sub.unsubscribe();
 }
 
-export async function testPush(): Promise<void> {
-  const sub = await current();
-  if (sub) await post("/api/push/test", { endpoint: sub.endpoint });
+/** Der Push-Dienst kennt die Adresse nicht mehr: neue holen, Auswahl behalten. */
+async function renew(topics: PushTopic[], quietNight: boolean): Promise<void> {
+  await (await current())?.unsubscribe();
+  await savePush(topics, quietNight);
 }
 
-/** Beim Start: War Push hier an, kennt der Server das Gerät aber nicht mehr
- *  (Neuinstallation, neue Adresse vom Push-Dienst), still wieder anmelden. */
+function wanted(): { topics: PushTopic[]; quiet: boolean } | null {
+  try { return JSON.parse(localStorage.getItem(WANTED) ?? "null"); } catch { return null; }
+}
+
+export async function testPush(): Promise<void> {
+  const send = async () => {
+    const sub = await current();
+    if (!sub) throw new Error(tr("push.lost"));
+    await post("/api/push/test", { endpoint: sub.endpoint });
+  };
+  try {
+    await send();
+  } catch (e) {
+    const choice = wanted();
+    if (!(e instanceof ApiError && e.status === 410) || !choice) throw e;
+    await renew(choice.topics, choice.quiet);
+    await send();
+  }
+}
+
+/** Beim Start: War Push hier an, die Anmeldung still auffrischen. Der Server
+ *  kann das Gerät vergessen haben (Neuinstallation), der Push-Dienst eine neue
+ *  Adresse vergeben oder der Schlüssel gewechselt haben (eingespielte
+ *  Sicherung); das merkt sonst niemand, es kommt nur nichts mehr an. */
 export async function resyncPush(): Promise<void> {
   try {
-    const wanted = JSON.parse(localStorage.getItem(WANTED) ?? "null") as { topics: PushTopic[]; quiet: boolean } | null;
-    if (!wanted || pushBlocker() || Notification.permission !== "granted") return;
-    if (!(await readPush()).subscribed) await savePush(wanted.topics, wanted.quiet);
+    const choice = wanted();
+    if (!choice || pushBlocker() || Notification.permission !== "granted") return;
+    // Hat der Server das Gerät gelöscht, war die Adresse tot. Dieselbe nochmal
+    // anzumelden brächte nichts, es braucht eine neue.
+    if ((await current()) && !(await readPush()).subscribed) await renew(choice.topics, choice.quiet);
+    else await savePush(choice.topics, choice.quiet);
   } catch { /* offline: beim nächsten Start */ }
 }

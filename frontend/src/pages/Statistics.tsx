@@ -78,7 +78,7 @@ export function Statistics() {
     <div className="page">
       <header className="page-head">
         <h1 className="page-title">{t("stats.title")}</h1>
-        <div className="row tight wrap">
+        <div className="stats-tools">
           <Segment options={RANGES.map((r) => ({ value: r, label: t(`stats.range.${r}`) }))}
                    value={range} onChange={setRange} />
           <Button onClick={downloadHistoryCsv}>{t("stats.downloadHistoryCsv")}</Button>
@@ -118,7 +118,7 @@ export function Statistics() {
         </div>
         <div className="grid cols-2">
           <Card>
-            <h2>kWh</h2>
+            <h2>{t("stats.energy")}</h2>
             <EnergyBalanceChart range={range === "24h" ? "7d" : range} />
           </Card>
           <Card>
@@ -144,19 +144,19 @@ export function Statistics() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>{t("stats.colStart")}</th><th>{t("stats.colEnd")}</th><th>kWh</th><th>{t("stats.colSolar")}</th><th>%</th><th>€</th><th>RFID</th>
+                    <th>{t("stats.colStart")}</th><th className="wide-only">{t("stats.colEnd")}</th><th>kWh</th><th>{t("stats.colSolar")}</th><th>%</th><th>€</th><th className="wide-only">RFID</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sessions.map((s) => (
                     <tr key={s.id}>
                       <td>{fmtTime(s.started_at)}</td>
-                      <td>{s.ended_at ? fmtTime(s.ended_at) : "…"}</td>
+                      <td className="wide-only">{s.ended_at ? fmtTime(s.ended_at) : "…"}</td>
                       <td className="num">{fmtNum(s.energy_kwh, 1)}</td>
                       <td className="num">{fmtNum(s.solar_kwh, 1)}</td>
                       <td className="num">{s.energy_kwh > 0 ? Math.round((100 * s.solar_kwh) / s.energy_kwh) : 0}</td>
                       <td className="num">{fmtNum(s.cost_eur, 2)}</td>
-                      <td>{s.rfid_tag ?? "–"}</td>
+                      <td className="wide-only">{s.rfid_tag ?? "–"}</td>
                     </tr>
                   ))}
                 </tbody>

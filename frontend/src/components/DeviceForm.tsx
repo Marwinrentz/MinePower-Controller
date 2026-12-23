@@ -15,6 +15,8 @@ import { get, patch, post } from "../lib/api";
 import type { ConfigField, Device, DeviceCategory, DriverMeta, TestResult } from "../lib/types";
 import { OAuthConnect, SetupGuide } from "./SetupGuide";
 import { Badge, Banner, Button, Field, Toggle } from "./ui";
+import { st } from "../i18n/server";
+import { loadDrivers } from "../lib/drivers";
 
 function FieldInput({ field, value, onChange }: {
   field: ConfigField; value: unknown; onChange: (v: unknown) => void;
@@ -119,7 +121,7 @@ export function DeviceForm({ category, existing, preset, onSaved, onCancel }: {
   }, []);
 
   useEffect(() => {
-    get<DriverMeta[]>(`/api/drivers?category=${category}`).then(setDrivers).catch(() => {});
+    loadDrivers(category).then(setDrivers).catch(() => {});
   }, [category]);
 
   const driver = useMemo(() => drivers.find((d) => d.id === driverId), [drivers, driverId]);
@@ -314,7 +316,7 @@ function TestReport({ result }: { result: TestResult }) {
   const values = Object.entries(result.values);
   return (
     <div className="col" style={{ gap: "var(--s2)" }}>
-      <Banner tone={result.ok ? "ok" : "err"} title={result.message} />
+      <Banner tone={result.ok ? "ok" : "err"} title={st(result.message)} />
 
       {values.length > 0 && (
         <div className="panel">
@@ -322,9 +324,9 @@ function TestReport({ result }: { result: TestResult }) {
           <div className="grid cols-2" style={{ gap: "var(--s1) var(--s4)", marginTop: "var(--s2)" }}>
             {values.map(([k, v]) => (
               <div key={k} className="row between" style={{ gap: "var(--s2)" }}>
-                <span className="dim">{k}</span>
+                <span className="dim">{st(k)}</span>
                 <strong className="num" style={{ color: "var(--text-strong)", textAlign: "right" }}>
-                  {v === null || v === undefined ? "–" : String(v)}
+                  {v === null || v === undefined ? "–" : st(String(v))}
                 </strong>
               </div>
             ))}
@@ -336,12 +338,12 @@ function TestReport({ result }: { result: TestResult }) {
         <Banner tone={result.write_test.ok ? "ok" : "err"}
                 title={`${t("device.writeTest")}: ${
                   result.write_test.ok ? t("device.writeTestOk") : t("device.writeTestFailed")}`}>
-          {result.write_test.message}
+          {st(String(result.write_test.message ?? ""))}
         </Banner>
       )}
 
       {(result.warnings ?? []).map((w, i) => (
-        <Banner key={i} tone="info" title={t("common.details")}>{w}</Banner>
+        <Banner key={i} tone="info" title={t("common.details")}>{st(w)}</Banner>
       ))}
     </div>
   );

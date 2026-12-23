@@ -277,7 +277,10 @@ class Mock:
             fields = (q.get("fields", ["pv_power"])[0]).split(",")
             hours = {"6h": 6, "24h": 24, "7d": 168, "30d": 720}.get(q.get("range", ["24h"])[0], 24)
             if path == "history/energy":
-                return route.fulfill(json=[])
+                days = {"7d": 7, "30d": 30, "365d": 365}.get(q.get("range", ["7d"])[0], 7)
+                start = datetime(2026, 10, 7)
+                return route.fulfill(json={(start - timedelta(days=i)).strftime("%Y-%m-%d"): {
+                    "pv_power": 22.0 + (i * 7) % 19, "grid_import": 3.0 + i % 5, "grid_export": 1.0 + i % 4} for i in range(days)})
             return route.fulfill(json=_history(fields, hours))
         if path == "statistics":
             return route.fulfill(json=STATS)

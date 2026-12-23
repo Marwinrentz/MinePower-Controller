@@ -136,7 +136,10 @@ class FakePush:
         outer = self
 
         class Resp:
-            status = property(lambda _: outer.status)
+            def __init__(self):
+                # Eine Liste steht für aufeinanderfolgende Antworten
+                self.status = outer.status.pop(0) if isinstance(outer.status, list) else outer.status
+
             async def text(self): return "nein"
             async def __aenter__(self): return self
             async def __aexit__(self, *a): return False
@@ -150,6 +153,7 @@ class FakePush:
                 return Resp()
 
         monkeypatch.setattr(push.aiohttp, "ClientSession", Session)
+        monkeypatch.setattr(push, "_RETRY_S", 0)
 
 
 async def test_subscribe_change_and_leave(users):
@@ -192,13 +196,13 @@ async def test_broadcast_by_topic_night_and_gone(users, monkeypatch):
     await request("PUT", "/api/push/subscription", token=users["ben"], body=sub(APPLE + "2", quiet=False))
     fake = FakePush(monkeypatch)
     price, night = push.Message("price", "t", "b"), NOON.replace(hour=2)
-    assert await push.broadcast(price, now=NOON) == {"sent": 2, "failed": 0}
-    assert await push.broadcast(push.Message("car", "t", "b"), now=NOON) == {"sent": 0, "failed": 0}
+    assert await push.broadcast(price, now=NOON) == {"sent": 2, "failed": 0, "errors": []}
+    assert await push.broadcast(push.Message("car", "t", "b"), now=NOON) == {"sent": 0, "failed": 0, "errors": []}
     assert (await push.broadcast(price, now=night))["sent"] == 1
     assert (await push.broadcast(push.Message("fault", "t", "b"), now=night))["sent"] == 2
     assert all(kw["allow_redirects"] is False and b"watermelon" not in kw["data"] for _, kw in fake.calls)
     fake.status = 410
-    assert await push.broadcast(price, now=NOON) == {"sent": 0, "failed": 2}
+    assert await push.broadcast(price, now=NOON) == {"sent": 0, "failed": 2, "errors": [push.GONE] * 2}
     async with async_session() as db:
         assert (await db.scalars(select(PushSubscription))).all() == []
 
@@ -209,4 +213,41 @@ async def test_test_button_reaches_only_this_device(users, monkeypatch):
     fake = FakePush(monkeypatch)
     assert (await request("POST", "/api/push/test", token=users["anna"], body={"endpoint": APPLE}))[0] == 200
     assert [u for u, _ in fake.calls] == [APPLE]
-    assert (await request("POST", "/api/push/test", token=users["anna"], body={"endpoint": APPLE + "2"}))[0] == 502
+    assert (await request("POST", "/api/push/test", token=users["anna"], body={"endpoint": APPLE + "2"}))[0] == 410
+
+
+async def test_message_in_the_language_of_the_device(users, monkeypatch):
+    await request("PUT", "/api/push/subscription", token=users["anna"], body={**sub(), "lang": "en"})
+    await request("PUT", "/api/push/subscription", token=users["ben"], body=sub(APPLE + "2"))
+    FakePush(monkeypatch)
+    seen = []
+    monkeypatch.setattr(webpush, "encrypt", lambda payload, *_: seen.append(json.loads(payload)) or b"")
+    await push.broadcast(push.Message("price", "Strom ist jetzt günstig", "15,0 ct", en=("Power is cheap now", "15.0 ct")), now=NOON)
+    assert sorted(x["title"] for x in seen) == ["Power is cheap now", "Strom ist jetzt günstig"]
+
+
+async def test_failed_test_names_the_cause(users, monkeypatch):
+    await request("PUT", "/api/push/subscription", token=users["anna"], body=sub())
+    fake = FakePush(monkeypatch, status=403)
+    status, _, body = await request("POST", "/api/push/test", token=users["anna"], body={"endpoint": APPLE})
+    assert status == 502 and body["detail"] == "Push nicht zugestellt: web.push.apple.com antwortet mit HTTP 403"
+    fake.status = 201
+    assert (await request("POST", "/api/push/test", token=users["anna"], body={"endpoint": APPLE}))[0] == 200
+
+
+async def test_subscription_with_an_old_key_is_dropped(users, monkeypatch):
+    await request("PUT", "/api/push/subscription", token=users["anna"], body=sub())
+    FakePush(monkeypatch, status=400)
+    monkeypatch.setattr(push, "redact", lambda _: '{"reason":"VapidPkHashMismatch"}')
+    assert (await push.broadcast(push.Message("price", "t", "b"), now=NOON))["errors"] == [push.GONE]
+    async with async_session() as db:
+        assert (await db.scalars(select(PushSubscription))).all() == []
+
+
+async def test_one_hiccup_of_the_push_service_does_not_unsubscribe(users, monkeypatch):
+    await request("PUT", "/api/push/subscription", token=users["anna"], body=sub())
+    fake = FakePush(monkeypatch, status=[410, 201])
+    assert (await push.broadcast(push.Message("price", "t", "b"), now=NOON))["sent"] == 1
+    assert len(fake.calls) == 2
+    async with async_session() as db:
+        assert len((await db.scalars(select(PushSubscription))).all()) == 1
