@@ -1,7 +1,7 @@
 /** UI-Bausteine des MinePower-Design-Systems.
  *
  *  Grundsätze:
- *  • Bedienziele mindestens 48 px hoch – am Handy mit dem Daumen, im
+ *  • Eine Knopfgröße für alles (48 px, Token --control-h) – am Handy mit dem Daumen, im
  *    Querformat, mit nassen Fingern in der Garage.
  *  • Jede Aktion zeigt sofort, dass sie angekommen ist (gedrückter Zustand,
  *    Lade-Kreisel am Knopf, Meldung bei Erfolg oder Fehler).
@@ -54,7 +54,6 @@ export function PageHead({ title, sub, children }: { title: string; sub?: ReactN
 
 /* ------------------------------------------------------------------ Aktionen */
 
-export type ButtonSize = "sm" | "md" | "lg" | "xl";
 export type ButtonVariant = "" | "primary" | "danger" | "ghost" | "soft";
 
 export function Spinner({ size = 16 }: { size?: number }) {
@@ -62,18 +61,16 @@ export function Spinner({ size = 16 }: { size?: number }) {
 }
 
 export function Button({
-  children, onClick, variant = "", size = "md", disabled = false, pressed = false, small = false,
+  children, onClick, variant = "", disabled = false, pressed = false,
   block = false, icon = false, type = "button", title, ariaLabel, loading = false, className = "",
 }: {
   children: ReactNode; onClick?: () => void;
-  variant?: ButtonVariant; size?: ButtonSize;
+  variant?: ButtonVariant;
   disabled?: boolean; pressed?: boolean;
-  /** Alt: entspricht size="sm" */
-  small?: boolean; block?: boolean; icon?: boolean;
+  block?: boolean; icon?: boolean;
   type?: "button" | "submit"; title?: string; ariaLabel?: string; loading?: boolean; className?: string;
 }) {
-  const sz = small ? "sm" : size;
-  const classes = ["btn", variant, `btn-${sz}`, pressed ? "pressed" : "", block ? "block" : "",
+  const classes = ["btn", variant, pressed ? "pressed" : "", block ? "block" : "",
     icon ? "icon" : "", loading ? "loading" : "", className].filter(Boolean).join(" ");
   return (
     <button
@@ -86,7 +83,7 @@ export function Button({
       onClick={onClick}
       disabled={disabled || loading}
     >
-      {loading && <Spinner size={sz === "xl" ? 22 : 16} />}
+      {loading && <Spinner />}
       {children}
     </button>
   );
@@ -151,17 +148,18 @@ export type SegmentOption<T extends string> = {
   value: T; label: string; title?: string; icon?: IconName; hint?: string; disabled?: boolean;
 };
 
-/** Segment-Auswahl. `size="lg"` füllt die Breite und gibt jedem Feld mindestens
- *  48 px Höhe; bei zu wenig Platz bricht sie in Zeilen um statt abzuschneiden. */
+/** Segment-Auswahl. `size="lg"` füllt die Breite. Mit Symbolen (Betriebsarten)
+ *  sieht sie überall gleich aus: Symbol oben, kurzer Text darunter. */
 export function Segment<T extends string>({ options, value, onChange, ariaLabel, size = "md", pending }: {
   options: SegmentOption<T>[];
   value: T; onChange: (v: T) => void; ariaLabel?: string; size?: "md" | "lg";
   /** Wert, der gerade auf Bestätigung wartet (zeigt einen Lade-Punkt). */
   pending?: T | null;
 }) {
+  const icons = options.some((o) => o.icon);
   return (
-    <div className={`segment segment-${size} ${size === "lg" && options.length <= 3 ? "segment-few" : ""}`} role="radiogroup" aria-label={ariaLabel}
-         style={size === "lg" ? { ["--seg-count" as string]: options.length } : undefined}>
+    <div className={`segment ${size === "lg" || icons ? "segment-lg" : ""} ${icons ? "segment-icons" : ""} ${options.length > 4 ? "segment-many" : ""}`}
+         role="radiogroup" aria-label={ariaLabel}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -173,7 +171,7 @@ export function Segment<T extends string>({ options, value, onChange, ariaLabel,
           className={o.value === value ? "active" : ""}
           onClick={() => o.value !== value && onChange(o.value)}
         >
-          {o.icon && <Icon name={o.icon} size={size === "lg" ? 18 : 15} />}
+          {o.icon && <Icon name={o.icon} size={18} />}
           <span className="segment-label">{o.label}</span>
           {o.hint && <span className="segment-hint">{o.hint}</span>}
           {pending === o.value && <span className="segment-pending" aria-hidden="true" />}
@@ -438,45 +436,6 @@ export function usePrefersReducedMotion(): boolean {
   return useMediaQuery("(prefers-reduced-motion: reduce)");
 }
 
-/** Zahl weich auf einen neuen Wert überführen – kurz, damit sie nie
- *  'hinterherhinkt", wenn man sie ablesen will. */
-export function useAnimatedNumber(target: number, durationMs = 600): number {
-  const [display, setDisplay] = useState(target);
-  const fromRef = useRef(target);
-  const startRef = useRef(0);
-  const frameRef = useRef(0);
-
-  useEffect(() => {
-    const reduced = typeof window !== "undefined"
-      && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || !Number.isFinite(target)) {
-      setDisplay(target);
-      return;
-    }
-    fromRef.current = display;
-    startRef.current = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - startRef.current) / durationMs);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(fromRef.current + (target - fromRef.current) * eased);
-      if (t < 1) frameRef.current = requestAnimationFrame(step);
-    };
-    frameRef.current = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frameRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, durationMs]);
-
-  return display;
-}
-
-export function AnimatedValue({ value, format, className, style }: {
-  value: number; format: (v: number) => string; className?: string; style?: React.CSSProperties;
-}) {
-  const animated = useAnimatedNumber(value);
-  return <span className={`num ${className ?? ""}`} style={style}>{format(animated)}</span>;
-}
-
-/** Farbtöne für Kennzahlen – einer je Energiepfad. */
 export type FigureTone = "pv" | "waste" | "import" | "export" | "car" | "battery" | "water";
 
 /** Kennzahl in einem `.figures`-Raster (Statistik). */

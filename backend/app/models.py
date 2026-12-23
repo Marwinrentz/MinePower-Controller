@@ -95,6 +95,22 @@ class Device(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class PushSubscription(Base):
+    """Ein Gerät (Handy, Tablet, Browser), das Push-Mitteilungen empfängt.
+    Adresse und Schlüssel vergibt der Push-Dienst des Browsers."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(120))
+    auth: Mapped[str] = mapped_column(String(60))
+    topics: Mapped[list] = mapped_column(JSON, default=list)
+    quiet_night: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Setting(Base):
     """Globale Key-Value-Einstellungen (JSON-Werte). Zentrale Keys:
     regulation (Intervall, Deadband, Puffer, Glättung),

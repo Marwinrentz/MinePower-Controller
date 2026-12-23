@@ -20,7 +20,7 @@ const CAR_ICON: Record<CarMode, IconName> = { pv_only: "sun", min_pv: "plug", pv
 /** Auto: dieselben Betriebsarten wie auf der Detailseite. Platz ist für vier;
  *  läuft gerade eine der selteneren (Minimum, Zielladung), steht sie an
  *  zweiter Stelle. */
-export function CarControl({ dev, t, size }: { dev: SnapshotDevice; t: T; size?: "md" | "lg" }) {
+export function CarControl({ dev, t }: { dev: SnapshotDevice; t: T }) {
   const confirmed = useMemo(() => ({ mode: dev.mode ?? "pv_only", override: dev.override ?? null }), [dev.mode, dev.override]);
   const cmd = useDeviceCommand(dev.id, confirmed);
   const override = cmd.shown<string | null>("override", confirmed.override);
@@ -37,7 +37,7 @@ export function CarControl({ dev, t, size }: { dev: SnapshotDevice; t: T; size?:
   };
   const second: CarMode = mode === "min_pv" || mode === "target" ? mode : "pv_price";
   return (
-    <Segment<CarMode> size={size} ariaLabel={t("car.mode")} value={value} onChange={(v) => void choose(v)}
+    <Segment<CarMode> ariaLabel={t("car.mode")} value={value} onChange={(v) => void choose(v)}
              pending={cmd.pending("mode") || cmd.pending("override") ? value : null}
              options={(["pv_only", second, "fast", "off"] as CarMode[]).map((m) => ({ value: m, label: t(`modes.car.${m}`), icon: CAR_ICON[m] }))} />
   );
@@ -45,7 +45,7 @@ export function CarControl({ dev, t, size }: { dev: SnapshotDevice; t: T; size?:
 
 /** Warmwasser, Wärmepumpe, Klima: dieselben Betriebsarten wie auf der
  *  Detailseite, darunter der Boost (bei Selbstreglern die Freigabe). */
-export function HeatControl({ dev, t, size }: { dev: SnapshotDevice; t: T; size?: "md" | "lg" }) {
+export function HeatControl({ dev, t }: { dev: SnapshotDevice; t: T }) {
   const confirmed = useMemo(() => ({ mode: dev.mode ?? "pv_only", boost: dev.boost === true }), [dev.mode, dev.boost]);
   const cmd = useDeviceCommand(dev.id, confirmed);
   const mode = cmd.shown<string>("mode", confirmed.mode) as HeatMode;
@@ -57,10 +57,10 @@ export function HeatControl({ dev, t, size }: { dev: SnapshotDevice; t: T; size?
   };
   return (
     <div className="heat-control">
-      <Segment<HeatMode> size={size} ariaLabel={`${dev.name}: ${t("heat.mode")}`} value={mode}
+      <Segment<HeatMode> ariaLabel={`${dev.name}: ${t("heat.mode")}`} value={mode}
                onChange={(v) => void cmd.send("set_mode", v, { mode: v })} pending={cmd.pending("mode") ? mode : null}
                options={HEAT_MODES.map((m) => ({ value: m, label: t(`modes.water.${m}`), icon: HEAT_MODE_ICON[m] }))} />
-      <Button className={`heat-boost ${boost ? "on" : ""}`} pressed={boost} loading={cmd.pending("boost")} onClick={() => void toggle()}
+      <Button className="heat-boost" pressed={boost} loading={cmd.pending("boost")} onClick={() => void toggle()}
               disabled={!boost && (!dev.online || boostTooHot(dev))}>
         <Icon name={boost ? "stop" : "boost"} size={18} />
         {t(boost ? (self ? "heat.releaseStop" : "heat.boostStop") : (self ? "heat.releaseStart" : "heat.boostStart"))}
@@ -76,7 +76,7 @@ export function batterySteerable(s: Snapshot): boolean {
   return bats.length === 1 && bats[0].control_enabled !== false && bats[0].control_capable !== false;
 }
 
-export function BatteryControl({ snapshot, t, size }: { snapshot: Snapshot; t: T; size?: "md" | "lg" }) {
+export function BatteryControl({ snapshot, t }: { snapshot: Snapshot; t: T }) {
   const m = snapshot.battery_manual;
   const real = !m ? "auto" : m.intent ?? (m.mode === "force_charge" ? "charge" : m.mode === "force_discharge" ? "discharge" : "hold");
   const [want, setWant] = useState<string | null>(null);
@@ -104,7 +104,7 @@ export function BatteryControl({ snapshot, t, size }: { snapshot: Snapshot; t: T
     : value === "hold" ? { value, label: t("home.batLocked"), icon: "lock" }
     : { value: "no_discharge", label: t("home.batKeep"), icon: "shield", title: t("bat.act.no_discharge") };
   return (
-    <Segment size={size} ariaLabel={t("bat.manualTitle")} value={value} onChange={(v) => void choose(v)} pending={want}
+    <Segment ariaLabel={t("bat.manualTitle")} value={value} onChange={(v) => void choose(v)} pending={want}
              options={[{ value: "auto", label: t("home.batNormal"), icon: "battery" },
                        { value: "charge", label: t("bat.act.charge"), icon: "bolt" }, third]} />
   );

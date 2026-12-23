@@ -6,14 +6,17 @@
  *    ganz normal und kann das Blatt nicht versehentlich schließen.
  *  • Aktionen stehen im Fuß, also im Daumenbereich, über dem
  *    Home-Indikator (Safe-Area).
- *  • Solange es offen ist, scrollt die Seite dahinter nicht mit.
+ *  • Solange es offen ist, scrollt die Seite dahinter nicht mit. Das regelt
+ *    allein CSS (touch-action, overscroll-behavior): Ein Skript, das jede
+ *    Fingerbewegung prüft, ließe den Inhalt des Blatts beim Scrollen ruckeln.
  *  • `keep`: Das Blatt wird im Leerlauf einmal aufgebaut und wartet unter dem
  *    Bildschirmrand. Öffnen heißt dann nur noch hereingleiten.
  *  • Querformat: mittig und schmaler, statt über die ganze Breite.
  */
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { holdMotion } from "../lib/motion";
+import { holdUpdates } from "../lib/quiet";
 import { haptic } from "../lib/touch";
 import { tr } from "../i18n";
 import { Icon } from "./icons";
@@ -46,23 +49,6 @@ function lockScroll(lock: boolean) {
   holdPage(openSheets > 0);
 }
 
-/** Seite hinter dem Blatt festhalten, ohne am <html> etwas umzuschalten (das
- *  ließe die ganze Seite neu berechnen): Gesten außerhalb eines scrollbaren
- *  Blatt-Inhalts verpuffen. */
-function useScrollGuard(root: RefObject<HTMLDivElement | null>, active: boolean) {
-  useEffect(() => {
-    const el = root.current;
-    if (!active || !el) return;
-    const guard = (e: Event) => {
-      const body = (e.target as Element).closest?.(".msheet-body");
-      if ((!body || body.scrollHeight <= body.clientHeight) && e.cancelable) e.preventDefault();
-    };
-    el.addEventListener("touchmove", guard, { passive: false });
-    el.addEventListener("wheel", guard, { passive: false });
-    return () => { el.removeEventListener("touchmove", guard); el.removeEventListener("wheel", guard); };
-  }, [root, active]);
-}
-
 export function Sheet({ open, onClose, title, children, footer, className = "", label, keep = false }: {
   open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode;
   className?: string; label?: string; keep?: boolean;
@@ -70,7 +56,6 @@ export function Sheet({ open, onClose, title, children, footer, className = "", 
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
   const [ready, setReady] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
   const titleId = useId();
@@ -81,9 +66,10 @@ export function Sheet({ open, onClose, title, children, footer, className = "", 
     const timer = window.setTimeout(() => setReady(true), 900);
     return () => window.clearTimeout(timer);
   }, [keep]);
-  useScrollGuard(root, mounted);
 
   useEffect(() => {
+    // Während es gleitet, warten neue Messwerte
+    if (open || mounted) holdUpdates(OPEN_MS + 60);
     if (open) {
       setMounted(true);
       setClosing(false);
@@ -150,7 +136,7 @@ export function Sheet({ open, onClose, title, children, footer, className = "", 
   };
 
   return createPortal(
-    <div ref={root} className={`msheet-root ${idle ? "idle" : closing ? "closing" : ""}`} aria-hidden={idle || undefined}
+    <div className={`msheet-root ${idle ? "idle" : closing ? "closing" : ""}`} aria-hidden={idle || undefined}
          {...(idle ? { inert: "" } : {})}>
       <div className="msheet-backdrop" onClick={onClose} aria-hidden="true" />
       <div ref={panel} className={`msheet ${className}`} role="dialog" aria-modal="true" tabIndex={-1}
@@ -168,7 +154,7 @@ export function Sheet({ open, onClose, title, children, footer, className = "", 
             </div>
           )}
         </div>
-        <div className="msheet-body">{children}</div>
+        <div className="msheet-body"><div className="msheet-inner">{children}</div></div>
         {footer && <div className="msheet-foot">{footer}</div>}
       </div>
     </div>,

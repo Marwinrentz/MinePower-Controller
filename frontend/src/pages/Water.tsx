@@ -1,29 +1,28 @@
-/** Warmwasser – Speicher, Boost, Betriebsart.
+/** Wärme – Warmwasser, Wärmepumpe, Klima.
  *
- *  Der Boost ist der häufigste Handgriff ('ich will jetzt duschen"): ein
- *  großer Knopf in der Mitte, auch im Querformat mit dem Daumen erreichbar,
- *  der sofort umschaltet und die Restzeit herunterzählt. Regler für
- *  Zieltemperatur, Höchstleistung und Wärmepuffer speichern beim Loslassen.
+ *  Je Gerät: Zustand, Betriebsart und Boost (derselbe Baustein wie auf der
+ *  Übersicht), darunter Regler, Tagesverlauf und Seltenes. Regler speichern
+ *  beim Loslassen.
  */
-import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { type BoilerMark } from "../components/Boiler";
 import { WaterDayChart } from "../components/charts";
 import { ClimateScene, HeatPumpScene, WaterScene } from "../components/SceneArt";
+import { HeatControl } from "../components/DeviceControls";
+import { DeviceTabs, useSelectedDevice } from "../components/DeviceTabs";
 import { ScheduleEditor } from "../components/ScheduleEditor";
 import { HeroMeter } from "../components/HeroMeter";
 import { Icon } from "../components/icons";
 import {
-  ActionButton, Badge, Button, Callout, Card, CardHead, Disclosure, Empty, Field, NumberInput, PageHead,
+  ActionButton, Badge, Button, Card, CardHead, Disclosure, Empty, Field, NumberInput, PageHead,
   Segment, Slider, ToggleRow, useCountdown,
 } from "../components/ui";
 import { useI18n } from "../i18n";
-import { confirmTouch } from "../components/Confirm";
-import { heatSentence, waterSentence } from "../lib/explain";
-import { HEAT_ICON, HEAT_LABEL, HEAT_MODES, HEAT_MODE_ICON, HEAT_TONE, devPower, devTemp, heatKind, type HeatKind, type HeatMode } from "../lib/heat";
+import { heatSentence, shortSentence, waterSentence } from "../lib/explain";
+import { HEAT_ICON, HEAT_LABEL, HEAT_TONE, devPower, devTemp, heatKind, type HeatKind } from "../lib/heat";
 import { fmtCt, fmtDuration, fmtTemp, fmtW } from "../lib/format";
 import type { SnapshotDevice } from "../lib/types";
-import { useDeviceCommand } from "../lib/useCommand";
 import { useDevices } from "../lib/useDevices";
 import { useDraft } from "../lib/useDraft";
 import { useLive } from "../store/live";
@@ -53,10 +52,8 @@ function WaterDetail({ dev }: { dev: SnapshotDevice }) {
   const rated = Number(stored?.config?.rated_power ?? 0) || Math.max(maxPower, 3000);
   const endMode = dev.boost_end_mode ?? "both";
 
-  const confirmed = useMemo(() => ({ mode: dev.mode ?? "pv_only", boost: dev.boost === true }), [dev.mode, dev.boost]);
-  const cmd = useDeviceCommand(dev.id, confirmed);
-  const mode = cmd.shown<string>("mode", confirmed.mode) as HeatMode;
-  const boost = cmd.shown<boolean>("boost", confirmed.boost);
+  const mode = dev.mode ?? "pv_only";
+  const boost = dev.boost === true;
   const remaining = useCountdown(dev.boost ? dev.boost_state?.remaining_s : null);
   const boostPointless = !boost && boostTooHot(dev);
 
@@ -69,7 +66,7 @@ function WaterDetail({ dev }: { dev: SnapshotDevice }) {
   };
   const surplus = dev.surplus_temp_c ?? null;
 
-  const s = waterSentence(dev, t);
+  const s = waterSentence(dev, shortSentence(t));
   const status = own ? "own" : !dev.online ? "offline" : boost ? "boost" : power > 50 ? "heating"
     : mode === "off" ? "off" : temp != null && temp >= target ? "hot" : "standby";
 
@@ -105,43 +102,12 @@ function WaterDetail({ dev }: { dev: SnapshotDevice }) {
           {!boost && <p className={`heat-status tone-${s.tone}`} aria-live="polite">{s.text}</p>}
 
           {/* Der große Boost-Knopf */}
-          <div className={`boost-xl ${boost ? "on" : ""}`}>
-            {boost ? (
-              <>
-                <div className="boost-xl-state" aria-live="polite">
-                  <Icon name="boost" size={26} />
-                  <div>
-                    <strong>{t("heat.boostRunning")}</strong>
-                    <span className="num">
-                      {remaining != null && endMode !== "temp"
-                        ? t("heat.boostRemaining", { time: fmtDuration(remaining) })
-                        : t("heat.boostUntil", { temp: fmtTemp(dev.boost_state?.target_temp_c ?? boostTemp) })}
-                    </span>
-                  </div>
-                </div>
-                <Button size="xl" variant="danger" block loading={cmd.pending("boost")}
-                        onClick={() => cmd.send("boost_off", undefined, { boost: false })}>
-                  <Icon name="stop" size={20} /> {t("heat.boostStop")}
-                </Button>
-              </>
-            ) : (
-              <Button size="xl" variant="primary" block loading={cmd.pending("boost")}
-                      disabled={!dev.online || boostPointless}
-                      onClick={async () => {
-                        if (await confirmTouch({ title: t("confirm.boostTitle"), icon: "boost", confirmLabel: t("heat.boostStart"),
-                                                 text: t("confirm.boostText", { plan: boostPlan(dev, t) }) })) {
-                          void cmd.send("boost", undefined, { boost: true });
-                        }
-                      }}>
-                <Icon name="boost" size={24} />
-                <span className="btn-text-2">
-                  <span>{t("heat.boostStart")}</span>
-                  <small>{boostPlan(dev, t)}</small>
-                </span>
-              </Button>
-            )}
-            <p className="field-help">{boostPointless ? t("heat.boostTooHot", { temp: fmtTemp(boostTemp) }) : t("heat.boostHelp")}</p>
-          </div>
+          <HeatControl dev={dev} t={t} />
+          <p className="field-help num" aria-live="polite">
+            {dev.boost && remaining != null && endMode !== "temp" ? t("heat.boostRemaining", { time: fmtDuration(remaining) })
+              : dev.boost ? t("heat.boostUntil", { temp: fmtTemp(dev.boost_state?.target_temp_c ?? boostTemp) })
+              : boostPointless ? t("heat.boostTooHot", { temp: fmtTemp(boostTemp) }) : `Boost: ${boostPlan(dev, t)}`}
+          </p>
         </div>
       </Card>
 
@@ -153,19 +119,7 @@ function WaterDetail({ dev }: { dev: SnapshotDevice }) {
         </p>
       )}
 
-      <Card>
-        <CardHead title={t("heat.mode")} />
-        <Segment<HeatMode>
-          size="lg"
-          ariaLabel={t("heat.mode")}
-          value={mode}
-          onChange={(v) => void cmd.send("set_mode", v, { mode: v })}
-          pending={cmd.pending("mode") ? mode : null}
-          options={HEAT_MODES.map((m) => ({ value: m, label: t(`modes.water.${m}`), icon: HEAT_MODE_ICON[m] }))}
-        />
-        <p className="mode-help" aria-live="polite">{t(`modes.waterHelp.${mode}`)}</p>
-        {mode === "schedule" && <ScheduleEditor deviceId={dev.id} />}
-      </Card>
+      {dev.mode === "schedule" && <Card><CardHead title={t("modes.water.schedule")} /><ScheduleEditor deviceId={dev.id} /></Card>}
 
       <Card className="heat-sliders">
         <Slider
@@ -285,12 +239,9 @@ function HeatPumpDetail({ dev }: { dev: SnapshotDevice }) {
   const power = devPower(dev);
   const released = Number((dev.decision as { power_w?: number } | undefined)?.power_w ?? 0) > 0;
 
-  const confirmed = useMemo(() => ({ mode: dev.mode ?? "pv_only", boost: dev.boost === true }), [dev.mode, dev.boost]);
-  const cmd = useDeviceCommand(dev.id, confirmed);
-  const mode = cmd.shown<string>("mode", confirmed.mode) as HeatMode;
-  const boost = cmd.shown<boolean>("boost", confirmed.boost);
+  const boost = dev.boost === true;
   const remaining = useCountdown(dev.boost ? dev.boost_state?.remaining_s : null);
-  const s = heatSentence(dev, t);
+  const s = heatSentence(dev, shortSentence(t));
   const status = !dev.online ? "offline" : boost || released ? "released" : power > 50 ? "normal" : "waiting";
   const plan = t("heat.releasePlan", { time: fmtDuration((dev.boost_duration_min ?? 60) * 60) });
 
@@ -323,53 +274,14 @@ function HeatPumpDetail({ dev }: { dev: SnapshotDevice }) {
                        targetText={dev.target_temp_c != null ? t("heat.meterTarget", { temp: fmtTemp(dev.target_temp_c) }) : null} />
           )}
           <p className={`heat-status tone-${s.tone}`} aria-live="polite">{s.text}</p>
-          <div className={`boost-xl ${boost ? "on" : ""}`}>
-            {boost ? (
-              <>
-                <div className="boost-xl-state" aria-live="polite">
-                  <Icon name="boost" size={26} />
-                  <div>
-                    <strong>{t("heat.releaseRunning")}</strong>
-                    <span className="num">{remaining != null ? t("heat.boostRemaining", { time: fmtDuration(remaining) }) : ""}</span>
-                  </div>
-                </div>
-                <Button size="xl" variant="danger" block loading={cmd.pending("boost")}
-                        onClick={() => cmd.send("boost_off", undefined, { boost: false })}>
-                  <Icon name="stop" size={20} /> {t("heat.releaseStop")}
-                </Button>
-              </>
-            ) : (
-              <Button size="xl" variant="primary" block loading={cmd.pending("boost")} disabled={!dev.online}
-                      onClick={async () => {
-                        if (await confirmTouch({ title: t("heat.releaseStart"), icon: "boost", confirmLabel: t("heat.releaseStart"),
-                                                 text: `${t("heat.releaseHelp")} (${plan})` })) {
-                          void cmd.send("boost", undefined, { boost: true });
-                        }
-                      }}>
-                <Icon name="boost" size={24} />
-                <span className="btn-text-2">
-                  <span>{t("heat.releaseStart")}</span>
-                  <small>{plan}</small>
-                </span>
-              </Button>
-            )}
-            <p className="field-help">{t("heat.releaseHelp")}</p>
-          </div>
+          <HeatControl dev={dev} t={t} />
+          <p className="field-help num" aria-live="polite">
+            {dev.boost && remaining != null ? t("heat.boostRemaining", { time: fmtDuration(remaining) }) : `${t("home.release")}: ${plan}`}
+          </p>
         </div>
       </Card>
 
-      <Card>
-        <CardHead title={t("heat.mode")} />
-        <Segment<HeatMode>
-          size="lg"
-          ariaLabel={t("heat.mode")}
-          value={mode}
-          onChange={(v) => void cmd.send("set_mode", v, { mode: v })}
-          pending={cmd.pending("mode") ? mode : null}
-          options={HEAT_MODES.map((m) => ({ value: m, label: t(`modes.water.${m}`), icon: HEAT_MODE_ICON[m] }))}
-        />
-        {mode === "schedule" && <ScheduleEditor deviceId={dev.id} />}
-      </Card>
+      {dev.mode === "schedule" && <Card><CardHead title={t("modes.water.schedule")} /><ScheduleEditor deviceId={dev.id} /></Card>}
 
       <Card>
         <CardHead title={t("heat.day")} sub={t("heat.dayHelp")} />
@@ -427,73 +339,23 @@ function HeatPumpDetail({ dev }: { dev: SnapshotDevice }) {
   );
 }
 
-/* ------------------------------------------------------------ Übersicht aller Geräte */
-
-/** Eine Kachel je Wärmegerät: Art, Leistung, Temperatur, Satz, Platz in der
- *  Reihenfolge – ein Tipp springt zu den Details weiter unten. */
-function HeatOverview({ heaters, priority }: { heaters: SnapshotDevice[]; priority: number[] }) {
-  const { t } = useI18n();
-  return (
-    <section className="heat-overview" aria-label={t("heat.all")}>
-      {heaters.map((h) => {
-        const kind = heatKind(h);
-        const temp = devTemp(h);
-        const s = heatSentence(h, t);
-        const pos = priority.indexOf(h.id);
-        return (
-          <a key={h.id} href={`#dev-${h.id}`} className={`card heat-tile tone-${HEAT_TONE[kind]} ${devPower(h) > 50 ? "on" : ""}`}
-             onClick={(e) => { e.preventDefault(); scrollToDevice(h.id); }}>
-            <span className={`quick-icon tone-${HEAT_TONE[kind]}`}><Icon name={HEAT_ICON[kind]} size={22} /></span>
-            <span className="heat-tile-main">
-              <strong>{h.name}</strong>
-              <small>{t(HEAT_LABEL[kind])}{pos >= 0 ? ` · ${t("heat.priority", { n: pos + 1 })}` : ""}</small>
-              <span className={`heat-tile-status tone-${s.tone}`}>{s.text}</span>
-            </span>
-            <span className="heat-tile-values num">
-              <b>{fmtW(devPower(h))}</b>
-              {temp != null && <small>{fmtTemp(temp)}</small>}
-            </span>
-          </a>
-        );
-      })}
-    </section>
-  );
-}
-
-function scrollToDevice(id: number) {
-  document.getElementById(`dev-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-/** Sprungziel aus Energiefluss und Übersicht (#dev-12) nach dem Laden anfahren. */
-export function useDeviceAnchor(ready: boolean) {
-  const { hash } = useLocation();
-  useEffect(() => {
-    const m = /^#dev-(\d+)$/.exec(hash);
-    if (!ready || !m) return;
-    const id = Number(m[1]);
-    const timer = window.setTimeout(() => scrollToDevice(id), 60);
-    return () => window.clearTimeout(timer);
-  }, [hash, ready]);
-}
-
 export function Water() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const snapshot = useLive((s) => s.snapshot);
   const heaters = snapshot?.devices.filter((d) => d.category === "water_heater" && d.enabled) ?? [];
-  useDeviceAnchor(heaters.length > 0);
-  if (!snapshot) return <div className="page"><div className="skeleton" style={{ height: 300 }} /></div>;
-  const priority = snapshot.priority ?? [];
+  const priority = snapshot?.priority ?? [];
   const sorted = [...heaters].sort((a, b) => {
     const pa = priority.indexOf(a.id), pb = priority.indexOf(b.id);
     return (pa < 0 ? 999 : pa) - (pb < 0 ? 999 : pb);
   });
-  const multi = sorted.length > 1;
+  const [chosen, choose] = useSelectedDevice(sorted);
+  if (!snapshot) return <div className="page"><div className="skeleton" style={{ height: 300 }} /></div>;
   const single = sorted.length === 1 ? sorted[0] : null;
   const title = single && !single.self_regulating ? t("heat.title") : t("heat.pageTitle");
   return (
     <div className="page">
-      <PageHead title={title} sub={multi ? t("heat.pageSub") : t("heat.sub")} />
+      <PageHead title={title} />
       {!sorted.length ? (
         <Card>
           <Empty icon={<Icon name="water" size={32} />} title={t("heat.none")}
@@ -503,19 +365,14 @@ export function Water() {
         </Card>
       ) : (
         <>
-          {multi && <HeatOverview heaters={sorted} priority={priority} />}
-          {sorted.map((h) => (
-            <section key={h.id} id={`dev-${h.id}`} className="device-section">
-              {multi && (
-                <h2 className="device-section-head">
-                  <span className={`quick-icon tone-${HEAT_TONE[heatKind(h)]}`}><Icon name={HEAT_ICON[heatKind(h)]} size={20} /></span>
-                  {h.name}
-                  <small>{t(HEAT_LABEL[heatKind(h)])}</small>
-                </h2>
-              )}
-              {h.self_regulating ? <HeatPumpDetail dev={h} /> : <WaterDetail dev={h} />}
-            </section>
-          ))}
+          <DeviceTabs label={t("heat.all")} selected={chosen!.id} onSelect={choose} tabs={sorted.map((d) => {
+            const temp = devTemp(d);
+            return { dev: d, icon: HEAT_ICON[heatKind(d)], tone: HEAT_TONE[heatKind(d)], on: devPower(d) > 50,
+                     value: temp != null ? fmtTemp(temp) : fmtW(devPower(d)) };
+          })} />
+          <section key={chosen!.id} id={`dev-${chosen!.id}`} className="device-section" aria-label={chosen!.name}>
+            {chosen!.self_regulating ? <HeatPumpDetail dev={chosen!} /> : <WaterDetail dev={chosen!} />}
+          </section>
         </>
       )}
     </div>

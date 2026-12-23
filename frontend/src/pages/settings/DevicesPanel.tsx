@@ -75,7 +75,7 @@ export function DevicesPanel() {
           {CATEGORIES.map((c) => {
             const full = atLimit(limits, devices, c);
             return (
-              <Button key={c} size="sm" disabled={full} title={full ? t("device.limitReached", { n: limits[c] ?? 1 }) : undefined}
+              <Button key={c} disabled={full} title={full ? t("device.limitReached", { n: limits[c] ?? 1 }) : undefined}
                       onClick={() => { setAdding(c); setEditing(null); setPreset(null); setFormKey((k) => k + 1); }}>
                 <Icon name={CATEGORY_ICON[c]} size={16} /> + {t(`device.categories.${c}`)}
               </Button>
@@ -137,10 +137,10 @@ export function DevicesPanel() {
                   </div>
                   <div className="device-actions">
                     <Toggle on={d.enabled} onChange={() => void toggleEnabled(d)} label={t("common.enabled")} />
-                    <Button size="sm" onClick={() => { setEditing(d); setAdding(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                    <Button onClick={() => { setEditing(d); setAdding(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                       {t("common.edit")}
                     </Button>
-                    <ActionButton size="sm" variant="danger" onClick={() => remove(d)}>{t("common.delete")}</ActionButton>
+                    <ActionButton variant="danger" onClick={() => remove(d)}>{t("common.delete")}</ActionButton>
                   </div>
                 </li>
               );

@@ -210,7 +210,7 @@ function Devices() {
             </dl>
             {isAdmin && (
               <div className="form-actions start">
-                <ActionButton size="sm" disabled={testing !== null} onClick={() => test(d)}>{t("diag.test")}</ActionButton>
+                <ActionButton disabled={testing !== null} onClick={() => test(d)}>{t("diag.test")}</ActionButton>
               </div>
             )}
           </li>
@@ -416,7 +416,7 @@ function LiveLog() {
         ]} />
         <input className="input" type="search" value={query} placeholder={t("diag.logFilter")}
                aria-label={t("diag.logFilter")} onChange={(e) => setQuery(e.target.value)} />
-        <ActionButton size="sm" onClick={() => setPaused((p) => !p)}>
+        <ActionButton onClick={() => setPaused((p) => !p)}>
           {paused ? t("diag.logResume") : t("diag.logPause")}
         </ActionButton>
       </div>
@@ -479,23 +479,11 @@ export function Diagnose() {
   const tabs = TABS.filter((x) => !x.admin || isAdmin);
   const tab = tabs.find((x) => x.key === params.get("tab"))?.key ?? "findings";
   const setTab = (v: Tab) => setParams(v === "findings" ? {} : { tab: v }, { replace: true });
-  const navRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    navRef.current?.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [tab]);
   return (
     <div className="page">
-      <PageHead title={t("diag.title")} sub={t("diag.sub")} />
-      {isAdmin && <div className="row wrap"><ExportButton /></div>}
-      <nav ref={navRef} className="subnav" aria-label={t("diag.title")}>
-        {tabs.map((x) => (
-          <button key={x.key} type="button" className={`subnav-item ${tab === x.key ? "active" : ""}`}
-                  aria-current={tab === x.key ? "page" : undefined} onClick={() => setTab(x.key)}>
-            <Icon name={x.icon} size={18} />
-            <span>{t(x.label)}</span>
-          </button>
-        ))}
-      </nav>
+      <PageHead title={t("diag.title")}>{isAdmin && <ExportButton />}</PageHead>
+      <Segment ariaLabel={t("diag.title")} value={tab} onChange={setTab}
+               options={tabs.map((x) => ({ value: x.key, label: t(x.label), icon: x.icon }))} />
       {tab === "findings" && <Findings />}
       {tab === "devices" && <Devices />}
       {tab === "regulation" && <Regulation />}

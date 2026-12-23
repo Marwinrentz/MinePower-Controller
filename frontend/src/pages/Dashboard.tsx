@@ -1,251 +1,37 @@
 /** Übersicht – der Zustand der Anlage auf einen Blick.
  *
- *  Reihenfolge nach Wichtigkeit:
- *   1. Was nicht stimmt (Pause, Sicherheitsstopp, Geräte offline, Hinweise).
- *   2. Was gerade passiert – als Satz – und warum (Liste in Alltagssprache).
- *   3. Der Energiefluss.
- *   4. Schnellzugriff: Warmwasser-Boost, Auto, Batterie – die Handgriffe,
- *      für die man die App überhaupt öffnet.
- *   5. Kennzahlen und Verlauf.
- *
- *  Am Handy eigener Aufbau: Schalter Haus/Energiefluss, Aussage, Bühne, darunter
- *  die Geräteliste mit der Bedienung. Breit zwei Spalten
- *  (Fluss links, Schnellzugriff rechts).
+ *  Ein Aufbau für alle Bildschirme: Haus (oder Energiefluss) mit Schalter,
+ *  die Aussage mit Begründung, was nicht stimmt, je Gerät eine Karte mit
+ *  Bedienung, dann Tageswerte und Verlauf. Am Handy untereinander, am Tablet
+ *  hochkant mit zwei Karten nebeneinander, breit mit dem Haus links und den
+ *  Karten rechts. Das regelt allein home.css.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { PowerHistoryChart, type DeviceLine } from "../components/charts";
 import { confirmTouch } from "../components/Confirm";
 import { Icon } from "../components/icons";
 import { HomeDevices } from "../components/HomeDevices";
-import { BatteryControl, CarControl, HeatControl, batterySteerable } from "../components/DeviceControls";
 import { Sky, sceneNight } from "../components/HomeScene";
-import { HomeStage, StageBar, ViewSwitch, useStageScroll, type StageView } from "../components/HomeStage";
-import { PowerFlow } from "../components/PowerFlow";
-import {
-  ActionButton, Banner, Button, Card, CardHead, Disclosure, Empty, Segment, useCountdown, useIsPhone,
-} from "../components/ui";
+import { HomeStage, StageBar, ViewSwitch, useStageGone, type StageView } from "../components/HomeStage";
+import { ActionButton, Banner, Button, Card, CardHead, Empty, Segment } from "../components/ui";
 import { useI18n } from "../i18n";
 import { get, post } from "../lib/api";
-import { boostPlan, boostTooHot, confirmBoost, confirmFast } from "../lib/deviceActions";
-import { carSentence, carState, explain, heatSentence, shortError } from "../lib/explain";
-import { HEAT_ICON, HEAT_TONE, heatKind, seriesTone } from "../lib/heat";
-import { fmtClock, fmtCt, fmtDuration, fmtKwh, fmtPct, fmtTemp, fmtW } from "../lib/format";
-import type { Snapshot, SnapshotDevice, Statistics } from "../lib/types";
-import { useDeviceCommand } from "../lib/useCommand";
+import { explain, shortError } from "../lib/explain";
+import { seriesTone } from "../lib/heat";
+import { fmtCt, fmtKwh, fmtPct } from "../lib/format";
+import type { Statistics } from "../lib/types";
 import { useLive } from "../store/live";
 import { toast } from "../store/toast";
 
 const RANGES = ["6h", "24h", "7d"] as const;
 type Forecast = { today_kwh?: number | null; active?: boolean };
 
-/* ------------------------------------------------------------ Warmwasser */
-
-function QuickWater({ dev, named = false }: { dev: SnapshotDevice; named?: boolean }) {
+/** Tageswerte. Eigene Komponente: rechnet nur bei neuen Zahlen, nicht mit jedem Messwert. */
+const Today = memo(function Today({ price, cheap }: { price: number | null; cheap: boolean }) {
   const { t } = useI18n();
-  const remaining = useCountdown(dev.boost ? dev.boost_state?.remaining_s : null);
-  const temp = typeof dev.data?.temperature_c === "number" ? (dev.data.temperature_c as number) : null;
-  const s = heatSentence(dev, t);
-  const kind = heatKind(dev);
-  const selfReg = dev.self_regulating === true;
-  // Boost: läuft → Restzeit bzw. Ziel, sonst was ein Druck darauf täte
-  const hint = dev.boost
-    ? remaining != null && (dev.boost_end_mode !== "temp" || selfReg)
-      ? t("heat.boostRemaining", { time: fmtDuration(remaining) })
-      : t("heat.boostUntil", { temp: fmtTemp(dev.boost_state?.target_temp_c ?? dev.boost_temp_c) })
-    : boostTooHot(dev) ? t("heat.boostTooHot", { temp: fmtTemp(dev.boost_temp_c) })
-    : `${selfReg ? t("home.release") : t("home.actBoost")}: ${boostPlan(dev, t)}`;
-  return (
-    <Card className="quick quick-water">
-      <div className="quick-head">
-        <span className={`quick-icon tone-${HEAT_TONE[kind]}`}><Icon name={HEAT_ICON[kind]} size={22} filled /></span>
-        <div className="quick-title">
-          <h2>{named || selfReg ? dev.name : t("heat.title")}</h2>
-          <span className="quick-meta num">{temp != null ? `${fmtTemp(temp)} · ` : ""}{fmtW(Number(dev.data?.power ?? 0))}</span>
-        </div>
-        <Link to={`/warmwasser#dev-${dev.id}`} className="btn ghost btn-sm quick-more">{t("home.details")} <Icon name="chevron" size={16} /></Link>
-      </div>
-      <p className={`quick-status tone-${s.tone}`}>{s.text}</p>
-      <HeatControl dev={dev} t={t} size="lg" />
-      <p className="quick-hint num" aria-live="polite">{hint}</p>
-    </Card>
-  );
-}
-
-/* ------------------------------------------------------------ Auto */
-
-function QuickCar({ dev }: { dev: SnapshotDevice }) {
-  const { t } = useI18n();
-  const state = carState(dev);
-  const s = carSentence(dev, t);
-  const power = Number(dev.data?.power ?? 0);
-  const soc = typeof dev.data?.soc === "number" ? (dev.data.soc as number) : null;
-
-  return (
-    <Card className="quick quick-car">
-      <div className="quick-head">
-        <span className="quick-icon tone-car"><Icon name="car" size={22} filled /></span>
-        <div className="quick-title">
-          <h2>{dev.name}</h2>
-          <span className="quick-meta num">
-            {t(`car.state.${state}`)}{state === "charging" ? ` · ${fmtW(power)}` : ""}{soc != null ? ` · ${fmtPct(soc)}` : ""}
-            {dev.override_state?.until ? ` · ${t(dev.override_state.kind === "stop" ? "car.overrideStop" : "car.overrideFast", { until: fmtClock(dev.override_state.until) })}` : ""}
-          </span>
-        </div>
-        <Link to="/auto" className="btn ghost btn-sm quick-more">{t("home.details")} <Icon name="chevron" size={16} /></Link>
-      </div>
-      <p className={`quick-status tone-${s.tone}`}>{s.text}</p>
-      <CarControl dev={dev} t={t} size="lg" />
-    </Card>
-  );
-}
-
-/* ------------------------------------------------------------ Batterie */
-
-function QuickBattery({ snapshot }: { snapshot: Snapshot }) {
-  const { t } = useI18n();
-  const navigate = useNavigate();
-  const bat = snapshot.battery;
-  const manual = snapshot.battery_manual;
-  const remaining = useCountdown(manual?.remaining_s);
-  if (!bat) return null;
-  const p = bat.power;
-  const plan = snapshot.battery_plan;
-  const status = manual
-    ? `${t(`bat.act.${manual.intent ?? (manual.mode === "force_charge" ? "charge" : "discharge")}`)} · ${t("bat.runningLeft", { time: fmtDuration(remaining) })}`
-    : plan && plan.intent !== "auto" ? plan.reason
-    : p > 30 ? t("bat.sCharging", { power: fmtW(p) })
-    : p < -30 ? t("bat.sDischarging", { power: fmtW(-p) }) : t("bat.sIdle");
-
-  return (
-    <Card className="quick quick-battery">
-      <div className="quick-head">
-        <span className="quick-icon tone-battery"><Icon name="battery" size={22} filled /></span>
-        <div className="quick-title">
-          <h2>{t("bat.title")}</h2>
-          <span className="quick-meta num">{fmtPct(bat.soc)}</span>
-        </div>
-        <Link to="/batterie" className="btn ghost btn-sm quick-more">{t("home.details")} <Icon name="chevron" size={16} /></Link>
-      </div>
-      <div className="soc-bar" role="progressbar" aria-label={t("bat.title")}
-           aria-valuenow={Math.round(bat.soc)} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`soc-fill ${p > 30 ? "up" : p < -30 ? "down" : ""}`} style={{ width: `${Math.max(2, Math.min(100, bat.soc))}%` }} />
-      </div>
-      <p className="quick-status">{status}</p>
-      {batterySteerable(snapshot)
-        ? <BatteryControl snapshot={snapshot} t={t} size="lg" />
-        : <Button variant="ghost" onClick={() => navigate("/batterie#manuell")}><Icon name="bolt" size={16} /> {t("bat.manualTitle")}</Button>}
-    </Card>
-  );
-}
-
-/* ------------------------------------------------------------ Daumenleiste */
-
-/** Die drei Handgriffe, für die man die App am Handy öffnet – unten, im
- *  Daumenbereich, über der Tab-Leiste. Jeder Knopf zeigt sofort, was er
- *  bewirkt hat (optimistisch), und was gerade läuft (Restzeit). */
-function ActionBar({ water, car, inline = false }: { water?: SnapshotDevice; car?: SnapshotDevice; inline?: boolean }) {
-  const { t } = useI18n();
-  const wConfirmed = useMemo(() => ({ boost: water?.boost === true }), [water?.boost]);
-  const wCmd = useDeviceCommand(water?.id ?? -1, wConfirmed);
-  const boost = wCmd.shown("boost", wConfirmed.boost);
-  const left = useCountdown(water?.boost ? water.boost_state?.remaining_s : null);
-  const cConfirmed = useMemo(() => ({ override: car?.override ?? null }), [car?.override]);
-  const cCmd = useDeviceCommand(car?.id ?? -1, cConfirmed);
-  const override = cCmd.shown<string | null>("override", cConfirmed.override);
-  const plugged = car ? ["charging", "waiting", "asleep", "complete"].includes(carState(car)) : false;
-  if (!water && !car) return null;
-
-  return (
-    <nav className={`action-bar ${inline ? "inline" : ""}`} aria-label={t("home.quick")}>
-      {water && (
-        <Button className={`action ${boost ? "on" : ""}`} pressed={boost} loading={wCmd.pending("boost")}
-                disabled={!water.online || (!boost && boostTooHot(water))}
-                onClick={async () => {
-                  if (!boost && !(await confirmBoost(water, t))) return;
-                  void wCmd.send(boost ? "boost_off" : "boost", undefined, { boost: !boost });
-                }}>
-          <Icon name="boost" size={20} />
-          <span className="action-text">
-            <span>{boost ? t("home.actBoostOn") : t("home.actBoost")}</span>
-            <small className="num">{boost && left != null ? fmtDuration(left) : fmtTemp(Number(water.data?.temperature_c ?? NaN))}</small>
-          </span>
-        </Button>
-      )}
-      {car && (
-        <Button className={`action ${override === "fast" ? "on" : ""}`} pressed={override === "fast"}
-                loading={cCmd.pending("override")} disabled={!car.online || (!plugged && override !== "fast")}
-                onClick={async () => {
-                  if (override !== "fast" && !(await confirmFast(t))) return;
-                  void cCmd.send(override === "fast" ? "auto" : "fast", undefined,
-                                 { override: override === "fast" ? null : "fast" });
-                }}>
-          <Icon name="bolt" size={20} />
-          <span className="action-text">
-            <span>{override === "fast" ? t("home.actFastOn") : t("home.actFast")}</span>
-            <small>{t(`car.state.${carState(car)}`)}</small>
-          </span>
-        </Button>
-      )}
-      {car && (
-        <Button className={`action ${override === "stop" ? "on" : ""}`} pressed={override === "stop"}
-                loading={cCmd.pending("override")} disabled={!car.online}
-                onClick={() => cCmd.send(override === "stop" ? "auto" : "stop", undefined,
-                                         { override: override === "stop" ? null : "stop" })}>
-          <Icon name={override === "stop" ? "play" : "power"} size={20} />
-          <span className="action-text">
-            <span>{override === "stop" ? t("home.actResume") : t("home.actStop")}</span>
-            <small>{car.override_state?.until && override === "stop"
-              ? t("home.actUntil", { time: fmtClock(car.override_state.until) }) : t("home.actStopHint")}</small>
-          </span>
-        </Button>
-      )}
-    </nav>
-  );
-}
-
-/* ------------------------------------------------------------ Seite */
-
-/** Schnellaktionen: Warmwasser-Boost, Auto, Batterie. Breit neben dem Fluss,
- *  am Handy im Blatt „Mehr“ (seit 3.7.1). */
-export function QuickActions() {
-  const snapshot = useLive((s) => s.snapshot);
-  if (!snapshot) return null;
-  const devices = snapshot.devices.filter((d) => d.enabled);
-  const heaters = devices.filter((d) => d.category === "water_heater");
-  return (
-    <>
-      {/* Mehrere Geräte je Klasse: jedes bekommt seine Karte */}
-      {heaters.map((d) => <QuickWater key={d.id} dev={d} named={heaters.length > 1} />)}
-      {devices.filter((d) => d.category === "wallbox").map((d) => <QuickCar key={d.id} dev={d} />)}
-      <QuickBattery snapshot={snapshot} />
-    </>
-  );
-}
-
-/** Daumenleiste (Boost, Sofort laden, Auto aus) – seit 3.7.1 im Blatt „Mehr“
- *  statt schwebend über der Übersicht. */
-export function QuickBar() {
-  const snapshot = useLive((s) => s.snapshot);
-  if (!snapshot) return null;
-  const devices = snapshot.devices.filter((d) => d.enabled);
-  return <ActionBar inline water={devices.find((d) => d.category === "water_heater")}
-                    car={devices.find((d) => d.category === "wallbox")} />;
-}
-
-export function Dashboard() {
-  const { t } = useI18n();
-  const navigate = useNavigate();
-  const isPhone = useIsPhone();
-  const phoneRoot = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<StageView>("house");
-  const snapshot = useLive((s) => s.snapshot);
-  const [range, setRange] = useState<(typeof RANGES)[number]>("24h");
   const [stats, setStats] = useState<Statistics | null>(null);
   const [forecast, setForecast] = useState<Forecast | null>(null);
-  const [dismissed, setDismissed] = useState<string[]>([]);
-  const hide = (key: string) => setDismissed((d) => [...d, key]);
-
   useEffect(() => {
     let alive = true;
     const load = () => {
@@ -256,14 +42,60 @@ export function Dashboard() {
     const timer = window.setInterval(load, 60000);
     return () => { alive = false; window.clearInterval(timer); };
   }, []);
+  const rows: [string, string, string?][] = [
+    [t("home.produced"), stats ? fmtKwh(stats.pv_kwh) : "–", "t-pv"],
+    [t("home.consumed"), stats ? fmtKwh(stats.consumption_kwh) : "–"],
+    [t("stats.autarky"), stats ? fmtPct(stats.autarky_pct) : "–"],
+    [t("home.wasted"), stats ? fmtKwh(stats.wasted_kwh) : "–", stats && stats.wasted_kwh > 1 ? "t-waste" : ""],
+  ];
+  if (forecast?.today_kwh != null) rows.push([t("home.forecast"), fmtKwh(forecast.today_kwh)]);
+  if (price != null) rows.push([t("home.price"), fmtCt(price), cheap ? "t-pv" : ""]);
+  return (
+    <Card className="hm-today">
+      <CardHead title={t("home.last24")} />
+      <dl>
+        {rows.map(([label, value, tone]) => <div key={label}><dt>{label}</dt><dd className={`num ${tone ?? ""}`}>{value}</dd></div>)}
+      </dl>
+    </Card>
+  );
+});
 
-  useStageScroll(phoneRoot, isPhone && snapshot != null, `${view}${snapshot != null && sceneNight(snapshot)}`);
+const History = memo(function History({ lines }: { lines: DeviceLine[] }) {
+  const { t } = useI18n();
+  const [range, setRange] = useState<(typeof RANGES)[number]>("24h");
+  return (
+    <Card className="hm-history">
+      <CardHead title={t("home.history")}>
+        <Segment options={RANGES.map((r) => ({ value: r, label: r }))} value={range} onChange={setRange} />
+      </CardHead>
+      <PowerHistoryChart range={range} devices={lines} />
+    </Card>
+  );
+});
+
+export function Dashboard() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const root = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<StageView>("house");
+  const snapshot = useLive((s) => s.snapshot);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const hide = (key: string) => setDismissed((d) => [...d, key]);
+
+  useStageGone(root, snapshot != null && snapshot.devices.some((d) => d.enabled), `${view}${snapshot != null && sceneNight(snapshot)}`);
+
+  // Jedes Auto und jedes Wärmegerät als eigene Linie im Verlauf. Nur neu
+  // bauen, wenn sich die Geräteliste ändert.
+  const lineKey = JSON.stringify((snapshot?.devices ?? [])
+    .filter((d) => d.enabled && (d.category === "wallbox" || d.category === "water_heater"))
+    .map((d) => ({ id: d.id, name: d.name, field: d.category === "wallbox" ? "wallbox_power" : "water_power", tone: seriesTone(d) })));
+  const lines = useMemo(() => JSON.parse(lineKey) as DeviceLine[], [lineKey]);
 
   if (!snapshot) {
     return (
       <div className="page">
-        <div className="skeleton" style={{ height: 180 }} />
         <div className="skeleton" style={{ height: 340 }} />
+        <div className="skeleton" style={{ height: 180 }} />
       </div>
     );
   }
@@ -271,17 +103,8 @@ export function Dashboard() {
   const ex = explain(snapshot, t);
   const devices = snapshot.devices.filter((d) => d.enabled);
   const offline = devices.filter((d) => !d.online);
-  // Jedes Auto und jedes Wärmegerät als eigene Linie im Verlauf
-  const lines: DeviceLine[] = devices
-    .filter((d) => d.category === "wallbox" || d.category === "water_heater")
-    .map((d) => ({ id: d.id, name: d.name, field: d.category === "wallbox" ? "wallbox_power" : "water_power",
-                   tone: seriesTone(d) }));
   const failing = devices.filter((d) => d.online && d.command_error);
   const warnings = snapshot.warnings ?? [];
-  const car = devices.find((d) => d.category === "wallbox");
-  const water = devices.find((d) => d.category === "water_heater");
-  const heaters = devices.filter((d) => d.category === "water_heater");
-  const grid = snapshot.grid_power ?? 0;
   const offlineKey = `off:${offline.map((d) => d.id).join(",")}`;
   const failingKey = `cmd:${failing.map((d) => `${d.id}=${d.command_error}`).join("|")}`;
   const warnKey = `warn:${warnings.join("|")}`;
@@ -314,7 +137,7 @@ export function Dashboard() {
     <>
       {snapshot.paused && (
         <Banner tone="warn" title={t("home.pausedTitle")}
-                action={<ActionButton size="sm" variant="primary" onClick={togglePause}><Icon name="play" size={14} /> {t("home.resume")}</ActionButton>}>
+                action={<ActionButton variant="primary" onClick={togglePause}><Icon name="play" size={14} /> {t("home.resume")}</ActionButton>}>
           {t("explain.paused")}
         </Banner>
       )}
@@ -339,19 +162,19 @@ export function Dashboard() {
     </>
   );
 
-  if (isPhone) {
-    // Der Nachthimmel gehört zum Haus; der Energiefluss steht auf ruhigem Grund
-    const nightSky = view === "house" && sceneNight(snapshot);
-    return (
-      <div ref={phoneRoot} className={`page home hm ${nightSky ? "hm-night" : ""}`}>
-        <Sky night={nightSky} />
-        <StageBar snapshot={snapshot} />
+  // Der Nachthimmel gehört zum Haus; der Energiefluss steht auf ruhigem Grund
+  const nightSky = view === "house" && sceneNight(snapshot);
+  const pause = snapshot.paused ? t("home.resume") : t("home.pause");
+  return (
+    <div ref={root} className={`page home hm ${nightSky ? "hm-night" : ""}`}>
+      <Sky night={nightSky} />
+      <StageBar snapshot={snapshot} />
+      <div className="hm-left">
         <HomeStage snapshot={snapshot} view={view} onView={setView} />
-        <div className="hm-sheet">
-        <div className="hm-veil" aria-hidden="true" />
-        <div className="hm-top">
         <ViewSwitch view={view} onChange={setView} />
-        <header className={`hm-head tone-${ex.tone}`}>
+      </div>
+      <div className="hm-right">
+        <header className={`card hm-head tone-${ex.tone}`}>
           <div>
             <h1 id="hero-title" className="hero-title">{ex.headline}</h1>
             <details className="why-fold">
@@ -366,128 +189,15 @@ export function Dashboard() {
               </ul>
             </details>
           </div>
-          <Button className="hm-pause" variant={snapshot.paused ? "primary" : ""} onClick={() => void togglePause()}
-                  ariaLabel={snapshot.paused ? t("home.resume") : t("home.pause")}>
+          <Button className="hm-pause" icon variant={snapshot.paused ? "primary" : ""} onClick={() => void togglePause()} title={pause}>
             <Icon name={snapshot.paused ? "play" : "pause"} size={18} />
           </Button>
         </header>
         {banners}
-        </div>
         <HomeDevices snapshot={snapshot} />
-
-        <section className="hm-today" aria-labelledby="hm-today-title">
-          <h2 id="hm-today-title">{t("home.last24")}</h2>
-          <dl>
-            <div><dt>{t("home.produced")}</dt><dd className="num t-pv">{stats ? fmtKwh(stats.pv_kwh) : "–"}</dd></div>
-            <div><dt>{t("home.consumed")}</dt><dd className="num">{stats ? fmtKwh(stats.consumption_kwh) : "–"}</dd></div>
-            <div><dt>{t("stats.autarky")}</dt><dd className="num">{stats ? fmtPct(stats.autarky_pct) : "–"}</dd></div>
-            <div><dt>{t("home.wasted")}</dt><dd className={`num ${stats && stats.wasted_kwh > 1 ? "t-waste" : ""}`}>{stats ? fmtKwh(stats.wasted_kwh) : "–"}</dd></div>
-            {forecast?.today_kwh != null && <div><dt>{t("home.forecast")}</dt><dd className="num">{fmtKwh(forecast.today_kwh)}</dd></div>}
-            {snapshot.price_ct != null && (
-              <div><dt>{t("home.price")}</dt><dd className={`num ${snapshot.price_cheap ? "t-pv" : ""}`}>{fmtCt(snapshot.price_ct)}</dd></div>
-            )}
-          </dl>
-        </section>
-        <Disclosure title={t("home.history")}>
-          <Segment options={RANGES.map((r) => ({ value: r, label: r }))} value={range} onChange={setRange} />
-          <PowerHistoryChart range={range} devices={lines} />
-        </Disclosure>
-        </div>
       </div>
-    );
-  }
-
-  return (
-    <div className="page home">
-      {banners}
-
-      {/* 2 – Was passiert, und warum */}
-      <section className={`hero tone-${ex.tone}`} aria-labelledby="hero-title">
-        <div className="hero-top">
-          <h1 id="hero-title" className="hero-title">{ex.headline}</h1>
-          <div className="hero-actions">
-            <ActionButton size="sm" variant={snapshot.paused ? "primary" : "ghost"} onClick={togglePause}
-                          title={snapshot.paused ? t("home.resume") : t("home.pause")}>
-              <Icon name={snapshot.paused ? "play" : "pause"} size={14} />
-              <span className="btn-label-text">{snapshot.paused ? t("home.resume") : t("home.pause")}</span>
-            </ActionButton>
-            <Button size="sm" variant="ghost" onClick={() => navigate("/wall")}>
-              <Icon name="fullscreen" size={14} /> {t("home.wall")}
-            </Button>
-          </div>
-        </div>
-        <div className="hero-chips">
-          {snapshot.battery && (
-            <span className="chip tone-battery"><Icon name="battery" size={16} /> <span className="num">{fmtPct(snapshot.battery.soc)}</span></span>
-          )}
-          {snapshot.price_ct != null && (
-            <span className={`chip ${snapshot.price_cheap ? "tone-pv" : ""}`}>
-              <Icon name="price" size={16} /> <span className="num">{fmtCt(snapshot.price_ct)}</span>
-              <span className="chip-note">{snapshot.price_cheap ? t("home.priceCheap") : t("home.priceHigh")}</span>
-            </span>
-          )}
-          <span className={`chip ${grid > 50 ? "tone-import" : grid < -50 ? "tone-export" : ""}`}>
-            <Icon name="grid" size={16} />
-            <span className="num">{fmtW(Math.abs(grid))}</span>
-            <span className="chip-note">{grid > 50 ? t("home.import") : grid < -50 ? t("home.export") : t("home.balanced")}</span>
-          </span>
-        </div>
-          <h2 className="why-title">{t("home.why")}</h2>
-          <ul className="why-list">
-            {ex.reasons.map((r) => (
-              <li key={r.key} className={`why tone-${r.tone ?? "idle"}`}>
-                <Icon name={r.icon} size={18} />
-                <span>{r.text}</span>
-              </li>
-            ))}
-          </ul>
-      </section>
-
-      {/* 3+4 – Fluss und Schnellzugriff */}
-      <div className="home-grid">
-        <Card className="flow-card">
-          <CardHead title={t("home.flow")} />
-          <PowerFlow snapshot={snapshot} />
-        </Card>
-        <div className="home-side"><QuickActions /></div>
-      </div>
-
-      {/* 5 – Kennzahlen */}
-      <section className="figures" aria-label={t("home.figures")}>
-        <div className="figure">
-          <span className="figure-label">{t("home.surplus")}</span>
-          <span className={`figure-value num ${snapshot.surplus > 100 ? "t-pv" : ""}`}>{fmtW(Math.max(0, snapshot.surplus))}</span>
-          <span className="figure-hint">{t("home.surplusHelp")}</span>
-        </div>
-        <div className="figure">
-          <span className="figure-label">{t("home.wasted")}</span>
-          <span className={`figure-value num ${snapshot.waste_w > 100 ? "t-waste" : ""}`}>{fmtW(snapshot.waste_w)}</span>
-          <span className="figure-hint">{stats ? t("home.wastedHint", { kwh: fmtKwh(stats.wasted_kwh) }) : " "}</span>
-        </div>
-        {forecast?.today_kwh != null && (
-          <div className="figure">
-            <span className="figure-label">{t("home.forecast")}</span>
-            <span className="figure-value num t-pv">{fmtKwh(forecast.today_kwh)}</span>
-          </div>
-        )}
-        {snapshot.price_ct != null && (
-          <div className="figure">
-            <span className="figure-label">{t("home.price")}</span>
-            <span className={`figure-value num ${snapshot.price_cheap ? "t-pv" : ""}`}>{fmtCt(snapshot.price_ct)}</span>
-            {snapshot.price_limit_ct != null && (
-              <span className="figure-hint">{t("tariff.limit", { limit: fmtCt(snapshot.price_limit_ct) })}</span>
-            )}
-          </div>
-        )}
-      </section>
-
-      {/* Verlauf */}
-      <Card>
-        <CardHead title={t("home.history")}>
-          <Segment options={RANGES.map((r) => ({ value: r, label: r }))} value={range} onChange={setRange} />
-        </CardHead>
-        <PowerHistoryChart range={range} devices={lines} />
-      </Card>
+      <Today price={snapshot.price_ct ?? null} cheap={!!snapshot.price_cheap} />
+      <History lines={lines} />
     </div>
   );
 }

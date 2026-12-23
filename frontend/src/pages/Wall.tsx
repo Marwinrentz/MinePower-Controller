@@ -14,7 +14,6 @@ import { useNavigate } from "react-router-dom";
 import { BalanceMeter } from "../components/BalanceMeter";
 import { HomeScene, Sky, sceneNight } from "../components/HomeScene";
 import { Icon, type IconName } from "../components/icons";
-import { AnimatedValue } from "../components/ui";
 import { useI18n } from "../i18n";
 import { get } from "../lib/api";
 import { carSentence, explain, heatSentence, wasteCauses, withoutName } from "../lib/explain";
@@ -206,7 +205,7 @@ export function Wall() {
             <li key={r.key} className={`wall-row tone-${r.tone} ${r.watts > 20 ? "on" : ""}`}>
               <Icon name={r.icon} size={28} filled />
               <div className="wall-row-text"><strong>{r.name}</strong><span>{r.text}</span></div>
-              <div className="wall-row-side"><AnimatedValue value={r.watts} format={fmtW} /><span className="num">{r.meta}</span></div>
+              <div className="wall-row-side"><span className="num">{fmtW(r.watts)}</span><span className="num">{r.meta}</span></div>
               {r.level != null && <span className="hd-bar"><span className="hd-fill" style={{ width: `${Math.max(0, Math.min(100, r.level))}%` }} /></span>}
             </li>
           ))}

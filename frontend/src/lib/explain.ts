@@ -369,3 +369,15 @@ export function withoutName(text: string, ...names: string[]): string {
   }
   return text;
 }
+
+/** Kurzfassungen für Karten und Geräteseiten: Leistung und Temperatur stehen dort schon
+ *  als Zahl, der Satz nennt nur noch die Ursache. */
+const SHORT: Record<string, string> = {
+  "explain.carSolar": "home.sCarSolar", "explain.carGrid": "home.sCarGrid", "explain.carFast": "home.sCarFast",
+  "explain.carWaiting": "home.sWaiting", "explain.waterSolar": "home.sHeatSolar", "explain.waterGrid": "home.sHeatGrid",
+  "explain.waterOwnProgram": "home.sHeatOwn", "explain.waterBuffer": "home.sHeatBuffer", "explain.waterHot": "home.sHot",
+  "explain.waterBoostTime": "home.sBoostTime", "explain.waterBoostTemp": "home.sBoostTemp",
+  "explain.hpSolar": "home.sRunSolar", "explain.hpGrid": "home.sRunGrid", "explain.hpOwn": "home.sRunOwn",
+  "explain.hpBoost": "home.sReleased", "explain.hpReleased": "home.sReleasedAuto", "explain.hpOff": "home.sControlOff",
+};
+export const shortSentence = (t: T): T => (k, v) => t(SHORT[k] ?? k, v);

@@ -4,12 +4,10 @@
  *  anderen Seiten ('Batterie-Einstellungen") direkt dorthin führen.
  *  Ungespeicherte Änderungen zeigt die Leiste am unteren Rand.
  *
- *  Handy (seit 3.7): Ohne ?tab zeigt die Seite eine gruppierte Liste aller
- *  Bereiche mit Symbol und kurzer Beschreibung – wie die Einstellungen am
- *  Telefon. Ein Tipp öffnet den Bereich, oben führt „Einstellungen" zurück.
- *  Desktop: Leiste mit allen Bereichen über dem Inhalt (wie bisher).
+ *  Handy: Ohne ?tab eine gruppierte Liste aller Bereiche, ein Tipp öffnet den
+ *  Bereich. Tablet und Desktop: dieselbe Liste bleibt links stehen.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Icon, type IconName } from "../components/icons";
 import { SaveBar } from "../components/SaveBar";
@@ -20,13 +18,14 @@ import { useSettings } from "../store/settings";
 import { BatterySettings } from "./settings/BatterySettings";
 import { DevicesPanel } from "./settings/DevicesPanel";
 import {
-  AccountSettings, AppearanceSettings, BackupSettings, InfoSettings, NotificationSettings, PrioritySettings,
+  AccountSettings, AppearanceSettings, BackupSettings, InfoSettings, PrioritySettings,
   StatisticsSettings, UsersSettings,
 } from "./settings/OtherSettings";
 import { McpSettings } from "./settings/McpSettings";
+import { PushSettings } from "./settings/PushSettings";
 import { RegulationSettings } from "./settings/RegulationSettings";
 
-type Tab = "regulation" | "battery" | "priority" | "devices" | "notifications" | "statistics" | "users" | "account"
+type Tab = "regulation" | "battery" | "priority" | "devices" | "statistics" | "users" | "account"
   | "appearance" | "backup" | "mcp" | "info";
 
 type TabDef = { key: Tab; icon: IconName; admin?: boolean; group: "energy" | "app" | "access" };
@@ -36,9 +35,8 @@ const TABS: TabDef[] = [
   { key: "battery", icon: "battery", group: "energy" },
   { key: "priority", icon: "events", group: "energy" },
   { key: "devices", icon: "devices", group: "energy" },
-  { key: "notifications", icon: "info", group: "app" },
-  { key: "statistics", icon: "statistics", group: "app" },
   { key: "appearance", icon: "display", group: "app" },
+  { key: "statistics", icon: "statistics", group: "app" },
   { key: "mcp", icon: "ai", group: "app" },
   { key: "account", icon: "lock", group: "access" },
   { key: "users", icon: "lock", admin: true, group: "access" },
@@ -75,84 +73,84 @@ export function Settings() {
   // Handy ohne gewählten Bereich: Übersichtsliste
   const showList = narrow && !requested;
   const tab = (requested ?? "regulation") as Tab;
-  // Gewählten Bereich in der wischbaren Leiste sichtbar halten
-  const navRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    navRef.current?.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [tab]);
   useEffect(() => { if (narrow) window.scrollTo({ top: 0 }); }, [narrow, requested]);
+
+  const list = (hints: boolean) => GROUPS.map((g) => {
+    const items = tabs.filter((x) => x.group === g);
+    if (!items.length) return null;
+    return (
+      <section key={g} className="set-group" aria-label={t(`set.group.${g}`)}>
+        <h2 className="set-group-title">{t(`set.group.${g}`)}</h2>
+        <ul className="set-list">
+          {items.map((x) => {
+            const active = !hints && x.key === tab;
+            return (
+              <li key={x.key}>
+                <button type="button" className={`set-list-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined}
+                        onClick={() => setParams({ tab: x.key }, { replace: !hints })}>
+                  <span className="set-list-icon"><Icon name={x.icon} size={20} /></span>
+                  <span className="set-list-text">
+                    <span className="set-list-title">{t(`set.sec.${x.key}`)}</span>
+                    {hints && <span className="set-list-hint">{t(`set.secHint.${x.key}`)}</span>}
+                  </span>
+                  {hints && <Icon name="chevron" size={16} />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  });
 
   if (showList) {
     return (
       <div className="page settings">
-        <PageHead title={t("set.title")} sub={t("set.sub")} />
-        {GROUPS.map((g) => {
-          const items = tabs.filter((x) => x.group === g);
-          if (!items.length) return null;
-          return (
-            <section key={g} className="set-group" aria-label={t(`set.group.${g}`)}>
-              <h2 className="set-group-title">{t(`set.group.${g}`)}</h2>
-              <ul className="set-list">
-                {items.map((x) => (
-                  <li key={x.key}>
-                    <button type="button" className="set-list-item" onClick={() => setParams({ tab: x.key })}>
-                      <span className={`set-list-icon g-${g}`}><Icon name={x.icon} size={18} /></span>
-                      <span className="set-list-text">
-                        <span className="set-list-title">{t(`set.sec.${x.key}`)}</span>
-                        <span className="set-list-hint">{t(`set.secHint.${x.key}`)}</span>
-                      </span>
-                      <Icon name="chevron" size={16} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+        <PageHead title={t("set.title")} />
+        {list(true)}
         <SaveBar />
       </div>
     );
   }
 
-  return (
-    <div className="page settings">
-      {narrow ? (
-        <div className="set-back-head">
-          <button type="button" className="set-back" onClick={() => setParams({})}>
-            <Icon name="chevron" size={16} /> {t("set.title")}
-          </button>
-          <h1 className="set-section-title">{t(`set.sec.${tab}`)}</h1>
-        </div>
-      ) : (
-        <>
-          <PageHead title={t("set.title")} sub={t("set.sub")} />
-          <nav ref={navRef} className="subnav" aria-label={t("set.title")}>
-            {tabs.map((x) => (
-              <button key={x.key} type="button" className={`subnav-item ${tab === x.key ? "active" : ""}`}
-                      aria-current={tab === x.key ? "page" : undefined}
-                      onClick={() => setParams({ tab: x.key }, { replace: true })}>
-                <Icon name={x.icon} size={18} />
-                <span>{t(`set.sec.${x.key}`)}</span>
-              </button>
-            ))}
-          </nav>
-        </>
-      )}
-      {!loaded && tab !== "devices" ? <div className="skeleton" style={{ height: 300 }} /> : (
+  const body = (
+    !loaded && tab !== "devices" ? <div className="skeleton" style={{ height: 300 }} /> : (
         <div className="settings-body">
           {tab === "regulation" && <RegulationSettings />}
           {tab === "battery" && <BatterySettings />}
           {tab === "priority" && <PrioritySettings />}
           {tab === "devices" && <DevicesPanel />}
-          {tab === "notifications" && <NotificationSettings />}
           {tab === "statistics" && <StatisticsSettings />}
           {tab === "users" && <UsersSettings />}
           {tab === "account" && <AccountSettings />}
-          {tab === "appearance" && <AppearanceSettings />}
+          {tab === "appearance" && <><PushSettings /><AppearanceSettings /></>}
           {tab === "backup" && <BackupSettings />}
           {tab === "mcp" && <McpSettings />}
           {tab === "info" && <InfoSettings />}
         </div>
+    )
+  );
+
+  return (
+    <div className="page settings">
+      {narrow ? (
+        <>
+          <div className="set-back-head">
+            <button type="button" className="set-back" onClick={() => setParams({})}>
+              <Icon name="chevron" size={16} /> {t("set.title")}
+            </button>
+            <h1 className="page-title">{t(`set.sec.${tab}`)}</h1>
+          </div>
+          {body}
+        </>
+      ) : (
+        <>
+          <PageHead title={t("set.title")} />
+          <div className="set-cols">
+            <nav className="set-nav" aria-label={t("set.title")}>{list(false)}</nav>
+            <div className="set-body">{body}</div>
+          </div>
+        </>
       )}
       <SaveBar />
     </div>

@@ -1,4 +1,5 @@
-"""Benachrichtigungen: ntfy, Telegram, E-Mail (SMTP), Webhook.
+"""Benachrichtigungen: Push auf Handy und Browser (services/push.py), dazu
+ntfy, Telegram, E-Mail (SMTP) und Webhook, soweit eingerichtet.
 
 `send()` kehrt sofort zurück und verschickt im Hintergrund: Der Regelkreis
 ruft es mitten im Takt auf, und ein hängender Dienst (Zeitlimit 10–15 s)
@@ -16,6 +17,7 @@ from email.mime.text import MIMEText
 import aiohttp
 from sqlalchemy import select
 
+from . import push
 from ..core.logsafe import redact
 from ..core.secrets import reveal_settings
 from ..db import async_session
@@ -33,6 +35,16 @@ class NotificationError(RuntimeError):
     """Ein Kanal hat die Nachricht nicht angenommen."""
 
 
+def push_text(message: str, topic: str) -> tuple[str, str]:
+    """Meldung für den Sperrbildschirm: ohne Symbol am Anfang, der Teil vor dem
+    Doppelpunkt als Titel."""
+    text = message.lstrip("✅⚠️🔋 \ufe0f").strip()
+    head, sep, body = text.partition(": ")
+    if sep and len(head) <= 60:
+        return head, body
+    return ("Ladung beendet" if topic == "car" else "MinePower"), text
+
+
 class Notifier:
     def __init__(self) -> None:
         self._cfg: dict = {}
@@ -45,16 +57,21 @@ class Notifier:
         self._cfg = reveal_settings("notifications", (row.value if row else {}) or {})
         self._loaded = True
 
-    async def send(self, message: str, title: str = "MinePower") -> None:
+    async def send(self, message: str, title: str = "MinePower", topic: str = "fault") -> None:
         """Nachricht im Hintergrund verschicken – blockiert den Aufrufer nicht."""
         if len(self._tasks) >= _MAX_PENDING:
             log.warning("Benachrichtigung verworfen (zu viele ausstehend): %s", message)
             return
-        task = asyncio.create_task(self._deliver_logged(message, title), name="notify")
+        task = asyncio.create_task(self._deliver_logged(message, title, topic), name="notify")
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    async def _deliver_logged(self, message: str, title: str) -> None:
+    async def _deliver_logged(self, message: str, title: str, topic: str = "fault") -> None:
+        try:
+            head, body = push_text(message, topic)
+            await push.broadcast(push.Message(topic, head, body, "/auto" if topic == "car" else "/diagnose"))
+        except Exception as exc:  # noqa: BLE001 – die übrigen Kanäle trotzdem bedienen
+            log.warning("Push fehlgeschlagen: %s", redact(str(exc)))
         try:
             for channel, error in (await self.deliver(message, title)).items():
                 if error:

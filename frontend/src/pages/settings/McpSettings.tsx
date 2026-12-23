@@ -28,7 +28,7 @@ function CopyBlock({ text, label }: { text: string; label: string }) {
   return (
     <div className="copy-block">
       <pre aria-label={label}><code>{text}</code></pre>
-      <button type="button" className="btn ghost btn-sm copy-btn" onClick={() => void copy()}>
+      <button type="button" className="btn ghost copy-btn" onClick={() => void copy()}>
         <Icon name="check" size={14} /> {t("mcp.copy")}
       </button>
     </div>
@@ -122,7 +122,7 @@ export function McpSettings() {
                 <span className="dim token-used">
                   {k.last_used_at ? t("mcp.used", { ago: fmtAgo(k.last_used_at) }) : t("mcp.unused")}
                 </span>
-                <ActionButton variant="ghost" size="sm" onClick={() => revoke(k.id)} title={t("mcp.revoke")}>
+                <ActionButton variant="ghost" onClick={() => revoke(k.id)} title={t("mcp.revoke")}>
                   <Icon name="close" size={16} /> {t("mcp.revoke")}
                 </ActionButton>
               </li>

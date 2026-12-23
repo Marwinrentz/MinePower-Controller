@@ -166,7 +166,7 @@ def test_boost_in_thumb_bar_needs_confirmation(phone):
 def test_boost_on_water_page_needs_confirmation(phone):
     ph = phone()
     page = ph.open("/warmwasser")
-    ph.tap(page.locator(".boost-xl .btn").first)
+    ph.tap(page.locator(".heat-boost").first)
     assert page.locator(".confirm-title").is_visible()
     assert device_actions(ph, "boost") == []
     ph.tap(page.locator("[data-confirm=yes]"))

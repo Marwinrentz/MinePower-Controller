@@ -92,7 +92,7 @@ export function Tariff() {
 
   return (
     <div className="page">
-      <PageHead title={t("tariff.title")} sub={t("tariff.sub")} />
+      <PageHead title={t("tariff.title")} />
 
       <Card className="heat-hero price-scene">
         <div className="heat-art" aria-hidden="true"><GridScene cheap={now != null ? cheapNow : null} /></div>
@@ -214,7 +214,7 @@ export function Tariff() {
                 {!gridCharge ? t("tariff.batteryOff") : t("tariff.batteryOn", { soc: gridSoc })}
               </span>
             </div>
-            <Link to="/einstellungen?tab=battery" className="btn ghost btn-sm">{t("tariff.toBatterySettings")}</Link>
+            <Link to="/einstellungen?tab=battery" className="btn ghost">{t("tariff.toBatterySettings")}</Link>
           </li>
           {users.map((d) => {
             const s = d.settings ?? {};

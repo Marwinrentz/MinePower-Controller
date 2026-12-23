@@ -4,6 +4,27 @@ type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]>
 
 /** Englisch: was fehlt, zeigt die Oberfläche auf Deutsch (siehe i18n/index). */
 export const en: DeepPartial<Dict> = {
+  push: {
+    title: "Push notifications",
+    device: "On this device",
+    quiet: "Quiet at night",
+    quietHelp: "10 pm to 7 am, faults still come through",
+    test: "Send test",
+    topic: { price: "Power gets cheap", car: "Charging finished", battery: "Battery full", surplus: "Solar power to spare", fault: "Faults" },
+    help: {
+      price: "Price drops below your limit",
+      car: "With energy and solar share",
+      battery: "Once, when it is full",
+      surplus: "From 1 kW for 10 minutes",
+      fault: "Device offline, command not accepted",
+    },
+    blocked: {
+      http: "Push needs HTTPS. Open MinePower through its https address",
+      install: "Add MinePower to the home screen and open it there, then push works",
+      unsupported: "This browser cannot receive push notifications",
+      denied: "Notifications are blocked for MinePower. Allow them in the device settings",
+    },
+  },
   bat: {
     etaFull: "Full in",
     etaReserve: "Reserve in",
@@ -135,8 +156,8 @@ export const en: DeepPartial<Dict> = {
       battery: "Battery",
       inverter: "Inverter",
       meter: "Grid meter",
-      wallbox: "Wallbox / vehicle",
-      water_heater: "Heat (hot water, heat pump, AC)",
+      wallbox: "Wallbox",
+      water_heater: "Heat",
     },
     driver: "Driver",
     setup: {
@@ -444,6 +465,7 @@ export const en: DeepPartial<Dict> = {
   },
   set: {
     appearance: {
+      title: "Appearance",
       wallHelp: "",
     },
     battery: {
@@ -465,16 +487,6 @@ export const en: DeepPartial<Dict> = {
       ui: "Version (interface)",
       version: "Version (server)",
     },
-    notifications: {
-      help: "",
-      webhook: "Webhook address",
-      webhookHelp: "POST with JSON: title, message, source",
-      test: "Send test message",
-      testHelp: "Sends to the saved channels",
-      testOk: "{channel}: sent",
-      testFail: "{channel}: {error}",
-      testNone: "No channel configured",
-    },
     regulation: {
       fastHoursHelp: "",
       forecastHelp: "",
@@ -487,12 +499,11 @@ export const en: DeepPartial<Dict> = {
     save: "Save",
     sec: {
       mcp: "AI assistant",
-      appearance: "Appearance",
+      appearance: "Appearance & push",
       backup: "Backup",
       battery: "Battery",
       devices: "Devices",
       info: "Info",
-      notifications: "Notifications",
       priority: "Priority",
       regulation: "Regulation",
       users: "Users",
@@ -505,9 +516,8 @@ export const en: DeepPartial<Dict> = {
       battery: "Reserve, grid charging, priority",
       priority: "Who gets surplus first",
       devices: "Add and set up devices",
-      notifications: "Push notifications",
       statistics: "Electricity price, savings, CO₂",
-      appearance: "Light/dark, language",
+      appearance: "Notifications, light/dark, language",
       mcp: "Access for AI assistants",
       account: "Password, sign-in",
       users: "Other people and roles",
