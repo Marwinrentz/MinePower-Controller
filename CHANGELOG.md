@@ -4,7 +4,7 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
-## 3.7.10 (unveröffentlicht)
+## 3.7.10 (2026-12-23)
 
 ### Geändert
 - Übersicht und Wand-Ansicht haben ihren Himmel wieder, nachts mit Mond und Sternen in beiden Designs. Beim Scrollen bleibt er stehen und verschwindet mit dem Haus hinter den Karten
