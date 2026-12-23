@@ -1283,7 +1283,8 @@ a.pflow-node:focus-visible { outline: 2px solid var(--c-grid-export); outline-of
 }
 .dev-tab svg { color: var(--text-dim); margin-bottom: var(--s1); }
 .dev-tab.on svg { color: var(--tc); }
-.dev-tab strong { font-size: var(--text-md); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-tab strong { font-size: var(--text-md); font-weight: 600; hyphens: auto; line-height: 1.25; max-width: 100%; overflow-wrap: break-word; }
+@media (max-width: 640px) { .dev-tab { padding: 10px; } .dev-tab strong { font-size: 13px; letter-spacing: -0.01em; } }
 .dev-tab.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .device-section { display: flex; flex-direction: column; gap: var(--s4); }
 
