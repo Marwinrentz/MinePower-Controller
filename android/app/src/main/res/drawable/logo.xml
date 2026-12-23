@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><gradient android:angle="315" android:startColor="#22c55e" android:endColor="#0ea5b7" /><corners android:radius="16dp" /></shape></item>
+    <item android:drawable="@drawable/ic_mark" android:bottom="-18dp" android:left="-18dp" android:right="-18dp" android:top="-18dp" />
+</layer-list>

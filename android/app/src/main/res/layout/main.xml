@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg">
+    <FrameLayout android:id="@+id/web" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <ScrollView android:id="@+id/notice" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg" android:clickable="true" android:clipToPadding="false" android:fillViewport="true" android:focusable="true" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:orientation="vertical" android:padding="24dp">
+            <ImageView android:layout_width="72dp" android:layout_height="72dp" android:layout_marginBottom="20dp" android:importantForAccessibility="no" android:src="@drawable/logo" />
+            <TextView android:id="@+id/notice_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="@font/inter_semibold" android:gravity="center" android:textColor="@color/text_strong" android:textSize="22sp" />
+            <TextView android:id="@+id/notice_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="24dp" android:layout_marginTop="8dp" android:gravity="center" android:textColor="@color/text_dim" android:textSize="15.5sp" />
+            <Button android:id="@+id/retry" style="@style/Button.Primary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/retry" />
+            <Button android:id="@+id/change" style="@style/Button.Plain" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/change_server" />
+        </LinearLayout>
+    </ScrollView>
+    <LinearLayout android:id="@+id/popup" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg" android:clickable="true" android:focusable="true" android:orientation="vertical" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="12dp" android:paddingVertical="4dp">
+            <TextView android:id="@+id/popup_host" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:ellipsize="start" android:singleLine="true" android:textColor="@color/text_strong" android:textSize="14sp" />
+            <Button android:id="@+id/popup_close" style="@style/Button.Plain" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:text="@string/close" />
+        </LinearLayout>
+        <FrameLayout android:id="@+id/popup_web" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    </LinearLayout>
+</FrameLayout>

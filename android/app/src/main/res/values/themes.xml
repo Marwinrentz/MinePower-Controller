@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- isLightTheme steuert prefers-color-scheme in der WebView -->
+    <style name="Theme.MinePower" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:isLightTheme" tools:targetApi="29">@bool/light</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="30">always</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:alertDialogTheme">@style/Dialog.MinePower</item>
+    </style>
+    <style name="Dialog.MinePower" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+    <style name="Button.Primary" parent="">
+        <item name="android:background">@drawable/btn_primary</item>
+        <item name="android:textColor">@color/accent_text</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">15.5sp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="Button.Plain" parent="Button.Primary">
+        <item name="android:background">@drawable/btn_plain</item>
+        <item name="android:textColor">@color/text_strong</item>
+    </style>
+</resources>

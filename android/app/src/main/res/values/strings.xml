@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">MinePower</string>
+    <string name="change_server">Server ändern</string>
+    <string name="connect_title">Mit MinePower verbinden</string>
+    <string name="connect_help">Adresse deines Servers im Heimnetz oder per HTTPS.</string>
+    <string name="address">Server-Adresse</string>
+    <string name="address_hint" translatable="false">192.168.1.5:8080</string>
+    <string name="connect">Verbinden</string>
+    <string name="checking">Wird geprüft …</string>
+    <string name="connect_later">Später ändern: App-Symbol lange drücken.</string>
+    <string name="err_invalid">Diese Adresse ist nicht gültig.</string>
+    <string name="err_insecure">Außerhalb des Heimnetzes geht nur HTTPS.</string>
+    <string name="err_unreachable">Server nicht erreichbar. Läuft er, und bist du im richtigen WLAN?</string>
+    <string name="err_not_minepower">Dort antwortet kein MinePower.</string>
+    <string name="cert_title">Zertifikat bestätigen</string>
+    <string name="cert_text">%1$s nutzt ein Zertifikat, das Android nicht kennt. Vergleiche den Fingerabdruck mit dem deines Servers:\n\n%2$s</string>
+    <string name="cert_trust">Vertrauen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="offline_title">Server nicht erreichbar</string>
+    <string name="offline_text">%1$s antwortet nicht. Die App versucht es weiter.</string>
+    <string name="cert_changed_title">Zertifikat unbekannt</string>
+    <string name="cert_changed_text">Das Zertifikat von %1$s ist neu oder geändert. Verbinde den Server neu, um es zu prüfen.</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="webview_title">Update nötig</string>
+    <string name="webview_text">Aktualisiere „Android System WebView“ und Chrome im Play Store.</string>
+    <string name="saved">Gespeichert</string>
+    <string name="save_failed">Speichern fehlgeschlagen</string>
+    <string name="no_app">Keine passende App gefunden</string>
+    <string name="close">Schließen</string>
+</resources>

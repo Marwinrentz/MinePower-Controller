@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Werte aus frontend/src/theme.css -->
+<resources>
+    <color name="bg">#0b1019</color>
+    <color name="surface">#141b28</color>
+    <color name="line_strong">#344157</color>
+    <color name="text">#b4bfcf</color>
+    <color name="text_strong">#edf1f7</color>
+    <color name="text_dim">#8b98ac</color>
+    <color name="accent">#4cc793</color>
+    <color name="accent_text">#05261a</color>
+    <color name="err">#ee7f7a</color>
+    <bool name="light">false</bool>
+</resources>

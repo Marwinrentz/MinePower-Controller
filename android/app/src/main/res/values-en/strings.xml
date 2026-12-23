@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="change_server">Change server</string>
+    <string name="connect_title">Connect to MinePower</string>
+    <string name="connect_help">Address of your server on the home network or via HTTPS.</string>
+    <string name="address">Server address</string>
+    <string name="connect">Connect</string>
+    <string name="checking">Checking …</string>
+    <string name="connect_later">To change it later, long-press the app icon.</string>
+    <string name="err_invalid">This address is not valid.</string>
+    <string name="err_insecure">Outside your home network, only HTTPS works.</string>
+    <string name="err_unreachable">Server not reachable. Is it running, and are you on the right Wi-Fi?</string>
+    <string name="err_not_minepower">There is no MinePower at this address.</string>
+    <string name="cert_title">Confirm certificate</string>
+    <string name="cert_text">%1$s uses a certificate Android does not know. Compare the fingerprint with your server\'s:\n\n%2$s</string>
+    <string name="cert_trust">Trust</string>
+    <string name="cancel">Cancel</string>
+    <string name="offline_title">Server not reachable</string>
+    <string name="offline_text">%1$s is not responding. The app keeps trying.</string>
+    <string name="cert_changed_title">Unknown certificate</string>
+    <string name="cert_changed_text">The certificate of %1$s is new or has changed. Connect to the server again to check it.</string>
+    <string name="retry">Try again</string>
+    <string name="webview_title">Update required</string>
+    <string name="webview_text">Update “Android System WebView” and Chrome in the Play Store.</string>
+    <string name="saved">Saved</string>
+    <string name="save_failed">Could not save</string>
+    <string name="no_app">No matching app found</string>
+    <string name="close">Close</string>
+</resources>
