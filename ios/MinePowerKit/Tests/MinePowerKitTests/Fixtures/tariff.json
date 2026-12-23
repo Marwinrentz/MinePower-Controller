@@ -2,5 +2,10 @@
  "provider": "none",
  "current_ct": null,
  "cheap_limit_ct": 15.0,
- "prices": []
+ "prices": [],
+ "effective_limit_ct": 15.0,
+ "auto_limit": false,
+ "auto_active": false,
+ "auto_lowest_ct": null,
+ "auto_window_h": null
 }

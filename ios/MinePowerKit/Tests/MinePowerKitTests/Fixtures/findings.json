@@ -1,5 +1,14 @@
 {
- "generated_at": "2026-10-16T20:50:22.056020+00:00",
+ "generated_at": "2026-12-23T14:51:13.319052+00:00",
  "range": "7d",
- "findings": []
+ "findings": [
+  {
+   "level": "warn",
+   "title": "0.0 kWh Solarstrom verschenkt (28 %)",
+   "detail": ".",
+   "fix": "Details je Episode unter Ereignisse → Verschenkt.",
+   "kwh": 0.0,
+   "avoidable_kwh": 0.0
+  }
+ ]
 }

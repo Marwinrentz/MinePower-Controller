@@ -293,6 +293,9 @@ public struct SnapshotDevice: Codable, Sendable, Hashable, Identifiable {
     public var maxPowerW: Double?
     public var surplusTempC: Double?
     public var selfModeSinceS: Double?
+    /// Art der Wärmelast und ob das Gerät selbst regelt (seit 3.4)
+    public var kind: String?
+    public var selfRegulating: Bool?
     // Batterie
     public var controlEnabled: Bool?
     public var controlCapable: Bool?
@@ -337,6 +340,8 @@ public struct SnapshotDevice: Codable, Sendable, Hashable, Identifiable {
         case maxPowerW = "max_power_w"
         case surplusTempC = "surplus_temp_c"
         case selfModeSinceS = "self_mode_since_s"
+        case kind
+        case selfRegulating = "self_regulating"
         case controlEnabled = "control_enabled"
         case controlCapable = "control_capable"
         case targetMode = "target_mode"

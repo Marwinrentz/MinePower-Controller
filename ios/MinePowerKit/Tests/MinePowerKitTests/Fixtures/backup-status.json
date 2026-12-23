@@ -1,5 +1,8 @@
 {
- "count": 0,
- "latest": null,
- "dir": "/app/data/backups"
+ "count": 1,
+ "latest": "2026-12-23T14:51:09.376245+00:00",
+ "dir": "/tmp/tmp.3QXYuXUQoa/backups",
+ "data_count": 1,
+ "data_latest": "2026-12-23T14:51:09.426245+00:00",
+ "data_bytes": 499
 }

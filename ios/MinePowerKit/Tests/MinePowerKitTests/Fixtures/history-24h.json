@@ -1,10 +1,45 @@
 {
- "pv_power": [],
- "grid_power": [],
- "house_power": [],
- "battery_power": [],
- "battery_soc": [],
- "wallbox_power": [],
- "water_power": [],
+ "pv_power": [
+  {
+   "time": "2026-12-23T14:50:00+00:00",
+   "value": 4174.9
+  }
+ ],
+ "grid_power": [
+  {
+   "time": "2026-12-23T14:50:00+00:00",
+   "value": -527.3
+  }
+ ],
+ "house_power": [
+  {
+   "time": "2026-12-23T14:50:00+00:00",
+   "value": 285.1
+  }
+ ],
+ "battery_power": [
+  {
+   "time": "2026-12-23T14:50:00+00:00",
+   "value": 3362.5
+  }
+ ],
+ "battery_soc": [
+  {
+   "time": "2026-12-23T14:50:00+00:00",
+   "value": 55.3
+  }
+ ],
+ "wallbox_power": [
+  {
+   "time": "2026-12-23T14:50:00+00:00",
+   "value": 0.0
+  }
+ ],
+ "water_power": [
+  {
+   "time": "2026-12-23T14:50:00+00:00",
+   "value": 0.0
+  }
+ ],
  "price_ct": []
 }

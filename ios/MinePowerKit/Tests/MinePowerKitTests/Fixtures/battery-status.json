@@ -9,13 +9,13 @@
  },
  "devices": [
   {
-   "id": 5,
+   "id": 6,
    "name": "Hausbatterie (Simulation)",
    "online": true,
    "controllable": true,
    "control_enabled": true,
-   "soc": 55.0,
-   "power": 0.0,
+   "soc": 55.7,
+   "power": 4003.2,
    "mode": "auto",
    "max_soc": null,
    "min_soc": null,

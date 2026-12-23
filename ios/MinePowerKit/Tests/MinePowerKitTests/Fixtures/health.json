@@ -1,6 +1,7 @@
 {
  "status": "ok",
  "control_loop": "running",
- "version": "3.1.1",
- "time": "2026-10-16T20:50:13.745717+00:00"
+ "last_step_age_s": 5.3,
+ "version": "3.7.8",
+ "time": "2026-12-23T14:51:04.583967+00:00"
 }

@@ -1,5 +1,354 @@
 [
  {
+  "id": "daikin_local",
+  "name": "Daikin Klimaanlage (WLAN-Adapter, lokal)",
+  "category": "water_heater",
+  "description": "Split-Klimaanlage über den lokalen Daikin-WLAN-Adapter (BRP069A/B) oder Airbase: bei Überschuss heizen oder kühlen.",
+  "fields": [
+   {
+    "key": "host",
+    "label": "IP-Adresse",
+    "type": "text",
+    "required": true,
+    "default": null,
+    "options": null,
+    "placeholder": "192.0.2.40",
+    "help": null
+   },
+   {
+    "key": "variant",
+    "label": "Adapter",
+    "type": "select",
+    "required": false,
+    "default": "wifi",
+    "options": [
+     {
+      "value": "wifi",
+      "label": "WLAN-Adapter (BRP069A/B)"
+     },
+     {
+      "value": "airbase",
+      "label": "Airbase (BRP15B61)"
+     }
+    ],
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "action",
+    "label": "Bei Überschuss",
+    "type": "select",
+    "required": true,
+    "default": "power",
+    "options": [
+     {
+      "value": "power",
+      "label": "Einschalten (und danach wieder aus)"
+     },
+     {
+      "value": "setpoint",
+      "label": "Nur Solltemperatur verschieben (Gerät läuft schon)"
+     }
+    ],
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "surplus_mode",
+    "label": "Betriebsart bei Überschuss",
+    "type": "select",
+    "required": true,
+    "default": "heat",
+    "options": [
+     {
+      "value": "heat",
+      "label": "Heizen"
+     },
+     {
+      "value": "cool",
+      "label": "Kühlen"
+     },
+     {
+      "value": "auto",
+      "label": "Automatik"
+     }
+    ],
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "surplus_temp",
+    "label": "Solltemperatur bei Überschuss (°C)",
+    "type": "number",
+    "required": true,
+    "default": 23,
+    "options": null,
+    "placeholder": null,
+    "help": "Raumtemperatur 16–30 °C. Heizen: etwas höher als sonst, Kühlen: etwas tiefer."
+   },
+   {
+    "key": "rated_power",
+    "label": "Leistungsaufnahme im Betrieb (W)",
+    "type": "number",
+    "required": true,
+    "default": 1000,
+    "options": null,
+    "placeholder": null,
+    "help": "Elektrische Leistung, wenn das Gerät läuft. Gilt, solange es keine Messung liefert; MinePower gibt erst frei, wenn mindestens so viel Überschuss da ist."
+   },
+   {
+    "key": "heat_kind",
+    "label": "Art des Geräts",
+    "type": "select",
+    "required": false,
+    "default": "climate",
+    "options": [
+     {
+      "value": "heat_pump",
+      "label": "Wärmepumpe"
+     },
+     {
+      "value": "climate",
+      "label": "Klimaanlage"
+     },
+     {
+      "value": "water",
+      "label": "Warmwasser / Heizstab"
+     },
+     {
+      "value": "heating",
+      "label": "Heizung"
+     }
+    ],
+    "placeholder": null,
+    "help": "Nur für Anzeige und Vorgaben (Symbol, Verdichterschutz)."
+   }
+  ],
+  "capabilities": [
+   "relay",
+   "climate",
+   "write_test"
+  ],
+  "maturity": "experimental",
+  "notes": "Nur ältere Adapter mit lokaler Schnittstelle (BRP069A/B, Airbase). Onecta-Adapter (BRP069C) und Altherma werden nicht unterstützt. Ausgeschaltet wird nur, was MinePower eingeschaltet hat.",
+  "offline_hint": null,
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
+ },
+ {
+  "id": "daikin_onecta",
+  "name": "Daikin Onecta (Klimaanlage, Altherma – Cloud)",
+  "category": "water_heater",
+  "description": "Daikin-Geräte mit Onecta-App (WLAN-Adapter BRP069C4x, Altherma) über die offizielle Daikin-Cloud: bei Überschuss einschalten, Sollwert verstellen oder Powerful/Warmwasser-Boost.",
+  "fields": [
+   {
+    "key": "client_id",
+    "label": "Client-ID (Developer Portal)",
+    "type": "text",
+    "required": true,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "client_secret",
+    "label": "Client-Secret",
+    "type": "password",
+    "required": true,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "refresh_token",
+    "label": "Refresh-Token",
+    "type": "password",
+    "required": true,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": "Füllt der Knopf 'Mit Daikin verbinden' aus. MinePower erneuert es danach selbst."
+   },
+   {
+    "key": "device_id",
+    "label": "Geräte-ID",
+    "type": "text",
+    "required": false,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": "Nach 'Verbindung testen' erscheinen alle Geräte des Kontos zum Antippen. Mehrere wählen legt je Gerät einen eigenen, einzeln gesteuerten Eintrag an."
+   },
+   {
+    "key": "target",
+    "label": "Was steuern",
+    "type": "select",
+    "required": true,
+    "default": "climate",
+    "options": [
+     {
+      "value": "climate",
+      "label": "Klimaanlage / Raumheizung"
+     },
+     {
+      "value": "dhw",
+      "label": "Warmwasserspeicher (Altherma)"
+     }
+    ],
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "action",
+    "label": "Bei Überschuss",
+    "type": "select",
+    "required": true,
+    "default": "power",
+    "options": [
+     {
+      "value": "power",
+      "label": "Einschalten (nur Klima/Raum)"
+     },
+     {
+      "value": "setpoint",
+      "label": "Solltemperatur verstellen"
+     },
+     {
+      "value": "powerful",
+      "label": "Powerful-Modus / Warmwasser-Boost"
+     }
+    ],
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "surplus_mode",
+    "label": "Betriebsart bei Überschuss",
+    "type": "select",
+    "required": false,
+    "default": "heating",
+    "options": [
+     {
+      "value": "heating",
+      "label": "Heizen"
+     },
+     {
+      "value": "cooling",
+      "label": "Kühlen"
+     },
+     {
+      "value": "auto",
+      "label": "Automatik"
+     }
+    ],
+    "placeholder": null,
+    "help": "Nur Klima/Raum. Beim Verstellen des Sollwerts gilt die laufende Betriebsart."
+   },
+   {
+    "key": "surplus_temp",
+    "label": "Solltemperatur bei Überschuss (°C)",
+    "type": "number",
+    "required": false,
+    "default": 23,
+    "options": null,
+    "placeholder": null,
+    "help": "Klima/Raum: 16–30 °C (Heizen etwas höher, Kühlen etwas tiefer als sonst). Warmwasser: 30–65 °C, z. B. 55."
+   },
+   {
+    "key": "poll_s",
+    "label": "Abfrageabstand (s)",
+    "type": "number",
+    "required": true,
+    "default": 900,
+    "options": null,
+    "placeholder": null,
+    "help": "600–3600 s. 900 s = 96 Abfragen am Tag, Rest bleibt für Befehle."
+   },
+   {
+    "key": "rated_power",
+    "label": "Leistungsaufnahme im Betrieb (W)",
+    "type": "number",
+    "required": true,
+    "default": 1000,
+    "options": null,
+    "placeholder": null,
+    "help": "Elektrische Leistung, wenn das Gerät läuft. Gilt, solange es keine Messung liefert; MinePower gibt erst frei, wenn mindestens so viel Überschuss da ist."
+   },
+   {
+    "key": "heat_kind",
+    "label": "Art des Geräts",
+    "type": "select",
+    "required": false,
+    "default": "climate",
+    "options": [
+     {
+      "value": "heat_pump",
+      "label": "Wärmepumpe"
+     },
+     {
+      "value": "climate",
+      "label": "Klimaanlage"
+     },
+     {
+      "value": "water",
+      "label": "Warmwasser / Heizstab"
+     },
+     {
+      "value": "heating",
+      "label": "Heizung"
+     }
+    ],
+    "placeholder": null,
+    "help": "Nur für Anzeige und Vorgaben (Symbol, Verdichterschutz)."
+   }
+  ],
+  "capabilities": [
+   "relay",
+   "climate",
+   "write_test"
+  ],
+  "maturity": "experimental",
+  "notes": "Braucht Internet, Client-ID und Client-Secret aus dem Daikin Developer Portal (developer.cloud.daikineurope.com); das Token holt der Knopf 'Mit Daikin verbinden'. Daikin erlaubt nur 200 Anfragen am Tag – Abfrageabstand nicht unter 10 min. Mehrere Geräte am selben Konto teilen sich die Abfrage.",
+  "offline_hint": null,
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Daikin Developer Portal öffnen und mit deinem Onecta-Konto anmelden (dieselben Zugangsdaten wie in der Onecta-App).",
+    "link": "https://developer.cloud.daikineurope.com",
+    "link_label": "Daikin Developer Portal"
+   },
+   {
+    "text": "„My Apps“ → „New application“: Name „MinePower“. Als Redirect-URI die Adresse aus dem Kasten unten eintragen (Knopf „Kopieren“). Daikin verlangt eine https-Adresse.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Client-ID und Client-Secret kopieren und unten einfügen. Das Secret zeigt Daikin nur einmal.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Auf „Mit Daikin verbinden“ klicken, anmelden und den Zugriff erlauben.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Zeigt der Browser danach „Seite nicht erreichbar“, ist das normal: die komplette Adresse aus der Adresszeile kopieren und im Kasten unten einfügen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "„Verbindung testen“ zeigt alle Geräte des Kontos. Speichern – MinePower erneuert das Token danach selbst.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": "daikin_onecta"
+ },
+ {
   "id": "fronius_inverter",
   "name": "Fronius Wechselrichter / GEN24 (Solar API)",
   "category": "inverter",
@@ -17,14 +366,16 @@
    }
   ],
   "capabilities": [
-   "hybrid",
+   "grid_meter",
    "battery_monitor",
-   "grid_meter"
+   "hybrid"
   ],
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "fronius_meter",
@@ -47,7 +398,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "http_meter",
@@ -110,7 +463,25 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Nur nötig, wenn die Adresse eine Anmeldung verlangt. Sonst „Authorization-Header“ leer lassen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Token: „Bearer “ und das Token eintragen, z. B. Bearer abc123.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Benutzer und Passwort: „Basic “ und Benutzer:Passwort in Base64, z. B. Basic dXNlcjpwYXNz (Umrechner: base64encode.org).",
+    "link": "https://www.base64encode.org",
+    "link_label": "Base64 umrechnen"
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "http_inverter",
@@ -205,7 +576,25 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Nur nötig, wenn die Adresse eine Anmeldung verlangt. Sonst „Authorization-Header“ leer lassen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Token: „Bearer “ und das Token eintragen, z. B. Bearer abc123.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Benutzer und Passwort: „Basic “ und Benutzer:Passwort in Base64, z. B. Basic dXNlcjpwYXNz (Umrechner: base64encode.org).",
+    "link": "https://www.base64encode.org",
+    "link_label": "Base64 umrechnen"
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "http_battery",
@@ -280,7 +669,25 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Nur nötig, wenn die Adresse eine Anmeldung verlangt. Sonst „Authorization-Header“ leer lassen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Token: „Bearer “ und das Token eintragen, z. B. Bearer abc123.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Benutzer und Passwort: „Basic “ und Benutzer:Passwort in Base64, z. B. Basic dXNlcjpwYXNz (Umrechner: base64encode.org).",
+    "link": "https://www.base64encode.org",
+    "link_label": "Base64 umrechnen"
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "http_relay_heater",
@@ -366,7 +773,25 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Nur nötig, wenn die Adresse eine Anmeldung verlangt. Sonst „Authorization-Header“ leer lassen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Token: „Bearer “ und das Token eintragen, z. B. Bearer abc123.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Benutzer und Passwort: „Basic “ und Benutzer:Passwort in Base64, z. B. Basic dXNlcjpwYXNz (Umrechner: base64encode.org).",
+    "link": "https://www.base64encode.org",
+    "link_label": "Base64 umrechnen"
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "generic_modbus_meter",
@@ -508,7 +933,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "generic_modbus_inverter",
@@ -805,7 +1232,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "generic_modbus_battery",
@@ -1000,7 +1429,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "mqtt_meter",
@@ -1103,7 +1534,30 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Broker ist der MQTT-Server, der die Werte bekommt (z. B. Mosquitto auf dem Server oder das Mosquitto-Add-on in Home Assistant). IP-Adresse eintragen, Port meist 1883.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Benutzer und Passwort sind die Zugangsdaten des Brokers. Beim Home-Assistant-Add-on ist das ein Home-Assistant-Benutzer (Einstellungen → Personen → Benutzer anlegen, z. B. „mqtt“).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Ohne Anmeldung am Broker (anonymous) beide Felder leer lassen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Die Topics zeigt z. B. das Programm MQTT Explorer (mqtt-explorer.com), wenn du dich damit am Broker anmeldest.",
+    "link": "https://mqtt-explorer.com",
+    "link_label": "MQTT Explorer"
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "mqtt_inverter",
@@ -1268,7 +1722,30 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Broker ist der MQTT-Server, der die Werte bekommt (z. B. Mosquitto auf dem Server oder das Mosquitto-Add-on in Home Assistant). IP-Adresse eintragen, Port meist 1883.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Benutzer und Passwort sind die Zugangsdaten des Brokers. Beim Home-Assistant-Add-on ist das ein Home-Assistant-Benutzer (Einstellungen → Personen → Benutzer anlegen, z. B. „mqtt“).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Ohne Anmeldung am Broker (anonymous) beide Felder leer lassen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Die Topics zeigt z. B. das Programm MQTT Explorer (mqtt-explorer.com), wenn du dich damit am Broker anmeldest.",
+    "link": "https://mqtt-explorer.com",
+    "link_label": "MQTT Explorer"
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "mqtt_battery",
@@ -1393,7 +1870,30 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Broker ist der MQTT-Server, der die Werte bekommt (z. B. Mosquitto auf dem Server oder das Mosquitto-Add-on in Home Assistant). IP-Adresse eintragen, Port meist 1883.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Benutzer und Passwort sind die Zugangsdaten des Brokers. Beim Home-Assistant-Add-on ist das ein Home-Assistant-Benutzer (Einstellungen → Personen → Benutzer anlegen, z. B. „mqtt“).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Ohne Anmeldung am Broker (anonymous) beide Felder leer lassen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Die Topics zeigt z. B. das Programm MQTT Explorer (mqtt-explorer.com), wenn du dich damit am Broker anmeldest.",
+    "link": "https://mqtt-explorer.com",
+    "link_label": "MQTT Explorer"
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "mqtt_relay_heater",
@@ -1539,7 +2039,30 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Broker ist der MQTT-Server, der die Werte bekommt (z. B. Mosquitto auf dem Server oder das Mosquitto-Add-on in Home Assistant). IP-Adresse eintragen, Port meist 1883.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Benutzer und Passwort sind die Zugangsdaten des Brokers. Beim Home-Assistant-Add-on ist das ein Home-Assistant-Benutzer (Einstellungen → Personen → Benutzer anlegen, z. B. „mqtt“).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Ohne Anmeldung am Broker (anonymous) beide Felder leer lassen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Die Topics zeigt z. B. das Programm MQTT Explorer (mqtt-explorer.com), wenn du dich damit am Broker anmeldest.",
+    "link": "https://mqtt-explorer.com",
+    "link_label": "MQTT Explorer"
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "goe_charger",
@@ -1569,14 +2092,16 @@
    }
   ],
   "capabilities": [
-   "rfid",
    "write_test",
-   "phase_switch"
+   "phase_switch",
+   "rfid"
   ],
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "ha_meter",
@@ -1629,7 +2154,35 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Home-Assistant-URL oben eintragen, so wie du Home Assistant im Browser öffnest (z. B. http://homeassistant.local:8123).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Home Assistant öffnen, unten links auf deinen Namen (Profil) klicken und den Reiter „Sicherheit“ wählen.",
+    "link": "{url}/profile/security",
+    "link_label": "Profil in Home Assistant öffnen"
+   },
+   {
+    "text": "Ganz unten bei „Langlebige Zugangstoken“ auf „Token erstellen“ klicken, Name „MinePower“.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Das Token sofort kopieren (es wird nur einmal angezeigt) und unten bei „Access-Token“ einfügen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Entitäten findest du in Home Assistant unter Einstellungen → Geräte & Dienste → Entitäten (z. B. sensor.netz_leistung). Danach „Verbindung testen“.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "ha_inverter",
@@ -1714,7 +2267,35 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Home-Assistant-URL oben eintragen, so wie du Home Assistant im Browser öffnest (z. B. http://homeassistant.local:8123).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Home Assistant öffnen, unten links auf deinen Namen (Profil) klicken und den Reiter „Sicherheit“ wählen.",
+    "link": "{url}/profile/security",
+    "link_label": "Profil in Home Assistant öffnen"
+   },
+   {
+    "text": "Ganz unten bei „Langlebige Zugangstoken“ auf „Token erstellen“ klicken, Name „MinePower“.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Das Token sofort kopieren (es wird nur einmal angezeigt) und unten bei „Access-Token“ einfügen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Entitäten findest du in Home Assistant unter Einstellungen → Geräte & Dienste → Entitäten (z. B. sensor.netz_leistung). Danach „Verbindung testen“.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "ha_battery",
@@ -1779,7 +2360,35 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Home-Assistant-URL oben eintragen, so wie du Home Assistant im Browser öffnest (z. B. http://homeassistant.local:8123).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Home Assistant öffnen, unten links auf deinen Namen (Profil) klicken und den Reiter „Sicherheit“ wählen.",
+    "link": "{url}/profile/security",
+    "link_label": "Profil in Home Assistant öffnen"
+   },
+   {
+    "text": "Ganz unten bei „Langlebige Zugangstoken“ auf „Token erstellen“ klicken, Name „MinePower“.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Das Token sofort kopieren (es wird nur einmal angezeigt) und unten bei „Access-Token“ einfügen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Entitäten findest du in Home Assistant unter Einstellungen → Geräte & Dienste → Entitäten (z. B. sensor.netz_leistung). Danach „Verbindung testen“.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "ha_switch_heater",
@@ -1855,7 +2464,35 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Home-Assistant-URL oben eintragen, so wie du Home Assistant im Browser öffnest (z. B. http://homeassistant.local:8123).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Home Assistant öffnen, unten links auf deinen Namen (Profil) klicken und den Reiter „Sicherheit“ wählen.",
+    "link": "{url}/profile/security",
+    "link_label": "Profil in Home Assistant öffnen"
+   },
+   {
+    "text": "Ganz unten bei „Langlebige Zugangstoken“ auf „Token erstellen“ klicken, Name „MinePower“.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Das Token sofort kopieren (es wird nur einmal angezeigt) und unten bei „Access-Token“ einfügen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Entitäten findest du in Home Assistant unter Einstellungen → Geräte & Dienste → Entitäten (z. B. sensor.netz_leistung). Danach „Verbindung testen“.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "ha_wallbox",
@@ -1969,7 +2606,185 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Home-Assistant-URL oben eintragen, so wie du Home Assistant im Browser öffnest (z. B. http://homeassistant.local:8123).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Home Assistant öffnen, unten links auf deinen Namen (Profil) klicken und den Reiter „Sicherheit“ wählen.",
+    "link": "{url}/profile/security",
+    "link_label": "Profil in Home Assistant öffnen"
+   },
+   {
+    "text": "Ganz unten bei „Langlebige Zugangstoken“ auf „Token erstellen“ klicken, Name „MinePower“.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Das Token sofort kopieren (es wird nur einmal angezeigt) und unten bei „Access-Token“ einfügen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Entitäten findest du in Home Assistant unter Einstellungen → Geräte & Dienste → Entitäten (z. B. sensor.netz_leistung). Danach „Verbindung testen“.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
+ },
+ {
+  "id": "homey_pro",
+  "name": "Homey Pro (Gerät schalten)",
+  "category": "water_heater",
+  "description": "Wärmepumpe, Klimaanlage, Heizstab oder Thermostat über Homey Pro (lokale API): bei Überschuss einschalten oder Solltemperatur anheben.",
+  "fields": [
+   {
+    "key": "host",
+    "label": "IP-Adresse des Homey Pro",
+    "type": "text",
+    "required": true,
+    "default": null,
+    "options": null,
+    "placeholder": "192.0.2.50",
+    "help": null
+   },
+   {
+    "key": "api_key",
+    "label": "API-Schlüssel",
+    "type": "password",
+    "required": true,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "device_id",
+    "label": "Geräte-ID",
+    "type": "text",
+    "required": false,
+    "default": null,
+    "options": null,
+    "placeholder": "z. B. 0b5a…-…",
+    "help": "Leer lassen und 'Verbindung testen': MinePower listet alle Geräte mit ID."
+   },
+   {
+    "key": "action",
+    "label": "Bei Überschuss",
+    "type": "select",
+    "required": true,
+    "default": "onoff",
+    "options": [
+     {
+      "value": "onoff",
+      "label": "Einschalten (und danach wieder aus)"
+     },
+     {
+      "value": "target",
+      "label": "Solltemperatur verschieben"
+     }
+    ],
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "surplus_temp",
+    "label": "Solltemperatur bei Überschuss (°C)",
+    "type": "number",
+    "required": false,
+    "default": 23,
+    "options": null,
+    "placeholder": null,
+    "help": "Nur für 'Solltemperatur verschieben'. Bei Art 'Klimaanlage' 16–30 °C."
+   },
+   {
+    "key": "power_device_id",
+    "label": "Geräte-ID des Messgeräts (optional)",
+    "type": "text",
+    "required": false,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": "Falls das Gerät selbst keine Leistung meldet (measure_power)."
+   },
+   {
+    "key": "rated_power",
+    "label": "Leistungsaufnahme im Betrieb (W)",
+    "type": "number",
+    "required": true,
+    "default": 1500,
+    "options": null,
+    "placeholder": null,
+    "help": "Elektrische Leistung, wenn das Gerät läuft. Gilt, solange es keine Messung liefert; MinePower gibt erst frei, wenn mindestens so viel Überschuss da ist."
+   },
+   {
+    "key": "heat_kind",
+    "label": "Art des Geräts",
+    "type": "select",
+    "required": false,
+    "default": "heat_pump",
+    "options": [
+     {
+      "value": "heat_pump",
+      "label": "Wärmepumpe"
+     },
+     {
+      "value": "climate",
+      "label": "Klimaanlage"
+     },
+     {
+      "value": "water",
+      "label": "Warmwasser / Heizstab"
+     },
+     {
+      "value": "heating",
+      "label": "Heizung"
+     }
+    ],
+    "placeholder": null,
+    "help": "Nur für Anzeige und Vorgaben (Symbol, Verdichterschutz)."
+   }
+  ],
+  "capabilities": [
+   "relay",
+   "write_test"
+  ],
+  "maturity": "experimental",
+  "notes": "API-Schlüssel in der Homey-Web-App anlegen (Einstellungen → API-Schlüssel, Geräte steuern). Die Geräte-ID zeigt 'Verbindung testen' bei leerem Feld. Ausgeschaltet wird nur, was MinePower eingeschaltet hat.",
+  "offline_hint": null,
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Homey-Web-App öffnen und anmelden.",
+    "link": "https://my.homey.app",
+    "link_label": "my.homey.app öffnen"
+   },
+   {
+    "text": "Einstellungen (Zahnrad) → „API-Schlüssel“ → „Neuer API-Schlüssel“, Name „MinePower“, Rechte „Geräte ansehen“ und „Geräte steuern“ anhaken.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Schlüssel kopieren (wird nur einmal angezeigt) und unten bei „API-Schlüssel“ einfügen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "IP-Adresse des Homey Pro: Einstellungen → Allgemein, oder in der Geräteliste deines Routers.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Geräte-ID leer lassen und „Verbindung testen“: MinePower zeigt alle Geräte mit ihrer ID. Die passende ID kopieren und eintragen.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "huawei_sun2000",
@@ -2015,7 +2830,9 @@
   "maturity": "experimental",
   "notes": "Registerkarte aus der Huawei-Dokumentation, nicht an Hardware verifiziert. Vor dem Produktivbetrieb die Live-Werte im Verbindungstest gegen die FusionSolar-App prüfen. Alternative: der SunSpec-Treiber, sofern das Gerät SunSpec unterstützt.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "huawei_meter",
@@ -2068,7 +2885,9 @@
   "maturity": "experimental",
   "notes": "Vorzeichen unbedingt im Verbindungstest prüfen: Bei Bezug muss dort 'Bezug' stehen. Stimmt das nicht, regelt die Anlage in die falsche Richtung.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "keba_p30",
@@ -2132,7 +2951,9 @@
   "maturity": "experimental",
   "notes": "UDP-Schnittstelle in der Wallbox aktivieren; Port 7090/udp zum Container freigeben.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "mypv_acthor",
@@ -2221,16 +3042,18 @@
    }
   ],
   "capabilities": [
-   "modulation",
-   "fine_modulation",
    "temperature",
    "write_test",
-   "own_program"
+   "fine_modulation",
+   "own_program",
+   "modulation"
   ],
   "maturity": "stable",
   "notes": "An einem AC•THOR/ELWA über Modbus TCP im Dauerbetrieb erprobt.\n\nGeräteprogramm: Meldet das Gerät 'Boost', heizt es nach seiner eigenen Einstellung – meist Warmwasser-Sicherstellung (heizt mit Netzstrom, wenn das Wasser im Zeitfenster unter der Mindesttemperatur liegt) oder Legionellenschutz. MinePower kann das nicht abschalten, zählt die Leistung aber nicht als Überschuss und zeigt nur 'heizt per Geräte-App/-Programm'.\n\nAbhilfe: im ELWA-Webinterface die Zeitfenster bzw. die Mindesttemperatur der Warmwasser-Sicherstellung anpassen oder sie abschalten. Den Legionellenschutz bewusst lassen oder in die Mittagszeit legen.\n\nWärmepuffer: Soll das Wasser mit Überschuss über die Zieltemperatur heizen ('Mit Überschuss heizen bis'), muss die Maximaltemperatur im Gerät das erlauben.",
   "offline_hint": null,
-  "own_program_hint": "Warmwasser-Sicherstellung im Webinterface des Geräts anpassen."
+  "own_program_hint": "Warmwasser-Sicherstellung im Webinterface des Geräts anpassen.",
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "ocpp_wallbox",
@@ -2299,6 +3122,16 @@
     "help": "Kennung, mit der MinePower Ladevorgänge startet. Manche Boxen akzeptieren nur in ihrer Whitelist hinterlegte Tags."
    },
    {
+    "key": "password",
+    "label": "Passwort der Wallbox",
+    "type": "password",
+    "required": false,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": "Optional. Wenn gesetzt, muss sich die Wallbox damit anmelden (HTTP Basic, in der Box oft 'AuthorizationKey'). Leer = ohne Anmeldung."
+   },
+   {
     "key": "max_silence_s",
     "label": "Heartbeat-Timeout (s)",
     "type": "number",
@@ -2310,13 +3143,26 @@
    }
   ],
   "capabilities": [
-   "rfid",
-   "write_test"
+   "write_test",
+   "rfid"
   ],
   "maturity": "experimental",
   "notes": "Deckt die für Überschussladen nötige Teilmenge von OCPP 1.6J ab. Der Ladestrom wird über ein SmartCharging-Profil vorgegeben – Boxen ohne SmartCharging lassen sich nur ein-/ausschalten. Der Schreibtest im Verbindungstest zeigt das sofort.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Das Passwort ist optional. Hast du in der Wallbox beim OCPP-Backend ein Passwort (Basic Auth) eingetragen, muss hier dasselbe stehen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "In der Wallbox als OCPP-Server ws://<IP von MinePower>:<Server-Port>/<Charge-Point-ID> eintragen.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "sgready_shelly",
@@ -2366,14 +3212,17 @@
    }
   ],
   "capabilities": [
-   "sg_ready",
    "relay",
+   "sg_ready",
+   "heat_pump",
    "write_test"
   ],
   "maturity": "experimental",
   "notes": "Kontakt 1 = Sperre, Kontakt 2 = Einschaltempfehlung. MinePower setzt nie die Sperre.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sgready_homeassistant",
@@ -2443,14 +3292,43 @@
    }
   ],
   "capabilities": [
-   "sg_ready",
    "relay",
+   "sg_ready",
+   "heat_pump",
    "write_test"
   ],
   "maturity": "experimental",
   "notes": "Kontakt 1 = Sperre, Kontakt 2 = Einschaltempfehlung. MinePower setzt nie die Sperre.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Home-Assistant-URL oben eintragen, so wie du Home Assistant im Browser öffnest (z. B. http://homeassistant.local:8123).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Home Assistant öffnen, unten links auf deinen Namen (Profil) klicken und den Reiter „Sicherheit“ wählen.",
+    "link": "{url}/profile/security",
+    "link_label": "Profil in Home Assistant öffnen"
+   },
+   {
+    "text": "Ganz unten bei „Langlebige Zugangstoken“ auf „Token erstellen“ klicken, Name „MinePower“.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Das Token sofort kopieren (es wird nur einmal angezeigt) und unten bei „Access-Token“ einfügen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Entitäten findest du in Home Assistant unter Einstellungen → Geräte & Dienste → Entitäten (z. B. sensor.netz_leistung). Danach „Verbindung testen“.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "shelly_3em",
@@ -2502,7 +3380,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "shelly_relay_heater",
@@ -2557,7 +3437,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sim_inverter",
@@ -2580,7 +3462,9 @@
   "maturity": "stable",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sim_meter",
@@ -2592,7 +3476,9 @@
   "maturity": "stable",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sim_wallbox",
@@ -2623,13 +3509,15 @@
   ],
   "capabilities": [
    "soc",
-   "charge_limit",
-   "phase_switch"
+   "phase_switch",
+   "charge_limit"
   ],
   "maturity": "stable",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sim_water_heater",
@@ -2649,13 +3537,44 @@
    }
   ],
   "capabilities": [
-   "modulation",
-   "temperature"
+   "temperature",
+   "modulation"
   ],
   "maturity": "stable",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
+ },
+ {
+  "id": "sim_heat_pump",
+  "name": "Simulation: Wärmepumpe",
+  "category": "water_heater",
+  "description": "Simulierte Wärmepumpe mit SG-Ready-Freigabe (1,8 kW) und 300-l-Pufferspeicher.",
+  "fields": [
+   {
+    "key": "rated_power",
+    "label": "Leistungsaufnahme im Betrieb (W)",
+    "type": "number",
+    "required": true,
+    "default": 1800,
+    "options": null,
+    "placeholder": null,
+    "help": null
+   }
+  ],
+  "capabilities": [
+   "relay",
+   "temperature",
+   "heat_pump"
+  ],
+  "maturity": "stable",
+  "notes": null,
+  "offline_hint": null,
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sim_battery",
@@ -2690,7 +3609,9 @@
   "maturity": "stable",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sma_inverter",
@@ -2735,7 +3656,9 @@
   "maturity": "experimental",
   "notes": "Registerkarte gemäß SMA-Modbus-Liste. Batterie- und Zählerregister existieren nur auf Geräten mit Speicher bzw. Energy Meter – fehlende Register werden übersprungen.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sma_meter",
@@ -2778,7 +3701,9 @@
   "maturity": "experimental",
   "notes": "Nur verfügbar, wenn am Wechselrichter ein SMA Energy Meter / Home Manager eingebunden ist. Der Verbindungstest zeigt sofort, ob die Register antworten.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sungrow_battery",
@@ -2838,13 +3763,15 @@
    }
   ],
   "capabilities": [
-   "battery_control",
-   "battery_monitor"
+   "battery_monitor",
+   "battery_control"
   ],
   "maturity": "beta",
   "notes": "Registerkarte nach Sungrow-Doku (SH-RT). Vor jedem SoC-Schreiben wird geprüft, ob die gelesenen Grenzen plausibel sind.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sungrow_sg",
@@ -2887,7 +3814,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sungrow_sh",
@@ -2927,14 +3856,16 @@
    }
   ],
   "capabilities": [
-   "hybrid",
+   "grid_meter",
    "battery_monitor",
-   "grid_meter"
+   "hybrid"
   ],
   "maturity": "stable",
   "notes": "Registerkarte an einem SH-RT-Modell im Dauerbetrieb erprobt. Weicht ein Firmware-Stand ab, melden die Live-Werte im Verbindungstest das sofort als unplausibel.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sungrow_meter",
@@ -2994,15 +3925,17 @@
   ],
   "capabilities": [],
   "maturity": "stable",
-  "notes": "An einem DTSU666 hinter einem SH-Wechselrichter im Dauerbetrieb erprobt. Die SG-Variante (Register 5083) ist nicht an echter Hardware getestet.",
+  "notes": "An einem DTSU666 hinter einem SH-Wechselrichter im Dauerbetrieb erprobt. Die SG-Variante (Register 5083, Bezug positiv) folgt der Dokumentation und ist nicht an echter Hardware getestet.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sungrow_wallbox",
-  "name": "Sungrow AC-Wallbox AC007 / AC011E (Beta)",
+  "name": "Sungrow AC-Wallbox AC011E / AC22E",
   "category": "wallbox",
-  "description": "Sungrow iSolarCharger AC-Wallbox über Modbus TCP: Ladefreigabe, stufenloser Ladestrom, Status. Beta – die Registerbasis unterscheidet sich je nach Firmware und ist deshalb einstellbar; der Verbindungstest findet sie automatisch.",
+  "description": "Sungrow AC-Wallbox über Modbus TCP: Ladefreigabe, Ladestrom in 0,1-A-Schritten, Phasenumschaltung, Leistung und Energie.",
   "fields": [
    {
     "key": "host",
@@ -3029,20 +3962,10 @@
     "label": "Unit-ID (Slave-Adresse)",
     "type": "number",
     "required": true,
-    "default": 1,
+    "default": 248,
     "options": null,
     "placeholder": null,
-    "help": "Modbus-Geräteadresse, Standard bei Sungrow: 1. Bei WiNet-S manchmal 247 – wenn der Verbindungstest 'Zielgerät nicht erreichbar' meldet, beides probieren."
-   },
-   {
-    "key": "register_base",
-    "label": "Register-Basis",
-    "type": "number",
-    "required": true,
-    "default": 21200,
-    "options": null,
-    "placeholder": null,
-    "help": "Basisadresse der Wallbox-Register. Nur ändern, wenn der Verbindungstest unplausible Werte zeigt – er schlägt die passende Basis selbst vor."
+    "help": "Modbus-Geräteadresse der Wallbox, Standard: 248."
    },
    {
     "key": "max_current",
@@ -3052,17 +3975,17 @@
     "default": 16,
     "options": null,
     "placeholder": null,
-    "help": "Hardware-Limit der Wallbox (11 kW = 16 A, 22 kW = 32 A)."
+    "help": "16 A bei der AC011E, 32 A bei der AC22E."
    },
    {
     "key": "phase_switch",
-    "label": "Phasenumschaltung vorhanden",
+    "label": "Phasenumschaltung nutzen",
     "type": "boolean",
     "required": false,
     "default": false,
     "options": null,
     "placeholder": null,
-    "help": "Nur aktivieren, wenn die Box 1↔3-phasig umschalten kann. Ist sie es nicht, lehnt sie den Befehl ab und die Regelung bleibt unnötig im Umschaltversuch hängen."
+    "help": "Erlaubt dem Regler, zwischen ein- und dreiphasigem Laden zu wechseln."
    }
   ],
   "capabilities": [
@@ -3070,9 +3993,11 @@
    "phase_switch"
   ],
   "maturity": "experimental",
-  "notes": "Vor dem Produktivbetrieb bitte 'Verbindung testen' mit Schreibtest ausführen: Er zeigt, ob die Box den Sollstrom wirklich übernimmt. Tut sie das nicht, steht sie meist noch im internen Lademodus statt auf externer Ansteuerung.",
+  "notes": "Registerkarte nach der Referenzimplementierung in evcc, nicht an Hardware geprüft. Vor dem Betrieb 'Verbindung testen' mit Schreibtest ausführen.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sunspec_inverter",
@@ -3144,7 +4069,9 @@
   "maturity": "experimental",
   "notes": "Der Verbindungstest zeigt Hersteller, Modell und die gefundenen SunSpec-Modelle. Erscheint dort das erwartete Gerät, stimmt die Anbindung.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "sunspec_meter",
@@ -3224,7 +4151,9 @@
   "maturity": "experimental",
   "notes": "Wichtig: Nach dem Einrichten die Richtung am Verbindungstest verifizieren. Ein vertauschtes Vorzeichen lässt die Anlage in die falsche Richtung regeln.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "tasmota_meter",
@@ -3297,7 +4226,25 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "IP-Adresse: In der Tasmota-Weboberfläche unter „Information“ oder in der Geräteliste deines Routers.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Ein Passwort gibt es nur, wenn du eines gesetzt hast: Tasmota → Configuration → Configure Other → „Web Admin Password“. Benutzer ist dann „admin“.",
+    "link": "http://{host}/co",
+    "link_label": "Tasmota-Einstellungen öffnen"
+   },
+   {
+    "text": "Ohne Web-Passwort beide Felder leer lassen.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "tasmota_relay_heater",
@@ -3363,7 +4310,25 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "IP-Adresse: In der Tasmota-Weboberfläche unter „Information“ oder in der Geräteliste deines Routers.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Ein Passwort gibt es nur, wenn du eines gesetzt hast: Tasmota → Configuration → Configure Other → „Web Admin Password“. Benutzer ist dann „admin“.",
+    "link": "http://{host}/co",
+    "link_label": "Tasmota-Einstellungen öffnen"
+   },
+   {
+    "text": "Ohne Web-Passwort beide Felder leer lassen.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "tesla_vehicle",
@@ -3492,14 +4457,32 @@
   ],
   "capabilities": [
    "soc",
-   "charge_limit",
    "wake",
-   "write_test"
+   "write_test",
+   "charge_limit"
   ],
   "maturity": "stable",
   "notes": "Über einen BLE-Proxy im Dauerbetrieb erprobt.\n\nErreichbarkeit: Antwortet das Auto 2 min nicht, gilt es als 'nicht erreichbar' – MinePower behält den letzten Stand (angesteckt oder nicht), sendet keine Befehle ins Leere und weckt ein angestecktes Auto bei Überschuss oder günstigem Strom (höchstens alle 30 min). Ins Protokoll kommt es erst nach 30 min.\n\n'Schläft angesteckt' = letzter Stand angesteckt; 'unterwegs' = letzter Stand nicht angesteckt oder außer Bluetooth-Reichweite; 'BLE-Proxy offline' = der Proxy selbst antwortet nicht (Raspberry Pi, IP/Port prüfen).\n\nPhasen: MinePower erkennt aus Leistung und Strom, ob das Auto 1- oder 3-phasig lädt. Mehr Phasen werden sofort übernommen, weniger erst nach einer Minute Bestätigung.\n\nSelbststart beim Anstecken oder durch 'Geplantes Laden' in der Fahrzeug-App wird sofort gestoppt, wenn kein Überschuss da ist.",
   "offline_hint": "Gateway (TeslaBleHttpProxy) prüfen: Dienst, IP-Adresse, Port, Abstand zum Fahrzeug.",
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Empfohlen: der Tesla-BLE-Proxy im Haus (Bluetooth, ohne Cloud). Dann „Anbindung“ = BLE-Proxy und nur dessen Adresse eintragen; Proxy-Auth-Header bleibt leer, außer du hast am Proxy einen gesetzt.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Fleet-API (Cloud) braucht ein eigenes Entwicklerkonto bei Tesla und ein Access-Token daraus.",
+    "link": "https://developer.tesla.com",
+    "link_label": "Tesla Developer"
+   },
+   {
+    "text": "Die VIN steht in der Tesla-App unter „Software“ oder unten an der Windschutzscheibe.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "victron_gx",
@@ -3539,14 +4522,187 @@
    }
   ],
   "capabilities": [
-   "hybrid",
+   "grid_meter",
    "battery_monitor",
-   "grid_meter"
+   "hybrid"
   ],
   "maturity": "experimental",
   "notes": "Modbus TCP im GX aktivieren. Batterie nur lesend.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
+ },
+ {
+  "id": "viessmann_vicare",
+  "name": "Viessmann Wärmepumpe (ViCare-API)",
+  "category": "water_heater",
+  "description": "Vitocal & Co. über die offizielle Viessmann-API: bei Überschuss Warmwasser-Einmalladung oder höhere Warmwasser-Solltemperatur.",
+  "fields": [
+   {
+    "key": "client_id",
+    "label": "Client-ID (Developer Portal)",
+    "type": "text",
+    "required": true,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "refresh_token",
+    "label": "Refresh-Token",
+    "type": "password",
+    "required": true,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": "Füllt der Knopf 'Mit Viessmann verbinden' aus."
+   },
+   {
+    "key": "installation_id",
+    "label": "Installations-ID",
+    "type": "text",
+    "required": false,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": "Leer = erste Installation des Kontos"
+   },
+   {
+    "key": "gateway_serial",
+    "label": "Gateway-Seriennummer",
+    "type": "text",
+    "required": false,
+    "default": null,
+    "options": null,
+    "placeholder": null,
+    "help": "Leer = erstes Gateway der Installation"
+   },
+   {
+    "key": "device_id",
+    "label": "Geräte-ID",
+    "type": "text",
+    "required": false,
+    "default": "0",
+    "options": null,
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "action",
+    "label": "Bei Überschuss",
+    "type": "select",
+    "required": true,
+    "default": "dhw_once",
+    "options": [
+     {
+      "value": "dhw_once",
+      "label": "Warmwasser-Einmalladung starten"
+     },
+     {
+      "value": "dhw_temp",
+      "label": "Warmwasser-Solltemperatur anheben"
+     }
+    ],
+    "placeholder": null,
+    "help": null
+   },
+   {
+    "key": "surplus_temp",
+    "label": "Warmwasser-Soll bei Überschuss (°C)",
+    "type": "number",
+    "required": false,
+    "default": 55,
+    "options": null,
+    "placeholder": null,
+    "help": "Nur für 'Solltemperatur anheben'."
+   },
+   {
+    "key": "poll_s",
+    "label": "Abfrageabstand (s)",
+    "type": "number",
+    "required": true,
+    "default": 120,
+    "options": null,
+    "placeholder": null,
+    "help": "90–900 s, Tageskontingent beachten"
+   },
+   {
+    "key": "rated_power",
+    "label": "Leistungsaufnahme im Betrieb (W)",
+    "type": "number",
+    "required": true,
+    "default": 2000,
+    "options": null,
+    "placeholder": null,
+    "help": "Elektrische Leistung, wenn das Gerät läuft. Gilt, solange es keine Messung liefert; MinePower gibt erst frei, wenn mindestens so viel Überschuss da ist."
+   },
+   {
+    "key": "heat_kind",
+    "label": "Art des Geräts",
+    "type": "select",
+    "required": false,
+    "default": "heat_pump",
+    "options": [
+     {
+      "value": "heat_pump",
+      "label": "Wärmepumpe"
+     },
+     {
+      "value": "climate",
+      "label": "Klimaanlage"
+     },
+     {
+      "value": "water",
+      "label": "Warmwasser / Heizstab"
+     },
+     {
+      "value": "heating",
+      "label": "Heizung"
+     }
+    ],
+    "placeholder": null,
+    "help": "Nur für Anzeige und Vorgaben (Symbol, Verdichterschutz)."
+   }
+  ],
+  "capabilities": [
+   "relay",
+   "heat_pump",
+   "write_test"
+  ],
+  "maturity": "experimental",
+  "notes": "Braucht Internet und eine eigene Client-ID aus dem Viessmann Developer Portal. Das Token holt der Knopf 'Mit Viessmann verbinden' (gilt 180 Tage). Rund 1450 Abfragen am Tag frei – Abfrageabstand nicht unter 90 s.",
+  "offline_hint": null,
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Viessmann Developer Portal öffnen und mit deinem ViCare-Konto anmelden (dieselben Zugangsdaten wie in der ViCare-App).",
+    "link": "https://app.developer.viessmann-climatesolutions.com",
+    "link_label": "Viessmann Developer Portal"
+   },
+   {
+    "text": "„Clients“ → „Client hinzufügen“: Name „MinePower“, Google reCAPTCHA aus, Typ „Public“. Als Redirect-URI die Adresse aus dem Kasten unten eintragen (Knopf „Kopieren“).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Die angezeigte Client-ID kopieren und unten bei „Client-ID“ einfügen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Auf „Mit Viessmann verbinden“ klicken, anmelden und den Zugriff erlauben. MinePower trägt das Token selbst ein.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "„Verbindung testen“ und speichern. Das Token gilt 180 Tage, danach einfach erneut verbinden.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": "viessmann"
  },
  {
   "id": "easee",
@@ -3611,7 +4767,25 @@
   "maturity": "experimental",
   "notes": "Zugangsdaten wie in der Easee-App. Seriennummer der Box z. B. EH123456. Benötigt Internet.",
   "offline_hint": "Internetverbindung und Easee-Cloud-Status prüfen.",
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Benutzer und Passwort sind die Zugangsdaten der Easee-App (E-Mail oder Telefonnummer mit Ländervorwahl, z. B. +49…).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Seriennummer: in der Easee-App unter der Wallbox oder auf dem Typenschild (beginnt mit EH).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Danach „Verbindung testen“. MinePower meldet sich selbst an und erneuert die Anmeldung.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "zaptec",
@@ -3676,7 +4850,25 @@
   "maturity": "experimental",
   "notes": "Zugangsdaten des Zaptec-Portals. Stand-alone-Modus in der Zaptec-App ausschalten. Benötigt Internet.",
   "offline_hint": "Internetverbindung und Zaptec-Portal prüfen.",
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Benutzer und Passwort sind die Zugangsdaten des Zaptec-Portals bzw. der Zaptec-App.",
+    "link": "https://portal.zaptec.com",
+    "link_label": "Zaptec-Portal"
+   },
+   {
+    "text": "Lader-ID leer lassen nimmt den ersten Lader im Konto. Bei mehreren: im Portal den Lader öffnen, die ID steht in der Adresszeile.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "In der Zaptec-App den Stand-alone-Modus ausschalten, sonst nimmt der Lader keine Vorgaben an.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "hardybarth_ecb1",
@@ -3731,7 +4923,9 @@
   "maturity": "experimental",
   "notes": "Die Box wird beim ersten Stellbefehl in den Modus 'manual' gesetzt.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "hardybarth_salia",
@@ -3786,7 +4980,15 @@
   "maturity": "experimental",
   "notes": "Die Box wird beim ersten Stellbefehl in den Modus 'manual' gesetzt.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Benutzer und Passwort sind nur nötig, wenn die Weboberfläche des Salia-Controllers eine Anmeldung verlangt. Sonst leer lassen.",
+    "link": "http://{host}",
+    "link_label": "Weboberfläche öffnen"
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "sma_evcharger",
@@ -3860,7 +5062,25 @@
   "maturity": "experimental",
   "notes": "Drehschalter an der Box auf 'Schnellladen'. App-Sperre im Gerät deaktivieren.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Die Weboberfläche des EV Chargers öffnen.",
+    "link": "{scheme}://{host}",
+    "link_label": "Weboberfläche öffnen"
+   },
+   {
+    "text": "Benutzer und Passwort sind die Zugangsdaten dieser Oberfläche (Benutzergruppe „Installateur“ oder „Benutzer“), so wie bei der Erstinbetriebnahme vergeben.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Vergessen? Das Passwort lässt sich mit dem WLAN-Passwort vom Typenschild (WPA2-PSK) zurücksetzen – Anleitung im Handbuch.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "evse_wifi",
@@ -3893,9 +5113,11 @@
    "write_test"
   ],
   "maturity": "experimental",
-  "notes": "In EVSE-WiFi 'Always Active' ausschalten, sonst ist Sperren nicht möglich.",
+  "notes": "In EVSE-WiFi 'Always Active' und 'Remote' ausschalten (Normal Mode), sonst ist Sperren nicht möglich.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "openwb_pro",
@@ -3931,7 +5153,9 @@
   "maturity": "experimental",
   "notes": "In der openWB Pro unter Einstellungen die Steuerung durch ein externes System zulassen.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "http_wallbox",
@@ -4055,7 +5279,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "cfos_powerbrain",
@@ -4110,7 +5336,9 @@
   "maturity": "experimental",
   "notes": "Lastmanagement im Power Brain auf 'Beobachten' stellen, sonst überschreibt es die Vorgaben.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "alfen_eve",
@@ -4165,7 +5393,9 @@
   "maturity": "experimental",
   "notes": "Im ACE Service Installer: Active Load Balancing aktiv, Datenquelle 'Energy Management System'. Unit-ID 1 = Ladepunkt 1, 2 = Ladepunkt 2.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "webasto_next",
@@ -4220,7 +5450,9 @@
   "maturity": "experimental",
   "notes": "Modbus in der Web-Oberfläche der Box aktivieren (HEMS).",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "vestel_evc04",
@@ -4275,7 +5507,9 @@
   "maturity": "experimental",
   "notes": "Modbus TCP in der Web-Oberfläche aktivieren.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "bender_cc",
@@ -4349,7 +5583,9 @@
   "maturity": "experimental",
   "notes": "In der Web-Oberfläche: Modbus TCP Server aktiv, Register-Adresssatz 'Ebee', HEMS-Strombegrenzung zulassen.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "phoenix_charx",
@@ -4414,7 +5650,9 @@
   "maturity": "experimental",
   "notes": "Modbus-Server im CHARX aktivieren. Ladepunkt = Nummer des Ladecontrollers (1, 2 …).",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "phoenix_ev_eth",
@@ -4488,7 +5726,9 @@
   "maturity": "experimental",
   "notes": "Ladefreigabe per DIP-Schalter auf 'extern' stellen.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "keba_modbus",
@@ -4535,6 +5775,29 @@
     "options": null,
     "placeholder": null,
     "help": "6–32 A, nicht über der Absicherung"
+   },
+   {
+    "key": "model",
+    "label": "Modell",
+    "type": "select",
+    "required": true,
+    "default": "auto",
+    "options": [
+     {
+      "value": "auto",
+      "label": "Automatisch"
+     },
+     {
+      "value": "p30",
+      "label": "P30 x"
+     },
+     {
+      "value": "p40",
+      "label": "P40"
+     }
+    ],
+    "placeholder": null,
+    "help": "Nur nötig, wenn eine P40 den Produktcode 0 meldet (z. B. DKV-Boxen)"
    }
   ],
   "capabilities": [
@@ -4543,7 +5806,9 @@
   "maturity": "experimental",
   "notes": "Modbus TCP in der Web-Oberfläche bzw. per DIP-Schalter aktivieren.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "heidelberg_ec",
@@ -4617,7 +5882,9 @@
   "maturity": "experimental",
   "notes": "RS485: 19200 Baud, 8E1. Bus-Adresse per DIP-Schalter. Gateway in den transparenten Modus bzw. auf Modbus RTU über TCP stellen.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "amperfied",
@@ -4672,7 +5939,9 @@
   "maturity": "experimental",
   "notes": "Modbus TCP in der Web-Oberfläche aktivieren. Steuerung durch externes Energiemanagement zulassen.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "mennekes_compact",
@@ -4746,7 +6015,9 @@
   "maturity": "experimental",
   "notes": "RS485: 57600 Baud, 8N2, Bus-Adresse 50. Gateway auf Modbus RTU über TCP stellen.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "abl_emh1",
@@ -4839,7 +6110,9 @@
   "maturity": "experimental",
   "notes": "RS485: 38400 Baud, 8E1, Modbus ASCII. Gateway muss ASCII über TCP durchreichen.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "em2go",
@@ -4894,7 +6167,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "innogy_ebox",
@@ -4949,7 +6224,9 @@
   "maturity": "experimental",
   "notes": "Modbus TCP in der eBox aktivieren (Konfiguration → Lastmanagement → Modbus).",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "versicharge",
@@ -5004,7 +6281,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "solax_evc",
@@ -5059,7 +6338,9 @@
   "maturity": "experimental",
   "notes": "Lademodus in der SolaX-App auf 'Fast' stellen, sonst regelt die Box selbst.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "peblar",
@@ -5114,7 +6395,9 @@
   "maturity": "experimental",
   "notes": "Modbus in der Peblar-Oberfläche aktivieren, Strombegrenzung über Modbus zulassen.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "pulsares",
@@ -5188,7 +6471,9 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "kse_wallbox",
@@ -5262,7 +6547,9 @@
   "maturity": "experimental",
   "notes": "RS485: 9600 Baud, 8E1, Bus-Adresse 100.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "obo_wallbox",
@@ -5355,7 +6642,9 @@
   "maturity": "experimental",
   "notes": "RS485: 19200 Baud, 8E1, Bus-Adresse 101.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [],
+  "oauth": null
  },
  {
   "id": "openwb_mqtt",
@@ -5449,7 +6738,25 @@
   "maturity": "experimental",
   "notes": "In der openWB: Einstellungen → Modulkonfiguration → 'Nur Ladepunkt'. Broker = IP der openWB.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Broker ist die IP-Adresse der openWB, Port 1883.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Die openWB 1.9 braucht keine Anmeldung: Benutzer und Passwort leer lassen. Nur wenn du am openWB-Broker selbst Zugangsdaten eingerichtet hast, diese eintragen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Ladepunkt: Nummer wie in der openWB-Oberfläche (meist 1).",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "mqtt_wallbox",
@@ -5643,7 +6950,30 @@
   "maturity": "experimental",
   "notes": null,
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Broker ist der MQTT-Server, der die Werte bekommt (z. B. Mosquitto auf dem Server oder das Mosquitto-Add-on in Home Assistant). IP-Adresse eintragen, Port meist 1883.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Benutzer und Passwort sind die Zugangsdaten des Brokers. Beim Home-Assistant-Add-on ist das ein Home-Assistant-Benutzer (Einstellungen → Personen → Benutzer anlegen, z. B. „mqtt“).",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Ohne Anmeldung am Broker (anonymous) beide Felder leer lassen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Die Topics zeigt z. B. das Programm MQTT Explorer (mqtt-explorer.com), wenn du dich damit am Broker anmeldest.",
+    "link": "https://mqtt-explorer.com",
+    "link_label": "MQTT Explorer"
+   }
+  ],
+  "oauth": null
  },
  {
   "id": "fronius_wattpilot",
@@ -5688,6 +7018,24 @@
   "maturity": "experimental",
   "notes": "Passwort wie in der Solar.wattpilot-App. Lademodus 'Default' wählen, sonst regelt die Box selbst. Wattpilot Flex wird nicht unterstützt.",
   "offline_hint": null,
-  "own_program_hint": null
+  "own_program_hint": null,
+  "setup": [
+   {
+    "text": "Passwort ist das Passwort, das du bei der Einrichtung in der App „Fronius Solar.wattpilot“ vergeben hast.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "Vergessen? In der App unter Einstellungen → „Passwort ändern“ neu setzen.",
+    "link": null,
+    "link_label": null
+   },
+   {
+    "text": "IP-Adresse: in der App unter Internet → WLAN oder in der Geräteliste deines Routers.",
+    "link": null,
+    "link_label": null
+   }
+  ],
+  "oauth": null
  }
 ]

@@ -22,6 +22,13 @@
    "override_fast_h": 12,
    "vehicle_wake_enabled": true
   },
+  "priority": {
+   "order": [
+    3,
+    5,
+    4
+   ]
+  },
   "tariff": {
    "provider": "none",
    "grid_charge_limit_ct": 15,
@@ -30,7 +37,10 @@
    "levies_ct": 0,
    "supplier_margin_ct": 0,
    "vat_pct": 0,
-   "charge_on_negative": true
+   "charge_on_negative": true,
+   "auto_limit": false,
+   "auto_limit_window_h": 2,
+   "auto_limit_tolerance_ct": 0
   },
   "forecast": {
    "provider": "none"
@@ -39,16 +49,16 @@
    "ntfy_url": "",
    "telegram_token": "",
    "telegram_chat_id": "",
-   "email": ""
+   "email": "",
+   "webhook_url": ""
   },
   "ui": {
    "default_language": "de"
   },
-  "priority": {
-   "order": [
-    3,
-    4
-   ]
+  "statistics": {
+   "price_ct": 32,
+   "feed_in_ct": 0,
+   "co2_g_per_kwh": 380
   }
  }
 }

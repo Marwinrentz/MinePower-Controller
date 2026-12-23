@@ -11,7 +11,7 @@
   "enabled": true,
   "status": "online",
   "last_error": null,
-  "last_seen": "2026-10-16T20:50:13.379198Z"
+  "last_seen": "2026-12-23T14:51:09.263667Z"
  },
  {
   "id": 2,
@@ -23,7 +23,7 @@
   "enabled": true,
   "status": "online",
   "last_error": null,
-  "last_seen": "2026-10-16T20:50:13.379233Z"
+  "last_seen": "2026-12-23T14:51:09.263700Z"
  },
  {
   "id": 3,
@@ -43,7 +43,7 @@
   "enabled": true,
   "status": "online",
   "last_error": null,
-  "last_seen": "2026-10-16T20:50:13.379263Z"
+  "last_seen": "2026-12-23T14:51:09.263728Z"
  },
  {
   "id": 4,
@@ -60,10 +60,27 @@
   "enabled": true,
   "status": "online",
   "last_error": null,
-  "last_seen": "2026-10-16T20:50:13.379283Z"
+  "last_seen": "2026-12-23T14:51:09.263749Z"
  },
  {
   "id": 5,
+  "name": "Wärmepumpe (Simulation)",
+  "category": "water_heater",
+  "driver_id": "sim_heat_pump",
+  "config": {
+   "rated_power": 1800
+  },
+  "settings": {
+   "mode": "pv_only",
+   "kind": "heat_pump"
+  },
+  "enabled": true,
+  "status": "online",
+  "last_error": null,
+  "last_seen": "2026-12-23T14:51:09.263765Z"
+ },
+ {
+  "id": 6,
   "name": "Hausbatterie (Simulation)",
   "category": "battery",
   "driver_id": "sim_battery",
@@ -78,6 +95,6 @@
   "enabled": true,
   "status": "online",
   "last_error": null,
-  "last_seen": "2026-10-16T20:50:13.379671Z"
+  "last_seen": "2026-12-23T14:51:09.263789Z"
  }
 ]
