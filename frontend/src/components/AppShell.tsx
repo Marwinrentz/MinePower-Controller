@@ -96,7 +96,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { logout, user } = useAuth();
   const navigate = useNavigate();
   return (
-    <Sheet open={open} onClose={onClose} label={t("nav.more")} className="more-sheet">
+    <Sheet open={open} onClose={onClose} label={t("nav.more")} className="more-sheet" keep>
       <section className="sheet-quick" aria-label={t("home.quick")}>
         <h2 className="sheet-title">{t("home.quick")}</h2>
         <QuickBar />
@@ -130,6 +130,23 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
+/** Tab-Leiste (Handy hochkant) und das Blatt „Mehr“. Eigene Komponente: Beim
+ *  Öffnen rechnet React nur diese beiden neu, nicht den ganzen Rahmen. */
+function PhoneNav() {
+  const { t } = useI18n();
+  const { pathname } = useLocation();
+  const [more, setMore] = useState(false);
+  useEffect(() => { setMore(false); }, [pathname]);
+  return (
+    <>
+      <TabBar items={NAV.filter((n) => n.tab).map((n) => ({ to: n.to, icon: n.icon, label: t(`nav.${n.key}`) }))}
+              label={t("nav.main")} moreLabel={t("nav.more")} moreOpen={more} onMore={() => setMore(true)}
+              moreActive={NAV.some((n) => !n.tab && pathname.startsWith(n.to))} />
+      <MoreSheet open={more} onClose={() => setMore(false)} />
+    </>
+  );
+}
+
 export function AppShell() {
   const { t, lang, setLang } = useI18n();
   const { user, logout } = useAuth();
@@ -138,7 +155,6 @@ export function AppShell() {
   const connected = useLive((s) => s.connected);
   const stale = useLive((s) => s.stale);
   const { server, outdated } = useServerVersion();
-  const [more, setMore] = useState(false);
   const location = useLocation();
 
   useEffect(() => {
@@ -151,10 +167,7 @@ export function AppShell() {
   // mitten im Inhalt, weil die alte weit nach unten gescrollt war.
   useEffect(() => {
     window.scrollTo({ top: 0 });
-    setMore(false);
   }, [location.pathname]);
-
-  const moreActive = NAV.some((n) => !n.tab && location.pathname.startsWith(n.to));
 
   return (
     <div className="shell">
@@ -229,12 +242,7 @@ export function AppShell() {
         <Outlet />
       </main>
 
-      {/* Tab-Leiste (Handy hochkant): Glas-Pille, zum Wischen */}
-      <TabBar items={NAV.filter((n) => n.tab).map((n) => ({ to: n.to, icon: n.icon, label: t(`nav.${n.key}`) }))}
-              label={t("nav.main")} moreLabel={t("nav.more")} moreActive={moreActive} moreOpen={more}
-              onMore={() => setMore(true)} />
-
-      <MoreSheet open={more} onClose={() => setMore(false)} />
+      <PhoneNav />
       <ConfirmHost />
       <UpdatePopup />
       <Toaster />

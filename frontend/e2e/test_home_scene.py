@@ -4,10 +4,10 @@ from __future__ import annotations
 
 def test_scene_shows_only_present_devices(phone):
     page = phone(scenario="all_devices").open("/")
-    page.locator(".hs-svg").wait_for(state="visible")
+    page.locator(".hs-art").wait_for(state="visible")
     assert page.locator(".hs-part.in").count() == 5
     away = phone(scenario="car_away").open("/")
-    away.locator(".hs-svg").wait_for(state="visible")
+    away.locator(".hs-art").wait_for(state="visible")
     # Auto unterwegs, keine Wärmepumpe/Klima: nur Speicher und Warmwasser
     assert away.locator(".hs-part.in").count() == 2
 
@@ -158,14 +158,20 @@ def test_charts_wait_until_they_are_near(phone):
 
 
 def test_page_animations_pause_behind_the_menu(phone):
+    """Stromfluss läuft, steht hinter dem offenen Menü still und läuft danach weiter."""
     ph = phone(scenario="all_devices", reduced=False)
     page = ph.open("/")
-    running = """() => document.getAnimations().filter((a) => a.playState === "running"
-        && a.effect.getTiming().iterations === Infinity && document.getElementById("root").contains(a.effect.target)).length"""
-    assert page.evaluate(running) > 0
+    moves = """() => new Promise((done) => {
+        const all = [...document.querySelectorAll("#root canvas.fl-canvas")];
+        const shot = () => all.map((c) => c.toDataURL()).join();
+        const before = shot();
+        setTimeout(() => done(all.length > 0 && shot() !== before), 500);
+    })"""
+    assert page.evaluate(moves)
     page.locator(".tab-more").click()
     page.wait_for_timeout(600)
-    assert page.evaluate(running) == 0
+    assert page.locator("#root canvas.fl-canvas").count() > 0
+    assert not page.evaluate(moves)
     page.keyboard.press("Escape")
-    page.wait_for_timeout(600)
-    assert page.evaluate(running) > 0
+    page.wait_for_timeout(800)
+    assert page.evaluate(moves)

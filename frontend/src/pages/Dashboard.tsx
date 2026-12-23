@@ -192,7 +192,7 @@ function ActionBar({ water, car, inline = false }: { water?: SnapshotDevice; car
                 loading={cCmd.pending("override")} disabled={!car.online}
                 onClick={() => cCmd.send(override === "stop" ? "auto" : "stop", undefined,
                                          { override: override === "stop" ? null : "stop" })}>
-          <Icon name={override === "stop" ? "play" : "stop"} size={20} />
+          <Icon name={override === "stop" ? "play" : "power"} size={20} />
           <span className="action-text">
             <span>{override === "stop" ? t("home.actResume") : t("home.actStop")}</span>
             <small>{car.override_state?.until && override === "stop"
@@ -257,7 +257,7 @@ export function Dashboard() {
     return () => { alive = false; window.clearInterval(timer); };
   }, []);
 
-  useStageScroll(phoneRoot, isPhone && snapshot != null);
+  useStageScroll(phoneRoot, isPhone && snapshot != null, `${view}${snapshot != null && sceneNight(snapshot)}`);
 
   if (!snapshot) {
     return (
@@ -340,9 +340,11 @@ export function Dashboard() {
   );
 
   if (isPhone) {
+    // Der Nachthimmel gehört zum Haus; der Energiefluss steht auf ruhigem Grund
+    const nightSky = view === "house" && sceneNight(snapshot);
     return (
-      <div ref={phoneRoot} className={`page home hm ${sceneNight(snapshot) ? "hm-night" : ""}`}>
-        <Sky night={sceneNight(snapshot)} />
+      <div ref={phoneRoot} className={`page home hm ${nightSky ? "hm-night" : ""}`}>
+        <Sky night={nightSky} />
         <StageBar snapshot={snapshot} />
         <HomeStage snapshot={snapshot} view={view} onView={setView} />
         <div className="hm-sheet">

@@ -28,6 +28,7 @@ import { fmtPct, fmtTemp, fmtW } from "../lib/format";
 import { HEAT_LABEL, HEAT_TONE, devPower, devTemp, heatKind } from "../lib/heat";
 import type { Snapshot, SnapshotDevice } from "../lib/types";
 import { BatteryArt, CarArt, ClimateArt, GridArt, HeatPumpArt, HouseArt, PvArt, WaterArt } from "./FlowArt";
+import { FlowCanvas } from "./FlowCanvas";
 import { FlowPath } from "./FlowPath";
 import { Icon, type IconName } from "./icons";
 
@@ -237,10 +238,12 @@ export function PowerFlow({ snapshot, onHouse }: { snapshot: Snapshot; onHouse?:
       <svg className="pflow-lines" viewBox={`0 0 ${VW} ${VH}`} aria-hidden="true">
         {nodes.map((n) => (
           <g key={n.key} className={`pflow-wire ${n.absent ? "absent" : ""}`}>
-            <FlowPath d={n.path} dir={n.dir} watts={n.watts} color={`var(--c-${n.tone})`} width={width(n.watts)} len={90} tail={44} />
+            <FlowPath d={n.path} dir={n.dir} watts={n.watts} color={`var(--c-${n.tone})`} width={width(n.watts)} len={90} still />
           </g>
         ))}
       </svg>
+      <FlowCanvas box={[0, 0, VW, VH]} flows={nodes.filter((n) => !n.absent).map((n) => ({
+        key: n.key, d: n.path, dir: n.dir, watts: n.watts, color: `--c-${n.tone}`, width: width(n.watts), len: 90, tail: 44 }))} />
 
       {nodes.map((n) => <FlowNode key={n.key} n={n} />)}
 

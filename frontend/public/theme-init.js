@@ -6,6 +6,6 @@
     var m = localStorage.getItem("mp_theme") || localStorage.getItem("sc_theme") || "system";
     var dark = m === "dark" || (m === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    document.querySelector('meta[name="theme-color"]').content = dark ? "#0d1015" : "#f3f5f8";
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#0b1019" : "#f3f5f8";
   } catch (e) { /* Speicher gesperrt: Standard hell */ }
 })();
