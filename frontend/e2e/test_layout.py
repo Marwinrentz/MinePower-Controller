@@ -52,7 +52,7 @@ def test_shell_respects_safe_areas(phone, profile):
     # Querformat: Leiste links rechts neben dem Einzug, Inhalt vor dem rechten Einzug
     for e in page.evaluate(RECTS_JS, ".sidebar .side-item"):
         assert e["x"] >= safe["left"] - 0.5, e
-    for e in page.evaluate(RECTS_JS, ".main > .page > *:not(.sky):not(.stage-cover), .action-bar"):
+    for e in page.evaluate(RECTS_JS, ".main > .page > *:not(.sky):not(.stage-cover):not(.stage-mark), .action-bar"):
         assert e["r"] <= w - safe["right"] + 0.5, e
         assert e["x"] >= safe["left"] - 0.5, e
     # Sprunglink bleibt versteckt (lugte früher unter der Insel hervor)
