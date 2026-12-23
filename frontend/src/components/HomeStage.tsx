@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type RefObject, type TouchEvent } from "react";
 import { useI18n } from "../i18n";
 import { fmtPct, fmtW } from "../lib/format";
+import { setBarColor } from "../store/theme";
 import type { Snapshot } from "../lib/types";
 import { HomeScene } from "./HomeScene";
 import { PowerFlow } from "./PowerFlow";
@@ -86,22 +87,31 @@ export function StageBar({ snapshot }: { snapshot: Snapshot }) {
 
 /** Merkt sich, wie weit die Bühne aus dem Bild ist: .gone zeigt die schmale
  *  Leiste, .covered (ganz verdeckt) blendet das Haus aus, damit es unter den
- *  Karten nichts mehr kostet.
+ *  Karten nichts mehr kostet. Färbt die Browserleiste passend zum Himmel.
  *
  *  Bewusst ohne Scroll-Ereignis: Safari scrollt auf der Grafikkarte, ein Skript
  *  hinkt immer ein Bild hinterher. Genau das war als Ruckeln zu sehen. Das
  *  langsamere Ziehen des Hauses macht deshalb allein CSS (home.css). Beobachtet
  *  wird die Marke am Platz der Bühne, denn die Bühne selbst bleibt oben haften. */
-export function useStageGone(root: RefObject<HTMLElement | null>, active: boolean) {
+export function useStageGone(root: RefObject<HTMLElement | null>, active: boolean, sky: string) {
   useEffect(() => {
     const el = root.current, mark = el?.querySelector(".stage-mark");
     if (!active || !el || !mark) return;
+    let gone = false;
+    const paint = () => {
+      const name = gone ? "" : el.classList.contains("hm-night") ? "--sky-night" : "--sky-day";
+      setBarColor(name ? getComputedStyle(el).getPropertyValue(name).trim() : null);
+    };
     const io = new IntersectionObserver((e) => {
       const seen = e[e.length - 1].intersectionRatio;
-      el.classList.toggle("gone", seen < 0.3);
+      gone = seen < 0.3;
+      el.classList.toggle("gone", gone);
       el.classList.toggle("covered", seen <= 0.01);
+      paint();
     }, { threshold: [0, 0.01, 0.3] });
     io.observe(mark);
-    return () => io.disconnect();
-  }, [root, active]);
+    const mo = new MutationObserver(paint);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => { io.disconnect(); mo.disconnect(); setBarColor(null); };
+  }, [root, active, sky]);
 }

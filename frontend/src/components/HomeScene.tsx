@@ -130,8 +130,13 @@ const STARS: [number, number, number][] = [
   [47, 20, 0.36], [36, 32, 0.28], [22, 24, 0.4], [14, 44, 0.3], [30, 50, 0.24], [142, 34, 0.32], [77, -14, 0.24],
 ];
 
-/** Mond und Sterne hinter dem Dach, nur nachts und nur auf dunklem Grund
- *  (home.css); auf hellem sähen sie wie Flecken aus. */
+/** Himmel hinter der Szene: Tag und Nacht blenden ineinander und laufen nach
+ *  unten in den Seitengrund (hell oder dunkel) aus. */
+export function Sky({ night }: { night: boolean }) {
+  return <div className={`sky ${night ? "night" : ""}`} aria-hidden="true"><i className="sky-day" /><i className="sky-night" /></div>;
+}
+
+/** Mond und Sterne hinter dem Dach, nur nachts. */
 function NightSky({ show }: { show: boolean }) {
   return (
     <svg className={`hs-layer hs-night ${show ? "in" : ""}`} viewBox={VIEWBOX} aria-hidden="true">
@@ -139,9 +144,13 @@ function NightSky({ show }: { show: boolean }) {
         <radialGradient id="hs-moon" cx="36%" cy="32%" r="78%">
           <stop offset="0" stopColor="#fbfaf4" /><stop offset="0.62" stopColor="#ebe7da" /><stop offset="1" stopColor="#c2c1bd" />
         </radialGradient>
+        <radialGradient id="hs-halo">
+          <stop offset="0.3" stopColor="#e6ecfa" stopOpacity="0.2" /><stop offset="0.55" stopColor="#e6ecfa" stopOpacity="0.08" /><stop offset="1" stopColor="#e6ecfa" stopOpacity="0" />
+        </radialGradient>
       </defs>
       {STARS.map(([x, y, r]) => <circle key={`${x},${y}`} className={y < 1 ? "high" : undefined} cx={x} cy={y} r={r} fill="#eef2fb" opacity={0.35 + r} />)}
       <g className="hs-moon">
+        <circle cx="100" cy="4" r="15" fill="url(#hs-halo)" />
         <circle cx="100" cy="4" r="5.4" fill="url(#hs-moon)" />
         <g fill="#a9a89f" opacity="0.32">
           <ellipse cx="98.2" cy="2.7" rx="1.5" ry="1.2" /><ellipse cx="101.6" cy="5.6" rx="1.7" ry="1.3" />
@@ -152,9 +161,10 @@ function NightSky({ show }: { show: boolean }) {
   );
 }
 
-function Tag({ pos, icon, label, watts, tone, sub, link }: {
+function Tag({ pos, icon, label, watts, tone, sub, link, onSky = false }: {
   pos: string; icon: IconName; label: string; watts: number; tone: string; sub?: string; link?: string;
   /** steht auf dem Nachthimmel: helle Schrift, egal welches Design */
+  onSky?: boolean;
 }) {
   const inner = (
     <>
@@ -164,7 +174,8 @@ function Tag({ pos, icon, label, watts, tone, sub, link }: {
     </>
   );
   const cls = `hs-tag ${pos} tone-${tone} ${watts > 20 ? "on" : ""}`;
-  return link ? <Link to={link} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
+  const theme = onSky ? "dark" : undefined;
+  return link ? <Link to={link} className={cls} data-theme={theme}>{inner}</Link> : <div className={cls} data-theme={theme}>{inner}</div>;
 }
 
 export function HomeScene({ snapshot, className = "", links = true, onHouse }: {
@@ -215,8 +226,8 @@ export function HomeScene({ snapshot, className = "", links = true, onHouse }: {
         ))}
       </div>
       {onHouse && <button type="button" className="hs-tap" aria-label={t("home.showFlow")} onClick={onHouse} />}
-      <Tag pos="tl" icon="sun" label={t("flow.pv")} watts={pv} tone="pv" />
-      <Tag pos="tr" icon="grid" label={t("flow.grid")} watts={Math.abs(grid)} link={links ? "/tarif" : undefined}
+      <Tag pos="tl" icon="sun" label={t("flow.pv")} watts={pv} tone="pv" onSky={night} />
+      <Tag pos="tr" onSky={night} icon="grid" label={t("flow.grid")} watts={Math.abs(grid)} link={links ? "/tarif" : undefined}
            tone={grid < -20 ? "grid-export" : "grid-import"}
            sub={grid > 20 ? t("flow.importing") : grid < -20 ? t("flow.exporting") : t("home.balanced")} />
       <Tag pos="bl" icon="house" label={t("flow.house")} watts={snapshot.house_power} tone="house" />

@@ -146,16 +146,26 @@ def test_wall_shows_grid_balance(phone):
     assert "Netz" in (page.locator(".nb").get_attribute("aria-label") or "")
 
 
-def test_plain_background_and_moon_only_in_dark(phone):
-    """Kein Himmel und kein blauer Schimmer: oben steht der Seitengrund."""
+def test_night_sky_with_moon_in_both_themes(phone):
     for theme in ("light", "dark"):
         page = phone(scenario="all_night", theme=theme).open("/")
-        page.locator(".hs-night.in").first.wait_for(state="attached")
-        page.wait_for_timeout(1700)
-        assert page.locator(".sky").count() == 0
-        shown = float(page.locator(".hs-night").first.evaluate("e => getComputedStyle(e).opacity"))
-        assert (shown > 0.5) == (theme == "dark")
+        page.locator(".hs-night.in .hs-moon").wait_for(state="visible")
+        assert page.locator(".sky.night").count() == 1
+        # Werte stehen hell auf dunklem Himmel, die Seite bleibt im gewählten Design
+        color = page.locator(".hs-tag.tl .hs-tag-value").evaluate("e => getComputedStyle(e).color")
+        assert min(int(v) for v in color[4:-1].split(",")) > 200
         assert page.evaluate("document.documentElement.dataset.theme") == theme
+
+
+def test_sky_stays_behind_the_cards(phone):
+    """Der Himmel steht fest, die Karten schieben sich darüber. Ist die Bühne weg, ist er es auch."""
+    page = phone(scenario="all_night", theme="light").open("/")
+    sky = page.locator(".hm > .sky")
+    box = sky.bounding_box()
+    assert box["x"] == 0 and box["y"] == 0 and box["width"] == page.evaluate("document.documentElement.clientWidth")
+    page.evaluate("window.scrollTo(0, 900)")
+    page.wait_for_timeout(500)
+    assert not sky.is_visible()
 
 
 def test_chart_legend_never_covers_the_axis(phone):
