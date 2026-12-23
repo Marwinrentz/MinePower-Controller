@@ -80,7 +80,8 @@ def _hours_text(times: list[datetime]) -> str | None:
     labels = sorted(h for h, _n in top if _n >= 2) or [top[0][0]]
     if len(labels) == 1:
         return f"meist gegen {labels[0]:02d} Uhr"
-    return "meist gegen " + ", ".join(f"{h:02d}" for h in labels[:-1]) + f" und {labels[-1]:02d} Uhr"
+    first = ", ".join(f"{h:02d}" for h in labels[:-1])
+    return f"meist gegen {first} und {labels[-1]:02d} Uhr"
 
 
 def _device_name(message: str, marker: str) -> str | None:

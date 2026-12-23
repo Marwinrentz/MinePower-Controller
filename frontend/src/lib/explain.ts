@@ -10,6 +10,7 @@ import { fmtCt, fmtDuration, fmtTemp, fmtW } from "./format";
 import type { Snapshot, SnapshotDevice } from "./types";
 import { HEAT_ICON, heatKind } from "./heat";
 import type { IconName } from "../components/icons";
+import { st } from "../i18n/server";
 
 export type Tone = "pv" | "import" | "export" | "battery" | "car" | "water" | "warn" | "idle" | "err";
 
@@ -40,7 +41,7 @@ export function shortError(error: string | null | undefined): string {
   if (!error) return "";
   const host = error.match(/https?:\/\/([\w.-]+(?::\d+)?)/)?.[1];
   if (/proxy/i.test(error) && host) return tr("explain.hostDown", { host });
-  return error.replace(/^[A-Za-z]+(Error|Exception|Problem|Rejected)?: /, "").split(" – ")[0].slice(0, 120);
+  return st(error.replace(/^[A-Za-z]+(Error|Exception|Problem|Rejected)?: /, "")).split(" – ")[0].slice(0, 120);
 }
 
 export function startIn(reason: string): number | null {
@@ -66,7 +67,7 @@ export function wasteCauses(raw: string, t: T, skip: string[] = []): string[] {
     else if (/Keine steuerbare Last/.test(part)) out.push(t("explain.wNoLoads"));
     else if (/Alle steuerbaren Lasten sind offline/.test(part)) out.push(t("explain.wAllOffline"));
     else if (/am Maximum/.test(part)) out.push(t("explain.wAllMax"));
-    else out.push(part.replace(/\s*\(-?\d+ W\)/g, ""));
+    else out.push(st(part).replace(/\s*\(-?\d+ W\)/g, ""));
   }
   return out;
 }
@@ -160,7 +161,7 @@ export function carSentence(d: SnapshotDevice, t: T): { text: string; tone: Tone
       if (/nicht ladebereit|keine Leistung|^state=/.test(reason)) return { text: t("explain.carNotReady"), tone: "warn" };
       const other = commonReason(reason, "car", t);
       if (other) return other;
-      return { text: reason ? t("explain.carOther", { reason }) : t("explain.carIdle"), tone: "idle" };
+      return { text: reason ? t("explain.carOther", { reason: st(reason) }) : t("explain.carIdle"), tone: "idle" };
     }
   }
 }
@@ -197,7 +198,7 @@ export function waterSentence(d: SnapshotDevice, t: T): { text: string; tone: To
   if (d.mode === "off") return { text: t("explain.waterOff"), tone: "idle" };
   const other = commonReason(reason, "water", t);
   if (other) return other;
-  return { text: reason ? t("explain.waterOther", { reason }) : t("explain.waterIdle"), tone: "idle" };
+  return { text: reason ? t("explain.waterOther", { reason: st(reason) }) : t("explain.waterIdle"), tone: "idle" };
 }
 
 /** Wärmepumpe/Klimaanlage (regelt selbst): MinePower gibt frei oder nicht –

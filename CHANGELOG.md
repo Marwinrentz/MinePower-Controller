@@ -4,6 +4,24 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
+## 3.7.9 (2026-12-23)
+
+### Geändert
+- Übersicht: kein Himmel und kein blauer Schimmer mehr. Der Hintergrund ist schlicht hell oder dunkel, auch in der Wand-Ansicht. Mond und Sterne gibt es nur noch im dunklen Design
+- Beim Scrollen zieht das Haus langsamer als die Karten und verschwindet hinter ihnen, ohne Skript. Browser ohne diese Technik (iOS vor 26) lassen das Haus stehen, die Karten schieben sich darüber
+- Statistik am Handy: Kennzahlen in zwei Spalten, kürzere Knöpfe, Ladevorgänge ohne seitliches Scrollen
+- Legende der Diagramme steht darunter und bricht um. Antippen blendet eine Linie aus
+- Push-Mitteilungen kommen in der Sprache des Geräts
+- In der Android-App steht unter „Mehr“ der Knopf „Server ändern“
+
+### Behoben
+- Diagramme am Handy: Bei mehreren Geräten lag die Legende auf den Uhrzeiten
+- Hilfetexte am Handy waren am Rand abgeschnitten und stehen jetzt über der Leiste unten
+- Englisch: rund 400 fehlende Texte ergänzt, auch Diagramme, Gerätefelder, Anleitungen, Diagnose und Fehlermeldungen des Servers
+- Push: Meldete der Push-Dienst ein Gerät einmal fälschlich als unbekannt, kam dort nie wieder etwas an. Der Server prüft jetzt nach, und die App holt sich bei Bedarf selbst eine neue Anmeldung
+- Push: Eine zweite Mitteilung zum selben Thema kam lautlos an
+- Push: Das Anmelden zeigt an, dass es läuft, und nennt bei Fehlern die Ursache
+
 ## 3.7.8 (2026-12-23)
 
 ### Neu

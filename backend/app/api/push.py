@@ -34,6 +34,7 @@ class SubscribeIn(BaseModel):
     keys: Keys
     topics: list[Literal["price", "car", "battery", "surplus", "fault"]] = Field(max_length=10)
     quiet_night: bool = True
+    lang: Literal["de", "en"] = "de"
 
 
 class EndpointIn(BaseModel):
@@ -76,7 +77,7 @@ async def subscribe(body: SubscribeIn, user: User = Depends(get_current_user), d
     row.user_id = user.id
     row.p256dh, row.auth = body.keys.p256dh, body.keys.auth
     row.topics = [t for t in push.TOPICS if t in body.topics]
-    row.quiet_night = body.quiet_night
+    row.quiet_night, row.lang = body.quiet_night, body.lang
     await db.commit()
     return {"subscribed": True, "topics": row.topics, "quiet_night": row.quiet_night}
 
@@ -92,8 +93,13 @@ async def unsubscribe(body: EndpointIn, user: User = Depends(get_current_user), 
 
 @router.post("/test")
 async def test(body: EndpointIn, user: User = Depends(get_current_user)):
-    result = await push.broadcast(push.Message("test", "MinePower", "Push funktioniert auf diesem Gerät"),
+    result = await push.broadcast(push.Message("test", "MinePower", "Push funktioniert auf diesem Gerät",
+                                               en=("MinePower", "Push works on this device")),
                                   user_id=user.id, endpoint=body.endpoint)
     if not result["sent"]:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Der Push-Dienst hat die Mitteilung nicht angenommen")
-    return result
+        # Die Ursache mitgeben: „ging nicht“ hilft bei der Suche niemandem
+        why = result["errors"][0] if result["errors"] else "Gerät nicht angemeldet, Push aus- und wieder einschalten"
+        # 410: Die App holt sich daraufhin selbst eine neue Anmeldung
+        code = status.HTTP_502_BAD_GATEWAY if result["errors"] and why != push.GONE else status.HTTP_410_GONE
+        raise HTTPException(code, f"Push nicht zugestellt: {why}")
+    return {"sent": result["sent"], "failed": result["failed"]}

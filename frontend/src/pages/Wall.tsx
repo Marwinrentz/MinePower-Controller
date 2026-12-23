@@ -12,7 +12,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BalanceMeter } from "../components/BalanceMeter";
-import { HomeScene, Sky, sceneNight } from "../components/HomeScene";
+import { HomeScene, sceneNight } from "../components/HomeScene";
 import { Icon, type IconName } from "../components/icons";
 import { useI18n } from "../i18n";
 import { get } from "../lib/api";
@@ -21,6 +21,7 @@ import { fmtCt, fmtKwh, fmtPct, fmtTemp, fmtW } from "../lib/format";
 import { HEAT_ICON, HEAT_LABEL, HEAT_TONE, devPower, devTemp, heatKind } from "../lib/heat";
 import type { Snapshot, SnapshotDevice, Statistics } from "../lib/types";
 import { useLive } from "../store/live";
+import { st } from "../i18n/server";
 
 /** Bildschirm wach halten, solange die Wand-Ansicht offen ist.
  *  Ohne das schaltet sich ein Tablet nach zwei Minuten ab – und ein
@@ -86,7 +87,7 @@ function useClock(): Date {
 function overallState(s: Snapshot, t: (k: string, v?: Record<string, string | number>) => string) {
   const offline = s.devices.filter((d) => d.enabled && !d.online);
   const failed = s.devices.filter((d) => d.command_error);
-  if (s.safety) return { tone: "err", headline: t("dash.stateSafety"), sub: s.safety };
+  if (s.safety) return { tone: "err", headline: t("dash.stateSafety"), sub: st(s.safety) };
   if (s.paused) return { tone: "warn", headline: t("dash.statePaused"), sub: t("dash.statePausedSub") };
   if (failed.length) return { tone: "err", headline: t("dash.commandFailed"), sub: failed.map((d) => d.name).join(", ") };
   if (offline.length) return { tone: "warn", headline: t("dash.deviceOffline"), sub: offline.map((d) => d.name).join(", ") };
@@ -124,7 +125,7 @@ function rows(s: Snapshot, t: T): Row[] {
     const p = s.battery.power, plan = s.battery_plan;
     out.push({ key: "bat", icon: "battery", tone: "battery", name: t("flow.battery"), watts: Math.abs(p), meta: fmtPct(s.battery.soc),
                level: s.battery.soc,
-               text: plan && plan.intent !== "auto" ? plan.reason : p > 30 ? t("flow.charging") : p < -30 ? t("flow.discharging") : t("flow.idle") });
+               text: plan && plan.intent !== "auto" ? st(plan.reason) : p > 30 ? t("flow.charging") : p < -30 ? t("flow.discharging") : t("flow.idle") });
   }
   return [...out, ...devs.filter((d) => d.category === "wallbox").map((d) => deviceRow(d, t)),
           ...devs.filter((d) => d.category === "water_heater").map((d) => deviceRow(d, t))].slice(0, 6);
@@ -183,7 +184,6 @@ export function Wall() {
 
   return (
     <div className={`wall tone-${state.tone} ${dim ? "dim" : ""}`} data-theme={sceneNight(snapshot) ? "dark" : undefined}>
-      <Sky night={sceneNight(snapshot)} />
       <header className="wall-head">
         <div className="wall-say">
           <h1 className="wall-headline">{state.headline}</h1>

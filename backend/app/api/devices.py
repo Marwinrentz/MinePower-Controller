@@ -420,7 +420,8 @@ def _validate_heat(settings: dict) -> None:
 
     kind = settings.get("kind")
     if kind is not None and kind not in HEAT_KINDS:
-        raise HTTPException(422, "Art muss " + ", ".join(f"'{k}'" for k in HEAT_KINDS) + " sein.")
+        kinds = ", ".join(f"'{k}'" for k in HEAT_KINDS)
+        raise HTTPException(422, f"Art muss {kinds} sein.")
     if settings.get("self_regulating") is not None and not isinstance(settings["self_regulating"], bool):
         raise HTTPException(422, "Selbstregelung muss ja oder nein sein.")
     for key, label in (("min_on_s", "Mindestlaufzeit"), ("min_off_s", "Mindestpause")):

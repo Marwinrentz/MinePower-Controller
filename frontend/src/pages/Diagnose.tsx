@@ -17,6 +17,7 @@ import { fmtAgo, fmtClock, fmtDay, fmtNum, fmtW } from "../lib/format";
 import type { AppEvent, Finding } from "../lib/types";
 import { useAuth } from "../store/auth";
 import { toast } from "../store/toast";
+import { st } from "../i18n/server";
 
 type Tab = "findings" | "devices" | "regulation" | "events" | "log";
 type Range = "24h" | "7d" | "30d";
@@ -113,13 +114,13 @@ function Findings() {
             <li key={i} className={`finding level-${f.level}`}>
               <div className="finding-head">
                 <span className="finding-icon"><Icon name={LEVEL_ICON[f.level]} size={20} /></span>
-                <h3>{f.title}</h3>
+                <h3>{st(f.title)}</h3>
                 {f.count != null && f.count > 1 && <Badge>{t("diag.count", { n: f.count })}</Badge>}
                 <Badge tone={f.level === "error" ? "err" : f.level === "warn" ? "warn" : "info"}>{t(`diag.level.${f.level}`)}</Badge>
               </div>
               <div className="finding-body">
-                <p><strong>{t("diag.cause")}: </strong>{f.detail}</p>
-                {f.fix && <p className="finding-fix"><strong>{t("diag.fix")}: </strong>{f.fix}</p>}
+                <p><strong>{t("diag.cause")}: </strong>{st(f.detail)}</p>
+                {f.fix && <p className="finding-fix"><strong>{t("diag.fix")}: </strong>{st(f.fix)}</p>}
               </div>
             </li>
           ))}
@@ -131,9 +132,9 @@ function Findings() {
             <li key={`ok-${i}`} className="finding level-ok">
               <div className="finding-head">
                 <span className="finding-icon"><Icon name="check" size={20} /></span>
-                <h3>{f.title}</h3>
+                <h3>{st(f.title)}</h3>
               </div>
-              <div className="finding-body"><p>{f.detail}</p></div>
+              <div className="finding-body"><p>{st(f.detail)}</p></div>
             </li>
           ))}
         </ul>
@@ -167,8 +168,8 @@ function Devices() {
     setTesting(d.id);
     try {
       const r = await post<{ ok: boolean; message: string }>(`/api/devices/${d.id}/test`);
-      if (r.ok) toast.ok(r.message || t("diag.testOk", { name: d.name }));
-      else toast.err(`${d.name}: ${r.message}`);
+      if (r.ok) toast.ok(st(r.message) || t("diag.testOk", { name: d.name }));
+      else toast.err(`${d.name}: ${st(r.message)}`);
     } catch (e) {
       toast.err(e instanceof Error ? e.message : String(e));
     } finally { setTesting(null); }
@@ -179,7 +180,7 @@ function Devices() {
         <Card><p className="err-text" role="alert">{t("diag.loopStalled")}</p></Card>
       )}
       {diag.measurements && diag.measurements.failures > 0 && (
-        <Card><p className="err-text" role="alert">{t("diag.spoolWaiting")}: {diag.measurements.last_error}</p></Card>
+        <Card><p className="err-text" role="alert">{t("diag.spoolWaiting")}: {st(diag.measurements.last_error)}</p></Card>
       )}
       <ul className="diag-devices">
         {diag.devices.map((d) => (
@@ -201,9 +202,9 @@ function Devices() {
                 <><dt>{t("diag.reads")}</dt>
                   <dd className="num">{t("diag.readsValue", { ok: d.reads_ok, failed: d.reads_failed ?? 0 })}</dd></>
               )}
-              {d.last_error && (<><dt>{t("diag.lastError")}</dt><dd className="err-text">{d.last_error}</dd></>)}
-              {d.command_error && (<><dt>{t("diag.commandError")}</dt><dd className="err-text">{d.command_error}</dd></>)}
-              {typeof d.decision?.reason === "string" && (<><dt>{t("diag.decision")}</dt><dd>{String(d.decision.reason)}</dd></>)}
+              {d.last_error && (<><dt>{t("diag.lastError")}</dt><dd className="err-text">{st(d.last_error)}</dd></>)}
+              {d.command_error && (<><dt>{t("diag.commandError")}</dt><dd className="err-text">{st(d.command_error)}</dd></>)}
+              {typeof d.decision?.reason === "string" && (<><dt>{t("diag.decision")}</dt><dd>{st(d.decision.reason)}</dd></>)}
               {Object.keys(d.sent ?? {}).length > 0 && (
                 <><dt>{t("diag.sent")}</dt><dd className="num">{Object.entries(d.sent).map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}</dd></>
               )}
@@ -320,7 +321,7 @@ function Events() {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (events ?? []).filter((e) => !q || e.message.toLowerCase().includes(q));
+    return (events ?? []).filter((e) => !q || st(e.message).toLowerCase().includes(q));
   }, [events, query]);
 
   const groups = useMemo(() => {
@@ -359,7 +360,7 @@ function Events() {
                     <li key={e.id} className={`event level-${e.level}`}>
                       <span className="event-time num">{fmtClock(e.time)}</span>
                       <span className="event-dot" aria-hidden="true" />
-                      <span className="event-msg">{e.message}</span>
+                      <span className="event-msg">{st(e.message)}</span>
                       <span className="event-cat">{e.category}</span>
                     </li>
                   ))}

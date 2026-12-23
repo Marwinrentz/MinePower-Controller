@@ -67,8 +67,8 @@ class PlausibilityTracker:
             discharging = battery_power is not None and battery_power < -100.0
             if grid < -EXPORT_W and pv < NO_PV_W and not discharging:
                 active["export_without_source"] = (
-                    f"Netz {grid:+.0f} W (Einspeisung) bei PV {pv:.0f} W"
-                    + ("" if battery_power is None else f" und Batterie {battery_power:+.0f} W") + ".")
+                    f"Netz {grid:+.0f} W (Einspeisung) bei PV {pv:.0f} W." if battery_power is None else
+                    f"Netz {grid:+.0f} W (Einspeisung) bei PV {pv:.0f} W und Batterie {battery_power:+.0f} W.")
         if pv > NIGHT_PV_W and local_hour in NIGHT_HOURS:
             active["pv_at_night"] = f"PV {pv:.0f} W um {local_hour} Uhr."
         for key in list(self._since):

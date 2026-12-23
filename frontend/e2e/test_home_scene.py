@@ -100,30 +100,42 @@ def test_house_on_top_then_switch_then_info(phone):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
-def test_stage_leaves_on_scroll_and_bar_appears(phone):
+def test_stage_hides_behind_the_cards_and_bar_appears(phone):
     page = phone(scenario="all_devices", reduced=False).open("/")
     bar = page.locator(".hm-bar")
     assert not bar.is_visible()
     page.evaluate("window.scrollTo(0, 800)")
     page.wait_for_timeout(600)
     assert bar.is_visible()
-    assert page.locator(".stage").evaluate("e => e.getBoundingClientRect().bottom") < 0
+    # Ganz verdeckt wird das Haus ausgeblendet und kostet nichts mehr
+    assert not page.locator(".stage").is_visible()
     page.evaluate("window.scrollTo(0, 0)")
     page.wait_for_timeout(600)
     assert not bar.is_visible() and page.locator(".stage").is_visible()
 
 
-def test_stage_scrolls_like_any_other_content(phone):
-    """Kein Skript bewegt die Bühne: Safari zeigte das als Ruckeln."""
-    page = phone(scenario="all_devices", reduced=False).open("/")
-    page.locator(".hd").first.wait_for(state="visible")
-    top = "s => document.querySelector(s).getBoundingClientRect().top"
-    before = [page.evaluate(top, s) for s in (".stage", ".hm-head", ".hd")]
-    page.evaluate("window.scrollTo(0, 200)")
-    page.wait_for_timeout(300)
-    after = [page.evaluate(top, s) for s in (".stage", ".hm-head", ".hd")]
-    assert all(abs(x - y - 200) < 2 for x, y in zip(before, after))
-    assert page.locator(".stage").get_attribute("style") in (None, "")
+def test_house_moves_slower_than_the_cards_without_script(phone):
+    """Das Haus zieht halb so schnell wie die Karten und liegt hinter ihnen.
+    Kein Skript bewegt es: Safari zeigte das als Ruckeln."""
+    for profile in ("iphone15", "android360"):
+        page = phone(profile=profile, scenario="all_devices", reduced=False).open("/")
+        page.locator(".hd").first.wait_for(state="visible")
+        page.add_style_tag(content=".update-banner { display: none !important; }")
+        page.wait_for_timeout(200)
+        top = "s => document.querySelector(s).getBoundingClientRect().top"
+        before = [page.evaluate(top, s) for s in (".stage-box", ".hm-head", ".hd")]
+        page.evaluate("window.scrollTo(0, 200)")
+        page.wait_for_timeout(300)
+        after = [page.evaluate(top, s) for s in (".stage-box", ".hm-head", ".hd")]
+        house, *cards = [x - y for x, y in zip(before, after)]
+        assert all(abs(c - 200) < 2 for c in cards) and 80 < house < 120
+        assert page.locator(".stage").get_attribute("style") in (None, "")
+        # Wo sich Haus und Infobox überlagern, liegt die Infobox oben
+        assert page.evaluate("""() => {
+          window.scrollTo(0, 330);
+          const r = document.querySelector('.hm-head').getBoundingClientRect();
+          return !!document.elementFromPoint(r.left + r.width / 2, r.top + 12)?.closest('.hm-head, .hm-right, .hm > *:not(.stage)');
+        }""")
 
 
 def test_wall_shows_grid_balance(phone):
@@ -134,16 +146,27 @@ def test_wall_shows_grid_balance(phone):
     assert "Netz" in (page.locator(".nb").get_attribute("aria-label") or "")
 
 
-def test_night_sky_with_moon_in_both_themes(phone):
+def test_plain_background_and_moon_only_in_dark(phone):
+    """Kein Himmel und kein blauer Schimmer: oben steht der Seitengrund."""
     for theme in ("light", "dark"):
-        ph = phone(scenario="all_night", theme=theme)
-        page = ph.open("/")
-        page.locator(".hs-night.in .hs-moon").wait_for(state="visible")
-        assert page.locator(".sky.night").count() == 1
-        # Werte stehen hell auf dunklem Himmel, die Seite bleibt im gewählten Design
-        color = page.locator(".hs-tag.tl .hs-tag-value").evaluate("e => getComputedStyle(e).color")
-        assert min(int(v) for v in color[4:-1].split(",")) > 200
+        page = phone(scenario="all_night", theme=theme).open("/")
+        page.locator(".hs-night.in").first.wait_for(state="attached")
+        page.wait_for_timeout(1700)
+        assert page.locator(".sky").count() == 0
+        shown = float(page.locator(".hs-night").first.evaluate("e => getComputedStyle(e).opacity"))
+        assert (shown > 0.5) == (theme == "dark")
         assert page.evaluate("document.documentElement.dataset.theme") == theme
+
+
+def test_chart_legend_never_covers_the_axis(phone):
+    """Mit vielen Geräten lag die zweite Zeile der Legende auf den Uhrzeiten."""
+    for profile in ("android360", "iphone15"):
+        page = phone(profile=profile, scenario="all_devices").open("/")
+        page.locator(".chart-legend").first.scroll_into_view_if_needed()
+        rects = page.evaluate("""() => [...document.querySelectorAll('.chart-legend')].map(l => [
+          l.getBoundingClientRect().top - l.previousElementSibling.getBoundingClientRect().bottom,
+          l.scrollWidth - l.clientWidth])""")
+        assert rects and all(gap >= 0 and over <= 0 for gap, over in rects)
 
 
 def test_charts_never_appear_while_scrolling(phone):

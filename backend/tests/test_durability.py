@@ -362,11 +362,11 @@ async def test_schema_migrates_an_older_database_and_backs_it_up_first(tmp_path,
         columns = {r[1] for r in (await conn.execute(text("PRAGMA table_info(users)"))).all()}
         revision = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar()
     assert {"prefs", "password_changed_at"} <= columns
-    assert revision == "0006"
+    assert revision == "0007"
     saved = list(tmp_path.glob("pre-migration-*.json"))
     assert len(saved) == 1
     dump = json.loads(saved[0].read_text())
-    assert dump["tables"]["users"][0]["email"] == "alt@example.com" and dump["to_revision"] == "0006"
+    assert dump["tables"]["users"][0]["email"] == "alt@example.com" and dump["to_revision"] == "0007"
     # Das alte Konto ist mit dem neuen Schema lesbar
     async with async_session() as db:
         user = (await db.scalars(select(User))).one()
@@ -383,7 +383,7 @@ async def test_fresh_database_gets_schema_without_backup(tmp_path, monkeypatch):
         await conn.run_sync(Base.metadata.drop_all)
     await startup.init_db()
     async with engine.connect() as conn:
-        assert (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar() == "0006"
+        assert (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar() == "0007"
     assert list(tmp_path.glob("pre-migration-*")) == []
     assert await count(User) == 0
 
