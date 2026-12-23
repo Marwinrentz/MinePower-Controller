@@ -1,12 +1,14 @@
 /* ============================================================================
-   Hausszene, Handy-Übersicht, Wand-Ansicht (3.7.5)
+   Hausszene, Handy-Übersicht, Wand-Ansicht
    ========================================================================== */
 
 /* ---------------------------------------------------------------- Szene */
 .hs { position: relative; width: 100%; }
-.hs-svg { display: block; height: auto; overflow: visible; width: 100%; }
-.hs-img { transition: opacity 1400ms ease; }
-.hs-part { opacity: 0; transition: opacity 700ms var(--ease-out); }
+.hs-art { aspect-ratio: 151 / 119; position: relative; width: 100%; }
+.hs-layer { height: 100%; inset: 0; overflow: visible; position: absolute; width: 100%; }
+.hs-img { -webkit-user-drag: none; position: absolute; transition: opacity 1400ms ease; user-select: none; }
+.fl-canvas { height: 100%; inset: 0; pointer-events: none; position: absolute; width: 100%; }
+.hs-part { inset: 0; opacity: 0; pointer-events: none; position: absolute; transition: opacity 700ms var(--ease-out); }
 .hs-part.in { animation: hs-in 700ms var(--ease-out) both; opacity: 1; }
 @keyframes hs-in { from { opacity: 0; } }
 
@@ -29,40 +31,38 @@
 .main:has(> .hm) { isolation: isolate; position: relative; }
 .hm { --stage-h: min(108vw, 440px); }
 
-/* Himmel hinter der Szene. Nachts bleibt er bis unter das Haus dunkel und
-   läuft dann in den Seitengrund aus, im hellen wie im dunklen Design. */
-:root { --sky-day: #cbdeee; --sky-night: #131f3b; }
-[data-theme="dark"] { --sky-day: #1a222b; --sky-night: #111a30; }
-.sky { height: calc(var(--safe-top) + var(--stage-h) + 150px); left: 0; pointer-events: none; position: absolute; right: 0; top: 0; z-index: -1; }
+/* Himmel hinter dem Haus. Er endet mit der Hausszene: Schalter und Karten
+   stehen immer auf dem Seitengrund. Im hellen Design ist die Nacht eine
+   Dämmerung, die zum Horizont hin hell wird; im dunklen geht der Himmel ohne
+   Kante in den Grund über, weil beide denselben Blauton haben. */
+:root { --sky-day: #cbdeee; --sky-night: #263a5e; }
+[data-theme="dark"] { --sky-day: #18212e; --sky-night: #101a30; }
+.sky { height: calc(var(--safe-top) + var(--stage-h) + var(--s4)); left: 0; pointer-events: none; position: absolute; right: 0; top: 0; z-index: -1; }
 .sky i { inset: 0; position: absolute; transition: opacity 1400ms ease; }
 .sky-day { background: linear-gradient(var(--sky-day), transparent); }
-.sky-night {
-  --n: color-mix(in srgb, var(--sky-night) 82%, #3a5488); opacity: 0;
-  background: linear-gradient(var(--sky-night), var(--n) calc(100% - 165px), color-mix(in srgb, var(--n) 82%, transparent) calc(100% - 118px), color-mix(in srgb, var(--n) 42%, transparent) calc(100% - 62px), color-mix(in srgb, var(--n) 12%, transparent) calc(100% - 22px), transparent);
-}
-[data-theme="dark"] .sky-night { --n: #0f1728; }
+.sky-night { background: linear-gradient(#263a5e, #3d5580 20%, #64799f 38%, #93a4c0 54%, #bfcad9 69%, #dfe5ed 83%, var(--bg)); opacity: 0; }
+[data-theme="dark"] .sky-night { background: linear-gradient(var(--sky-night), #0f1728 45%, var(--bg)); }
 .sky.night .sky-night { opacity: 1; } .sky.night .sky-day { opacity: 0; }
 .stage, .wall { color: var(--text); }
 .hs-tag, .hs-tag-label { transition: color 1400ms ease; }
+.hs-tag[data-theme="dark"] { --text-dim: #c3cfe2; }
+[data-theme="dark"] .hs-tag { --text-dim: #93a1b6; }
 .hs-night { opacity: 0; transition: opacity 1400ms ease; }
 .hs-night.in { opacity: 1; }
-.hs-moon { transform: translateY(10px); transition: transform 1800ms var(--ease-out); }
-.hs-night.in .hs-moon { transform: none; }
 /* Wand: Mond und Sterne unterhalb der Überschrift halten */
-.wall .hs-night.in .hs-moon { transform: translateY(8px); }
+.wall .hs-moon { transform: translateY(8px); }
 .wall .hs-night .high { display: none; }
-.hm-night .vsw { background: color-mix(in srgb, var(--surface-3) 78%, transparent); }
 
 /* Statusleiste: Inhalt läuft weich unter Uhr und Akku aus */
 .hm::after { background: linear-gradient(var(--bg) 60%, transparent); content: ""; height: calc(var(--safe-top) * 1.35); left: 0; opacity: 0; pointer-events: none; position: fixed; right: 0; top: 0; transition: opacity 200ms; z-index: 19; }
 .hm.gone::after { opacity: 1; }
 
 /* Ansicht: Haus oder Energiefluss */
-.vsw { align-self: center; background: color-mix(in srgb, var(--text-dim) 16%, transparent); border-radius: var(--r-full); display: grid; grid-template-columns: 1fr 1fr; max-width: 300px; padding: 3px; position: relative; width: 100%; }
+.vsw { align-self: center; background: var(--track); border-radius: var(--r-full); display: grid; grid-template-columns: 1fr 1fr; max-width: 300px; padding: 3px; position: relative; width: 100%; }
 .vsw button { background: none; border: 0; border-radius: var(--r-full); color: var(--text-dim); cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; position: relative; transition: color 260ms; }
 .vsw button[aria-checked="true"] { color: var(--text-strong); }
-.vsw-thumb { background: var(--surface); border-radius: var(--r-full); bottom: 3px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16); left: 3px; position: absolute; top: 3px; transition: transform 460ms cubic-bezier(0.3, 1.25, 0.4, 1); width: calc(50% - 3px); }
-[data-theme="dark"] .vsw-thumb { background: #38414e; }
+.vsw-thumb { background: var(--surface); border-radius: var(--r-full); bottom: 3px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16); left: 3px; position: absolute; top: 3px; transition: transform 320ms var(--ease-out); width: calc(50% - 3px); }
+[data-theme="dark"] .vsw-thumb { background: var(--thumb); box-shadow: none; }
 .vsw.flow .vsw-thumb { transform: translateX(100%); }
 
 /* Aussage im selben Rahmen wie am Desktop */
@@ -87,7 +87,7 @@
 .stage-pane.out * { animation-play-state: paused !important; }
 /* Beide Ansichten gleich hoch: der Schalter darunter bleibt beim Wechsel stehen */
 .stage-pane.house .hs { align-items: center; display: flex; height: var(--stage-h); justify-content: center; }
-.stage-pane.house .hs-svg { flex-shrink: 0; width: min(100vw, 430px); }
+.stage-pane.house .hs-art { flex-shrink: 0; width: min(100vw, 430px); }
 .stage-pane.flow { height: var(--stage-h); }
 .stage-pane.flow .pflow { margin: -12px auto 0; width: calc((var(--stage-h) + 12px) * 400 / 510); }
 .stage .pflow.dense .pflow-sub { max-width: calc(var(--stage-h) * 0.19); }
@@ -135,15 +135,15 @@ button.pflow-node { background: none; border: 0; color: inherit; cursor: pointer
 .hd.offline .hd-figures { opacity: 0.5; }
 .hd-bar { background: var(--surface-3); border-radius: var(--r-full); display: block; height: 6px; position: relative; }
 .hd > .hd-bar { margin-top: 10px; }
-.hd-fill { background: var(--tc); border-radius: inherit; display: block; height: 100%; opacity: 0.55; transition: width 800ms var(--ease-out), opacity 400ms; }
+.hd-fill { background: var(--tc); border-radius: inherit; display: block; height: 100%; opacity: 0.7; transition: width 800ms var(--ease-out), opacity 400ms; }
 .on > .hd-bar .hd-fill { opacity: 1; }
 .hd-mark { background: var(--text-strong); border-radius: 1px; bottom: -3px; position: absolute; top: -3px; width: 2px; }
-.hd .segment { display: flex; flex-wrap: nowrap; margin-top: 14px; }
-.hd .segment button { flex: 1 1 auto; padding: 0 var(--s2); }
-/* Vier Betriebsarten nebeneinander: Symbol oben, Text darf umbrechen */
-.heat-control .segment { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.heat-control .segment button { flex-direction: column; font-size: 13px; gap: 3px; justify-content: flex-start; line-height: 1.15; min-height: 60px; padding: 8px 2px 6px; }
-.heat-control .segment-label { white-space: normal; }
+.hd .segment { margin-top: 14px; }
+/* Betriebsarten nebeneinander, bei jedem Gerät gleich gebaut: Symbol oben,
+   Text darunter darf umbrechen */
+.hd .segment, .quick .segment { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; grid-template-columns: none; }
+.hd .segment button, .quick .segment button { flex-direction: column; font-size: 13px; font-weight: 600; gap: 4px; justify-content: flex-start; line-height: 1.15; min-height: 60px; padding: 9px 2px 6px; }
+.hd .segment-label, .quick .segment-label { white-space: normal; }
 .heat-boost { margin-top: 8px; min-height: 46px; width: 100%; }
 .heat-boost.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
@@ -234,10 +234,10 @@ button.pflow-node { background: none; border: 0; color: inherit; cursor: pointer
   .wall-foot { align-items: flex-start; flex-direction: column; gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hs-img, .hs-part, .hs-night, .hs-moon, .sky i, .hs-tag, .hs-tag-label, .hd-fill, .wall, .vsw-thumb, .stage-box, .stage-pane, .hm-bar { transition: none; }
+  .hs-img, .hs-part, .hs-night, .sky i, .hs-tag, .hs-tag-label, .hd-fill, .wall, .vsw-thumb, .stage-box, .stage-pane, .hm-bar { transition: none; }
   .stage-pane.out { transform: none !important; }
   .hs-part.in { animation: none; }
 }
 
 /* Weggescrollte Bühne steht still */
-.gone .stage :is(.fl-run, .fa *) { animation-play-state: paused !important; }
+.gone .stage .fa * { animation-play-state: paused !important; }

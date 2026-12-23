@@ -15,7 +15,7 @@ let barColor: string | null = null;
  *  die Übersicht oben steht, die Farbe ihres Himmels. */
 function paintBar() {
   const dark = document.documentElement.dataset.theme === "dark";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColor ?? (dark ? "#0d1015" : "#f3f5f8"));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColor ?? (dark ? "#0b1019" : "#f3f5f8"));
 }
 export function setBarColor(color: string | null) {
   barColor = color;

@@ -1,6 +1,6 @@
 /** Bedienung je Gerät als Auswahl – überall gleich gebaut (Handy-Übersicht und
- *  Schnellzugriff am Desktop): Auto und Batterie mit Automatik, Eingriff und
- *  Aus bzw. Sperren, Wärmegeräte mit ihren Betriebsarten und dem Boost. */
+ *  Schnellzugriff am Desktop): Auto und Wärmegeräte mit ihren Betriebsarten,
+ *  dazu der Boost; die Batterie mit Normal, Laden und Halten. */
 import { useEffect, useMemo, useState } from "react";
 import type { T } from "../i18n";
 import { post } from "../lib/api";
@@ -11,26 +11,35 @@ import type { Snapshot, SnapshotDevice } from "../lib/types";
 import { useDeviceCommand } from "../lib/useCommand";
 import { toast } from "../store/toast";
 import { confirmTouch } from "./Confirm";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 import { Button, Segment, type SegmentOption } from "./ui";
 
+type CarMode = "pv_only" | "min_pv" | "pv_price" | "target" | "fast" | "off";
+const CAR_ICON: Record<CarMode, IconName> = { pv_only: "sun", min_pv: "plug", pv_price: "price", target: "clock", fast: "bolt", off: "power" };
+
+/** Auto: dieselben Betriebsarten wie auf der Detailseite. Platz ist für vier;
+ *  läuft gerade eine der selteneren (Minimum, Zielladung), steht sie an
+ *  zweiter Stelle. */
 export function CarControl({ dev, t, size }: { dev: SnapshotDevice; t: T; size?: "md" | "lg" }) {
-  const confirmed = useMemo(() => ({ override: dev.override ?? null }), [dev.override]);
+  const confirmed = useMemo(() => ({ mode: dev.mode ?? "pv_only", override: dev.override ?? null }), [dev.mode, dev.override]);
   const cmd = useDeviceCommand(dev.id, confirmed);
   const override = cmd.shown<string | null>("override", confirmed.override);
-  const value = override === "fast" ? "fast" : override === "stop" ? "stop" : "auto";
-  const choose = async (v: string) => {
-    if (v === "fast" && !(await confirmFast(t))) return;
-    void cmd.send(v, undefined, { override: v === "auto" ? null : v });
+  const mode = cmd.shown<string>("mode", confirmed.mode) as CarMode;
+  const value: CarMode = override === "fast" ? "fast" : override === "stop" ? "off" : mode;
+  const choose = async (v: CarMode) => {
+    if (v === "off") return void cmd.send("stop", undefined, { override: "stop" });
+    if (v === "fast") {
+      if (!(await confirmFast(t))) return;
+      return void cmd.send("fast", undefined, { override: "fast" });
+    }
+    if (override) await cmd.send("auto", undefined, { override: null });
+    if (mode !== v) await cmd.send("set_mode", v, { mode: v });
   };
+  const second: CarMode = mode === "min_pv" || mode === "target" ? mode : "pv_price";
   return (
-    <Segment size={size} ariaLabel={t("car.mode")} value={value} onChange={(v) => void choose(v)}
-             pending={cmd.pending("override") ? value : null}
-             options={[
-               { value: "auto", label: t("home.carAuto"), icon: "auto" },
-               { value: "fast", label: t("modes.car.fast"), icon: "bolt" },
-               { value: "stop", label: t("modes.car.off"), icon: "power" },
-             ]} />
+    <Segment<CarMode> size={size} ariaLabel={t("car.mode")} value={value} onChange={(v) => void choose(v)}
+             pending={cmd.pending("mode") || cmd.pending("override") ? value : null}
+             options={(["pv_only", second, "fast", "off"] as CarMode[]).map((m) => ({ value: m, label: t(`modes.car.${m}`), icon: CAR_ICON[m] }))} />
   );
 }
 
@@ -84,7 +93,7 @@ export function BatteryControl({ snapshot, t, size }: { snapshot: Snapshot; t: T
     window.setTimeout(() => setWant((w) => (w === v ? null : w)), 25_000);
     try {
       await post("/api/battery/manual", v === "auto" ? { action: v } : { action: v, minutes: 60 });
-      toast.ok(v === "auto" ? t("bat.stopped") : t("bat.started"));
+      toast.ok(v === "auto" ? t("home.batNormalOn") : t("bat.started"));
     } catch (e) {
       setWant(null);
       toast.err(e instanceof Error ? e.message : String(e));
@@ -96,7 +105,7 @@ export function BatteryControl({ snapshot, t, size }: { snapshot: Snapshot; t: T
     : { value: "no_discharge", label: t("home.batKeep"), icon: "shield", title: t("bat.act.no_discharge") };
   return (
     <Segment size={size} ariaLabel={t("bat.manualTitle")} value={value} onChange={(v) => void choose(v)} pending={want}
-             options={[{ value: "auto", label: t("bat.act.auto"), icon: "auto" },
+             options={[{ value: "auto", label: t("home.batNormal"), icon: "battery" },
                        { value: "charge", label: t("bat.act.charge"), icon: "bolt" }, third]} />
   );
 }

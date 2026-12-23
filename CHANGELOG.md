@@ -4,6 +4,18 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
+## 3.7.7 (unveröffentlicht)
+
+### Geändert
+- Nachthimmel im hellen Design als Dämmerung, die bis zum Schalter Haus/Energiefluss ganz in den Seitenhintergrund ausläuft. Schalter und Karten stehen damit auf ruhigem Grund
+- Dunkles Design überarbeitet: abgestufte Flächen, ruhigere Ränder und Auswahlknöpfe in einer Farbe, auf Handy und Desktop gleich
+- Auf keiner Gerätekachel der Übersicht steht mehr „Automatik“. Auch das Auto zeigt seine echten Betriebsarten
+- „Mehr“-Menü aufgeräumt: gleiche Abstände, Texte im Schnellzugriff kleben nicht mehr am Rand
+
+### Behoben
+- Stromfluss braucht deutlich weniger Rechenzeit: Es wird nur noch gemalt, was sich bewegt, statt in jedem Bild die ganze Szene
+- „Mehr“-Menü ist beim Antippen schon aufgebaut und gleitet nur noch herein
+
 ## 3.7.6 (2026-12-23)
 
 ### Neu

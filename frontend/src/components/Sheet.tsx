@@ -7,14 +7,18 @@
  *  • Aktionen stehen im Fuß, also im Daumenbereich, über dem
  *    Home-Indikator (Safe-Area).
  *  • Solange es offen ist, scrollt die Seite dahinter nicht mit.
+ *  • `keep`: Das Blatt wird im Leerlauf einmal aufgebaut und wartet unter dem
+ *    Bildschirmrand. Öffnen heißt dann nur noch hereingleiten.
  *  • Querformat: mittig und schmaler, statt über die ganze Breite.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { holdMotion } from "../lib/motion";
 import { haptic } from "../lib/touch";
 import { tr } from "../i18n";
 import { Icon } from "./icons";
 
+const OPEN_MS = 340;
 const CLOSE_MS = 240;
 /** So weit (px) oder so schnell (px/ms) nach unten gezogen, schließt es. */
 const DISMISS_PX = 96;
@@ -38,20 +42,46 @@ function holdPage(hold: boolean) {
 
 function lockScroll(lock: boolean) {
   openSheets = Math.max(0, openSheets + (lock ? 1 : -1));
-  document.documentElement.classList.toggle("sheet-open", openSheets > 0);
+  holdMotion(openSheets > 0);
   holdPage(openSheets > 0);
 }
 
-export function Sheet({ open, onClose, title, children, footer, className = "", label }: {
+/** Seite hinter dem Blatt festhalten, ohne am <html> etwas umzuschalten (das
+ *  ließe die ganze Seite neu berechnen): Gesten außerhalb eines scrollbaren
+ *  Blatt-Inhalts verpuffen. */
+function useScrollGuard(root: RefObject<HTMLDivElement | null>, active: boolean) {
+  useEffect(() => {
+    const el = root.current;
+    if (!active || !el) return;
+    const guard = (e: Event) => {
+      const body = (e.target as Element).closest?.(".msheet-body");
+      if ((!body || body.scrollHeight <= body.clientHeight) && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener("touchmove", guard, { passive: false });
+    el.addEventListener("wheel", guard, { passive: false });
+    return () => { el.removeEventListener("touchmove", guard); el.removeEventListener("wheel", guard); };
+  }, [root, active]);
+}
+
+export function Sheet({ open, onClose, title, children, footer, className = "", label, keep = false }: {
   open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode;
-  className?: string; label?: string;
+  className?: string; label?: string; keep?: boolean;
 }) {
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
+  const [ready, setReady] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
   const titleId = useId();
   const returnFocus = useRef<Element | null>(null);
+
+  useEffect(() => {
+    if (!keep) return;
+    const timer = window.setTimeout(() => setReady(true), 900);
+    return () => window.clearTimeout(timer);
+  }, [keep]);
+  useScrollGuard(root, mounted);
 
   useEffect(() => {
     if (open) {
@@ -73,8 +103,11 @@ export function Sheet({ open, onClose, title, children, footer, className = "", 
     window.addEventListener("keydown", onKey);
     // Fokus ins Blatt (Screenreader, Tastatur), aber ohne Tastatur am Handy
     // aufzuklappen: das Blatt selbst bekommt den Fokus, nicht das erste Feld.
-    window.setTimeout(() => panel.current?.focus({ preventScroll: true }), 30);
+    // Erst nach dem Hereingleiten, damit nichts dazwischen neu berechnet wird.
+    const focus = window.setTimeout(() => panel.current?.focus({ preventScroll: true }), OPEN_MS);
     return () => {
+      window.clearTimeout(focus);
+      if (panel.current) { panel.current.style.transform = ""; panel.current.style.transition = ""; }
       lockScroll(false);
       window.removeEventListener("keydown", onKey);
       (returnFocus.current as HTMLElement | null)?.focus?.({ preventScroll: true });
@@ -82,7 +115,8 @@ export function Sheet({ open, onClose, title, children, footer, className = "", 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted]);
 
-  if (!mounted) return null;
+  if (!mounted && !ready) return null;
+  const idle = !mounted;
 
   const setOffset = (dy: number, animate: boolean) => {
     const el = panel.current;
@@ -116,7 +150,8 @@ export function Sheet({ open, onClose, title, children, footer, className = "", 
   };
 
   return createPortal(
-    <div className={`msheet-root ${closing ? "closing" : ""}`}>
+    <div ref={root} className={`msheet-root ${idle ? "idle" : closing ? "closing" : ""}`} aria-hidden={idle || undefined}
+         {...(idle ? { inert: "" } : {})}>
       <div className="msheet-backdrop" onClick={onClose} aria-hidden="true" />
       <div ref={panel} className={`msheet ${className}`} role="dialog" aria-modal="true" tabIndex={-1}
            aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : label}>

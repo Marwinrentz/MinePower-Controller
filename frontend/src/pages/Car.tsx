@@ -29,7 +29,7 @@ import { useDeviceAnchor } from "./Water";
 
 type ModeKey = "off" | "pv_only" | "min_pv" | "pv_price" | "target" | "fast";
 const MODES: ModeKey[] = ["pv_only", "min_pv", "pv_price", "target", "fast", "off"];
-const MODE_ICON = { off: "stop", pv_only: "sun", min_pv: "plug", pv_price: "price", target: "clock", fast: "bolt" } as const;
+const MODE_ICON = { off: "power", pv_only: "sun", min_pv: "plug", pv_price: "price", target: "clock", fast: "bolt" } as const;
 
 /** Gespeicherte Einstellung als Zahl/Text, sonst die Vorgabe des Backends. */
 function numSetting(v: unknown, dflt: number): number {

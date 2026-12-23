@@ -33,7 +33,6 @@
 
 /* Nur html sperren: body bliebe sonst eigener Scroll-Container und die
    klebende Kopfzeile rutschte mit dem Seiteninhalt weg. */
-html.sheet-open { overflow: hidden; overscroll-behavior: none; }
 
 /* Touch: kein hängender Hover, sichtbares Drücken, kein Zoom in Felder */
 @media (hover: none) {
@@ -62,13 +61,17 @@ html.sheet-open { overflow: hidden; overscroll-behavior: none; }
 .msheet-root { inset: 0; position: fixed; z-index: 70; }
 .msheet-backdrop { animation: fade-in 260ms var(--ease-out) both; background: var(--scrim); inset: 0; position: absolute; }
 .msheet {
-  animation: msheet-in 420ms var(--spring) both; will-change: transform;
+  animation: msheet-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform;
   background: var(--surface); border-radius: var(--r-xl) var(--r-xl) 0 0; bottom: 0;
   /* Deckt beim Überschwingen der Feder den Spalt unter dem Blatt */
   box-shadow: 0 -10px 40px -12px rgba(0, 0, 0, 0.35), 0 60px 0 0 var(--surface);
   display: flex; flex-direction: column; left: 0; margin: 0 auto; max-height: calc(100dvh - var(--safe-top) - 12px);
   outline: none; overscroll-behavior: contain; position: absolute; right: 0; width: min(100%, 600px);
 }
+/* Wartet fertig aufgebaut unter dem Rand (Sheet `keep`) */
+.msheet-root.idle { pointer-events: none; }
+.msheet-root.idle .msheet { animation: none; transform: translate3d(0, calc(100% + 80px), 0); }
+.msheet-root.idle .msheet-backdrop { animation: none; opacity: 0; }
 .msheet-root.closing .msheet { animation: msheet-out 240ms cubic-bezier(0.4, 0, 1, 1) both; }
 .msheet-root.closing .msheet-backdrop { animation: fade-out 240ms ease both; }
 @keyframes msheet-in { from { transform: translate3d(0, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
@@ -94,7 +97,8 @@ html.sheet-open { overflow: hidden; overscroll-behavior: none; }
   padding: 12px calc(20px + var(--safe-right)) calc(12px + max(var(--safe-bottom), 8px)) calc(20px + var(--safe-left));
 }
 .more-sheet .sheet-grid { margin-top: 4px; }
-.more-sheet .sheet-row .btn { min-height: 48px; }
+.more-sheet .sheet-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.more-sheet .sheet-row .btn { justify-content: flex-start; min-height: 48px; padding-left: var(--s4); }
 
 /* Knöpfe im Blatt und auf der Startseite */
 .mbtn {

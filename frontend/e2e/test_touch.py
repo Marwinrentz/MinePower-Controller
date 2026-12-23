@@ -20,7 +20,7 @@ def device_actions(ph, action: str | None = None):
 
 
 def sheet_open(page) -> bool:
-    return page.locator(".msheet").count() > 0
+    return page.locator(".msheet-root:not(.idle) .msheet").count() > 0
 
 
 # ---------------------------------------------------------------- Wischen
@@ -33,7 +33,7 @@ def test_swiping_over_home_controls_triggers_nothing(phone):
         ph.swipe_over(page.locator(sel), 0, -160)
         ph.swipe_over(page.locator(sel), 6, 140)
     page.wait_for_timeout(500)
-    assert page.locator(".msheet").count() == 0
+    assert page.locator(".msheet-root:not(.idle) .msheet").count() == 0
     assert ph.actions() == []
 
 
@@ -41,9 +41,14 @@ def test_quick_actions_live_in_more_sheet(phone):
     """Handy (3.8): Daumenleiste nicht über der Übersicht, sondern im Blatt „Mehr“."""
     ph = phone()
     page = ph.open("/")
-    assert page.locator(".action-bar").count() == 0
+    assert page.locator("#root .action-bar").count() == 0
+    # Das Blatt wartet vorgebaut unter dem Rand: gesperrt und nicht im Bild
+    page.wait_for_selector(".msheet-root.idle", state="attached")
+    assert page.locator(".msheet-root.idle").evaluate("(e) => e.inert")
+    assert page.locator(".msheet").evaluate("(e) => e.getBoundingClientRect().top >= innerHeight")
     page.locator(".tab-more").click()
-    page.wait_for_selector(".msheet .action-bar")
+    page.wait_for_selector(".msheet-root:not(.idle) .action-bar")
+    assert not page.locator(".msheet-root").evaluate("(e) => e.inert")
     assert page.locator(".msheet .action-bar .btn").count() == 3
     assert ph.actions() == []
 
@@ -193,10 +198,10 @@ def test_battery_lock_needs_confirmation(phone):
 def test_sheet_closes_by_dragging_the_handle_not_the_content(phone):
     ph = phone()
     page = open_target_sheet(ph)
-    body = page.locator(".msheet-body")
+    body = page.locator(".msheet-root:not(.idle) .msheet-body")
     ph.swipe_over(body, 0, 220)                 # Inhalt nach unten wischen: bleibt offen
     assert sheet_open(page)
-    head = page.locator(".msheet-head")
+    head = page.locator(".msheet-root:not(.idle) .msheet-head")
     ph.swipe_over(head, 0, 260)                 # am Griff ziehen: schließt
     page.wait_for_timeout(400)
     assert not sheet_open(page)

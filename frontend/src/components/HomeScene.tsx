@@ -25,6 +25,7 @@ import hpDay from "../assets/home/hp_day.webp";
 import hpNight from "../assets/home/hp_night.webp";
 import acDay from "../assets/home/ac_day.webp";
 import acNight from "../assets/home/ac_night.webp";
+import { FlowCanvas } from "./FlowCanvas";
 import { FlowPath, type FlowDir } from "./FlowPath";
 import { AnimatedValue } from "./ui";
 import { Icon, type IconName } from "./icons";
@@ -101,16 +102,26 @@ function slots(s: Snapshot): Slot[] {
 
 const lineW = (w: number) => Math.max(0.5, Math.min(0.92, 0.5 + Math.log10(Math.max(w, 50) / 50) * 0.19));
 
+/** Sichtbarer Ausschnitt der Szene in ihren Koordinaten. */
+const VIEW: [number, number, number, number] = [5, 7, 151, 119];
+const VIEWBOX = VIEW.join(" ");
+
+/** Lage eines Bildes im Ausschnitt, in Prozent. */
+const place = ([x, y, w, h]: number[]) => ({
+  left: `${((x - VIEW[0]) / VIEW[2]) * 100}%`, top: `${((y - VIEW[1]) / VIEW[3]) * 100}%`,
+  width: `${(w / VIEW[2]) * 100}%`, height: `${(h / VIEW[3]) * 100}%`,
+});
+
 /** Tag- und Nachtbild übereinander; das zweite wird erst geladen, wenn es
  *  gebraucht wird, danach bleibt es für das Überblenden da. */
 function DayNight({ day, night, isNight, box }: { day: string; night: string; isNight: boolean; box: number[] }) {
   const [seen, setSeen] = useState({ day: !isNight, night: isNight });
   useEffect(() => { setSeen((p) => ({ day: p.day || !isNight, night: p.night || isNight })); }, [isNight]);
-  const [x, y, width, height] = box;
+  const style = place(box);
   return (
     <>
-      {(seen.day || !isNight) && <image className="hs-img" href={day} {...{ x, y, width, height }} style={{ opacity: isNight ? 0 : 1 }} />}
-      {(seen.night || isNight) && <image className="hs-img" href={night} {...{ x, y, width, height }} style={{ opacity: isNight ? 1 : 0 }} />}
+      {(seen.day || !isNight) && <img className="hs-img" src={day} alt="" draggable={false} style={{ ...style, opacity: isNight ? 0 : 1 }} />}
+      {(seen.night || isNight) && <img className="hs-img" src={night} alt="" draggable={false} style={{ ...style, opacity: isNight ? 1 : 0 }} />}
     </>
   );
 }
@@ -129,30 +140,32 @@ export function Sky({ night }: { night: boolean }) {
 /** Mond und Sterne hinter dem Dach, nur nachts. */
 function NightSky({ show }: { show: boolean }) {
   return (
-    <g className={`hs-night ${show ? "in" : ""}`} aria-hidden="true">
+    <svg className={`hs-layer hs-night ${show ? "in" : ""}`} viewBox={VIEWBOX} aria-hidden="true">
       <defs>
-        <radialGradient id="hs-moon" cx="38%" cy="34%" r="75%">
-          <stop offset="0" stopColor="#fffdf3" /><stop offset="0.6" stopColor="#f1ead2" /><stop offset="1" stopColor="#c9c3b2" />
+        <radialGradient id="hs-moon" cx="36%" cy="32%" r="78%">
+          <stop offset="0" stopColor="#fbfaf4" /><stop offset="0.62" stopColor="#ebe7da" /><stop offset="1" stopColor="#c2c1bd" />
         </radialGradient>
         <radialGradient id="hs-halo">
-          <stop offset="0.25" stopColor="#dfe8ff" stopOpacity="0.34" /><stop offset="1" stopColor="#dfe8ff" stopOpacity="0" />
+          <stop offset="0.3" stopColor="#e6ecfa" stopOpacity="0.2" /><stop offset="0.55" stopColor="#e6ecfa" stopOpacity="0.08" /><stop offset="1" stopColor="#e6ecfa" stopOpacity="0" />
         </radialGradient>
       </defs>
-      {STARS.map(([x, y, r]) => <circle key={`${x},${y}`} className={y < 1 ? "high" : undefined} cx={x} cy={y} r={r} fill="#eaf0ff" opacity={0.35 + r} />)}
+      {STARS.map(([x, y, r]) => <circle key={`${x},${y}`} className={y < 1 ? "high" : undefined} cx={x} cy={y} r={r} fill="#eef2fb" opacity={0.35 + r} />)}
       <g className="hs-moon">
-        <circle cx="101" cy="5" r="21" fill="url(#hs-halo)" />
-        <circle cx="101" cy="5" r="7.4" fill="url(#hs-moon)" />
-        <g fill="#b9b3a0" opacity="0.42">
-          <circle cx="98.4" cy="3" r="1.5" /><circle cx="103.6" cy="7" r="1.9" /><circle cx="102.6" cy="1.2" r="0.8" />
-          <circle cx="98.8" cy="8.4" r="0.9" /><circle cx="105.6" cy="3.4" r="0.6" />
+        <circle cx="100" cy="4" r="15" fill="url(#hs-halo)" />
+        <circle cx="100" cy="4" r="5.4" fill="url(#hs-moon)" />
+        <g fill="#a9a89f" opacity="0.32">
+          <ellipse cx="98.2" cy="2.7" rx="1.5" ry="1.2" /><ellipse cx="101.6" cy="5.6" rx="1.7" ry="1.3" />
+          <circle cx="101.4" cy="1.6" r="0.7" /><circle cx="98.6" cy="6.4" r="0.6" />
         </g>
       </g>
-    </g>
+    </svg>
   );
 }
 
-function Tag({ pos, icon, label, watts, tone, sub, link }: {
+function Tag({ pos, icon, label, watts, tone, sub, link, onSky = false }: {
   pos: string; icon: IconName; label: string; watts: number; tone: string; sub?: string; link?: string;
+  /** steht auf dem Nachthimmel: helle Schrift, egal welches Design */
+  onSky?: boolean;
 }) {
   const inner = (
     <>
@@ -162,7 +175,8 @@ function Tag({ pos, icon, label, watts, tone, sub, link }: {
     </>
   );
   const cls = `hs-tag ${pos} tone-${tone} ${watts > 20 ? "on" : ""}`;
-  return link ? <Link to={link} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
+  const theme = onSky ? "dark" : undefined;
+  return link ? <Link to={link} className={cls} data-theme={theme}>{inner}</Link> : <div className={cls} data-theme={theme}>{inner}</div>;
 }
 
 export function HomeScene({ snapshot, className = "", links = true, onHouse }: {
@@ -193,23 +207,28 @@ export function HomeScene({ snapshot, className = "", links = true, onHouse }: {
 
   return (
     <div className={`hs ${night ? "night" : "day"} ${className}`}>
-      <svg className="hs-svg" viewBox="5 7 151 119" role="img" aria-label={`${t("flow.title")}: ${summary}`}>
+      <div className="hs-art" data-theme={night ? "dark" : undefined} role="img" aria-label={`${t("flow.title")}: ${summary}`}>
         <NightSky show={night} />
         <DayNight day={baseDay} night={baseNight} isNight={night} box={[0, 0, H.vw, H.vh]} />
-        {/* Ruhende Leitungen zuerst, aktive darüber */}
-        {[...flows].sort((a, b) => Number(a.dir !== "none") - Number(b.dir !== "none")).map((f) => (
-          <FlowPath key={f.key} d={ROUTES[f.key].d} len={ROUTES[f.key].len} dir={f.dir} watts={f.watts} tail={17}
-                    color={`var(--c-${f.tone})`} width={lineW(f.watts)} casing />
-        ))}
+        {/* Ruhende Leitungen zuerst, aktive darüber; die Impulse malt FlowCanvas */}
+        <svg className="hs-layer" viewBox={VIEWBOX} aria-hidden="true">
+          {[...flows].sort((a, b) => Number(a.dir !== "none") - Number(b.dir !== "none")).map((f) => (
+            <FlowPath key={f.key} d={ROUTES[f.key].d} len={ROUTES[f.key].len} dir={f.dir} watts={f.watts}
+                      color={`var(--c-${f.tone})`} width={lineW(f.watts)} casing still />
+          ))}
+        </svg>
+        <FlowCanvas key={night ? "night" : "day"} className="hs-layer" box={VIEW} flows={flows.map((f) => ({
+          key: f.key, d: ROUTES[f.key].d, len: ROUTES[f.key].len, dir: f.dir, watts: f.watts,
+          color: `--c-${f.tone}`, width: lineW(f.watts), tail: 17 }))} />
         {ORDER.map((p) => (
-          <g key={p} className={`hs-part ${parts.has(p) ? "in" : ""}`}>
+          <div key={p} className={`hs-part ${parts.has(p) ? "in" : ""}`}>
             {parts.has(p) && <DayNight day={IMG[p][0]} night={IMG[p][1]} isNight={night} box={CUTS[p]} />}
-          </g>
+          </div>
         ))}
-      </svg>
+      </div>
       {onHouse && <button type="button" className="hs-tap" aria-label={t("home.showFlow")} onClick={onHouse} />}
-      <Tag pos="tl" icon="sun" label={t("flow.pv")} watts={pv} tone="pv" />
-      <Tag pos="tr" icon="grid" label={t("flow.grid")} watts={Math.abs(grid)} link={links ? "/tarif" : undefined}
+      <Tag pos="tl" icon="sun" label={t("flow.pv")} watts={pv} tone="pv" onSky={night} />
+      <Tag pos="tr" onSky={night} icon="grid" label={t("flow.grid")} watts={Math.abs(grid)} link={links ? "/tarif" : undefined}
            tone={grid < -20 ? "grid-export" : "grid-import"}
            sub={grid > 20 ? t("flow.importing") : grid < -20 ? t("flow.exporting") : t("home.balanced")} />
       <Tag pos="bl" icon="house" label={t("flow.house")} watts={snapshot.house_power} tone="house" />
