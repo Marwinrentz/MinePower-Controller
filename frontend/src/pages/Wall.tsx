@@ -5,6 +5,10 @@
  *   2. Die Hausszene: woher der Strom kommt und wohin er fließt.
  *   3. Die Geräte mit Leistung und Füllstand, darunter die Tageswerte.
  *
+ *  Der Fokus (WallFocus) zeigt dasselbe auf wenige große Zahlen gekürzt, für
+ *  den Blick quer durch den Raum. Gewechselt wird wie auf der Übersicht: per
+ *  Schalter, per Tipp aufs Haus oder per Wischen. Das Gerät merkt sich die Wahl.
+ *
  *  Störungen färben Punkt und Unterzeile. Der Bildschirm bleibt wach und wird
  *  nachts dunkler. Erreichbar unter /wall, damit ein Wandgerät genau diese
  *  eine Adresse öffnet.
@@ -14,11 +18,15 @@ import { useNavigate } from "react-router-dom";
 import { BalanceMeter } from "../components/BalanceMeter";
 import { HomeScene, Sky, sceneNight } from "../components/HomeScene";
 import { Icon, type IconName } from "../components/icons";
+import { ViewSwitch } from "../components/ViewSwitch";
+import { WallFocus } from "../components/WallFocus";
+import { useSwipe, useViewChange } from "../components/viewChange";
 import { useI18n } from "../i18n";
 import { get } from "../lib/api";
 import { carSentence, explain, heatSentence, wasteCauses, withoutName } from "../lib/explain";
 import { fmtCt, fmtKwh, fmtPct, fmtTemp, fmtW } from "../lib/format";
 import { HEAT_ICON, HEAT_LABEL, HEAT_TONE, devPower, devTemp, heatKind } from "../lib/heat";
+import { STORAGE } from "../lib/storage";
 import type { Snapshot, SnapshotDevice, Statistics } from "../lib/types";
 import { useLive } from "../store/live";
 import { st } from "../i18n/server";
@@ -131,6 +139,12 @@ function rows(s: Snapshot, t: T): Row[] {
           ...devs.filter((d) => d.category === "water_heater").map((d) => deviceRow(d, t))].slice(0, 6);
 }
 
+type WallView = "house" | "focus";
+
+function storedView(): WallView {
+  try { return localStorage.getItem(STORAGE.wallView) === "focus" ? "focus" : "house"; } catch { return "house"; }
+}
+
 export function Wall() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
@@ -140,6 +154,13 @@ export function Wall() {
   const dim = useNightMode();
   const now = useClock();
   const [stats, setStats] = useState<Statistics | null>(null);
+  const [view, setView] = useState<WallView>(storedView);
+  const { built, shown } = useViewChange<WallView>(view, "focus");
+  const show = (v: WallView) => {
+    setView(v);
+    try { localStorage.setItem(STORAGE.wallView, v); } catch { /* Speicher gesperrt: gilt bis zum Neuladen */ }
+  };
+  const swipe = useSwipe(() => show("focus"), () => show("house"));
   useWakeLock(true);
 
   // Eigene Seite ohne App-Rahmen: Live-Verbindung selbst öffnen
@@ -182,23 +203,27 @@ export function Wall() {
       ? [{ label: t("home.price"), value: fmtCt(snapshot.price_ct), tone: snapshot.price_cheap ? "pv" : undefined }] : []),
   ];
 
+  const clock = now.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+
   return (
-    <div className={`wall tone-${state.tone} ${dim ? "dim" : ""}`} data-theme={sceneNight(snapshot) ? "dark" : undefined}>
+    <div className={`wall tone-${state.tone} ${dim ? "dim" : ""} ${view === "focus" ? "focused" : ""}`} data-theme={sceneNight(snapshot) ? "dark" : undefined}>
       <Sky night={sceneNight(snapshot)} />
+      <div className="wall-view" {...swipe}>
+      <div className={`wall-pane house ${shown === "house" ? "in" : "out"}`}>
       <header className="wall-head">
         <div className="wall-say">
           <h1 className="wall-headline">{state.headline}</h1>
           <p className="wall-sub">{state.sub}</p>
         </div>
         <div className="wall-time">
-          <span className="wall-clock num">{now.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })}</span>
+          <span className="wall-clock num">{clock}</span>
           <span className="wall-date">{now.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" })}</span>
         </div>
       </header>
 
       <main className="wall-main">
         <div className="wall-left">
-          <div className="wall-stage"><HomeScene snapshot={snapshot} links={false} /></div>
+          <div className="wall-stage"><HomeScene snapshot={snapshot} links={false} onHouse={() => show("focus")} tapLabel={t("wall.showFocus")} /></div>
           <BalanceMeter snapshot={snapshot} />
         </div>
         <ul className={`wall-list ${list.length > 4 ? "dense" : ""}`}>
@@ -212,12 +237,20 @@ export function Wall() {
           ))}
         </ul>
       </main>
+      </div>
+      {built && (
+        <div className={`wall-pane focus ${shown === "focus" ? "in" : "out"}`}>
+          <WallFocus snapshot={snapshot} connected={connected} clock={clock} onHouse={() => show("house")} />
+        </div>
+      )}
+      </div>
 
       <footer className="wall-foot">
         <span className="wall-foot-title">{t("home.last24")}</span>
-        <dl>{facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd className={`num ${f.tone ? `t-${f.tone}` : ""}`}>{f.value}</dd></div>)}</dl>
+        <dl className="wall-facts">{facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd className={`num ${f.tone ? `t-${f.tone}` : ""}`}>{f.value}</dd></div>)}</dl>
         <div className="wall-actions">
           {!connected && <span className="wall-warn"><Icon name="warning" size={16} /> {t("dash.disconnected")}</span>}
+          <ViewSwitch view={view} onChange={show} options={[{ value: "house", label: t("home.viewHouse") }, { value: "focus", label: t("wall.focus") }]} />
           <button type="button" className="wall-btn" onClick={toggleFullscreen} aria-label={t("wall.fullscreen")} title={t("wall.fullscreen")}><Icon name="fullscreen" size={18} /></button>
           <button type="button" className="wall-btn" onClick={() => navigate("/")} aria-label={t("wall.exit")} title={t("wall.exit")}><Icon name="close" size={18} /></button>
         </div>

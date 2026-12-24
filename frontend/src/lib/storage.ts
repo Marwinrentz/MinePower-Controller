@@ -12,6 +12,7 @@ export const STORAGE = {
   user: "mp_user",
   theme: "mp_theme",
   lang: "mp_lang",
+  wallView: "mp_wall_view",
 } as const;
 
 export function migrateStorage(): void {
