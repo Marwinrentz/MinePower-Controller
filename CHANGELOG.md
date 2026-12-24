@@ -4,7 +4,7 @@ Format: eine Version je Abschnitt, Einträge gruppiert in Neu, Geändert und
 Behoben, ein Eintrag je Zeile. Die App zeigt diese Datei unter „Changelog“
 und nach einem Update als Hinweisfenster.
 
-## 3.8.0 (unveröffentlicht)
+## 3.8.0 (2026-12-24)
 
 ### Neu
 - Wand-Ansicht: Fokus-Modus, aus etwa 5 m lesbar. Er zeigt Sonne, Haus und Netz mit dicken Leitungen und großen Zahlen, darunter Batterie, Auto und Wärme als Füllstände. Umschalten per Schalter, Tipp aufs Haus oder Wischen, das Gerät merkt sich die Wahl
