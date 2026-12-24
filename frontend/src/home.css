@@ -65,7 +65,7 @@
    mit und verschwindet hinter den Karten. Kein Skript beteiligt: Haften und
    view-timeline laufen auf der Grafikkarte. Gemessen wird am Platz der Bühne
    (.stage-mark), damit ein Hinweis darüber nichts verschiebt. Ältere Browser
-   (iOS vor 26) lassen das Haus stehen, die Karten schieben sich darüber. */
+   lassen das Haus stehen, die Karten schieben sich darüber. */
 .stage-mark, .stage-cover { display: none; }
 .stage-mark { height: var(--stage-h); left: 0; pointer-events: none; position: absolute; right: 0; top: 0; }
 .stage-mark { display: block; }
@@ -81,15 +81,15 @@
   /* Seitengrund unter den Karten, damit das Haus nicht durch die Lücken scheint */
   .stage-cover { background: linear-gradient(transparent, var(--bg) 56px); bottom: 0; display: block; left: calc(-1 * var(--s4)); position: absolute; right: calc(-1 * var(--s4)); top: calc(var(--stage-h) - 20px); }
   .hm.covered .stage { visibility: hidden; }
-  @supports (timeline-scope: --stage) and (animation-range: exit 0% exit 100%) {
+  /* iPhone und iPad erst ab iOS 26.4 (erkennbar an grid-lanes): Davor rechnet
+     Safari diese Animation nicht auf der Grafikkarte. Das Haus hinkt dann beim
+     Zurückscrollen hinterher und rutscht erst am Anschlag an seinen Platz. */
+  @supports (timeline-scope: --stage) and (animation-range: exit 0% exit 100%) and ((display: grid-lanes) or (not (-webkit-touch-callout: none))) {
     .hm { timeline-scope: --stage; }
     .stage-mark { view-timeline: --stage block; view-timeline-inset: calc(var(--safe-top) + var(--s4)) 0px; }
     .hm .stage-box { animation: stage-pull linear both; animation-range: exit 0% exit 100%; animation-timeline: --stage; }
-    /* Die Werte am Haus sind weg, bevor die Karten sie erreichen */
-    .hm .stage .hs-tag { animation: stage-fade linear both; animation-range: exit 0% exit 15%; animation-timeline: --stage; }
   }
 }
-@keyframes stage-fade { to { opacity: 0; } }
 @keyframes stage-pull { to { transform: translateY(calc(var(--stage-h) * -0.5)); } }
 .stage, .wall { color: var(--text); }
 .hs-tag, .hs-tag-label { transition: color 1400ms ease; }
@@ -111,7 +111,7 @@
 .vsw button[aria-checked="true"] { color: var(--text-strong); }
 .vsw-thumb { background: var(--thumb); border-radius: calc(var(--r-md) - 2px); bottom: 2px; box-shadow: var(--shadow-sm); left: 2px; position: absolute; top: 2px; transition: transform 240ms var(--ease-out); width: calc(50% - 2px); }
 [data-theme="dark"] .vsw-thumb { box-shadow: none; }
-.vsw.flow .vsw-thumb { transform: translateX(100%); }
+.vsw.second .vsw-thumb { transform: translateX(100%); }
 
 /* Aussage mit Begründung */
 .hm-head { align-items: flex-start; display: flex; gap: var(--s3); justify-content: space-between; }
@@ -191,13 +191,26 @@ html:not([data-layout="desktop"]) .gone .hm-bar { opacity: 1; transform: none; t
 .wall {
   --u: clamp(9px, min(1vw, 1.75vh), 34px);      /* alles skaliert mit dem Bildschirm */
   --hs-label: calc(var(--u) * 1.25); --hs-value: calc(var(--u) * 2.3);
-  background: var(--bg); box-sizing: border-box; display: grid; gap: calc(var(--u) * 1.4); grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--bg); box-sizing: border-box; display: grid; gap: calc(var(--u) * 1.4); grid-template-rows: minmax(0, 1fr) auto;
   height: 100dvh; isolation: isolate; overflow: hidden; padding: calc(var(--u) * 2.4) calc(var(--u) * 3); position: relative;
   transition: filter 900ms ease;
 }
 .wall .sky { height: 100%; }
 .wall .sky-night { background: linear-gradient(var(--sky-night), var(--bg) 92%); }
 .wall.dim { filter: brightness(0.55); }
+.wall.dim.focused { filter: brightness(0.75); }
+/* Haus und Fokus liegen übereinander und wechseln wie die Bühne der Übersicht:
+   Das Haus zieht sich in die Mitte zurück, der Fokus kommt nach vorn. */
+.wall-view { display: grid; min-height: 0; min-width: 0; touch-action: pan-y; }
+.wall-pane { grid-area: 1 / 1; min-height: 0; min-width: 0; transform-origin: 50% 40%; transition: opacity 260ms ease, transform 420ms var(--ease-out), visibility 0s; }
+.wall-pane.house { display: grid; gap: calc(var(--u) * 1.4); grid-template-rows: auto minmax(0, 1fr); }
+.wall-pane.out { opacity: 0; pointer-events: none; transition-delay: 0s, 0s, 420ms; visibility: hidden; }
+.wall-pane.house.out { transform: scale(0.4); }
+.wall-pane.focus.out { transform: scale(1.7); }
+.wall-foot-title, .wall-facts { transition: opacity 260ms ease, visibility 0s; }
+.focused .wall-foot-title, .focused .wall-facts { opacity: 0; transition-delay: 0s, 260ms; visibility: hidden; }
+.wall-foot { transition: border-color 260ms ease; }
+.focused .wall-foot { border-color: transparent; }
 .wall.dim:hover { filter: none; }
 .wall-idle { place-items: center; }
 .wall-head { align-items: flex-start; display: flex; gap: calc(var(--u) * 3); justify-content: space-between; }
@@ -236,16 +249,50 @@ html:not([data-layout="desktop"]) .gone .hm-bar { opacity: 1; transform: none; t
 .wall-row-side > :first-child { font-size: calc(var(--u) * 1.95); font-weight: 600; line-height: 1.15; white-space: nowrap; }
 .wall-row.on .wall-row-side > :first-child { color: var(--text-strong); }
 .wall-row .hd-bar { grid-column: 1 / -1; height: calc(var(--u) * 0.5); }
-.wall-foot { align-items: flex-end; border-top: 1px solid var(--line); display: flex; gap: calc(var(--u) * 3.5); padding-top: calc(var(--u) * 1.5); }
+.wall-foot { align-items: flex-end; border-top: 1px solid var(--line); display: flex; gap: calc(var(--u) * 2.4); padding-top: calc(var(--u) * 1.5); }
 .wall-foot-title, .wall-foot dt { color: var(--text-dim); font-size: calc(var(--u) * 1.25); }
 .wall-foot-title { padding-bottom: calc(var(--u) * 0.25); }
-.wall-foot dl { display: flex; flex: 1; flex-wrap: wrap; gap: calc(var(--u) * 1) calc(var(--u) * 3.5); margin: 0; }
+.wall-foot dl { display: flex; flex: 1; flex-wrap: wrap; gap: calc(var(--u) * 1) calc(var(--u) * 2.6); margin: 0; }
 .wall-foot dd { color: var(--text-strong); font-size: calc(var(--u) * 1.9); font-weight: 600; line-height: 1.2; margin: 0; white-space: nowrap; }
-.wall-actions { align-items: center; display: flex; gap: var(--s2); }
+.wall-actions { align-items: center; display: flex; flex: 0 1 auto; gap: var(--s2); }
+.wall-actions .vsw { width: 184px; }
 .wall-warn { align-items: center; color: var(--warn); display: inline-flex; font-weight: 600; gap: 6px; }
 .wall-btn { align-items: center; background: transparent; border: 0; border-radius: 50%; color: var(--text-dim); cursor: pointer; display: flex; height: 44px; justify-content: center; width: 44px; }
 .wall-btn:hover { background: var(--surface-3); color: var(--text-strong); }
 .wall-btn:focus-visible { outline: 2px solid var(--accent); }
+
+/* ------------------------------------------------------- Fokus der Wand
+   Aus 5 m braucht eine Ziffer rund 15 mm. --f ist so gewählt, dass die
+   Zahlen das auf einem 11-Zoll-Tablet erreichen (0,73 em = Ziffernhöhe). */
+.wf { --f: min(1vw, 1.42vh); align-content: space-between; color: var(--text-strong); display: grid; gap: calc(var(--f) * 1.4); height: 100%; }
+.wf dl, .wf dd, .wf dt { margin: 0; }
+.wf .num { font-weight: 600; letter-spacing: -0.035em; line-height: 1; white-space: nowrap; }
+.wf small { color: var(--text); font-size: 0.5em; font-weight: 600; letter-spacing: 0; margin-left: 0.18em; }
+.wf-head { align-items: baseline; display: flex; font-size: calc(var(--f) * 7); gap: 0.5em; justify-content: space-between; line-height: 1; }
+.wf-head h1 { font-size: inherit; font-weight: 600; letter-spacing: -0.035em; line-height: 1; margin: 0; }
+.wf-head .num { font-weight: 500; }
+.wf-head.tone-warn h1 { color: var(--warn); } .wf-head.tone-err h1 { color: var(--err); }
+.wf-art { height: calc(var(--f) * 22.5); margin-bottom: calc(var(--f) * -0.6); position: relative; }
+.wf-lines { height: 100%; inset: 0; overflow: visible; position: absolute; width: 100%; }
+.wf-tile { bottom: 0; left: 0; position: absolute; transition: filter 700ms ease, opacity 700ms ease; width: calc(var(--f) * 22.5); }
+.wf-tile.end { left: auto; right: 0; }
+.wf-tile.rest { filter: grayscale(1); opacity: 0.5; }
+.wf-house { background: none; border: 0; cursor: pointer; display: block; height: 100%; left: 50%; padding: 0; position: absolute; top: 0; transform: translateX(-50%); width: calc(var(--f) * 22.5 * 151 / 119); }
+.wf-streams { display: grid; font-size: calc(var(--f) * 10.4); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wf-streams.long { font-size: calc(var(--f) * 9); }
+.wf-streams > div:nth-child(2) { text-align: center; } .wf-streams > div:nth-child(3) { text-align: right; }
+.wf-stores { --sf: 9; column-gap: calc(var(--f) * 3); display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; row-gap: calc(var(--f) * 2.4); }
+.wf-stores.n4 { --sf: 7; } .wf-stores.n4.long { --sf: 6.1; }
+.wf-store { align-items: center; column-gap: calc(var(--f) * 0.8); display: grid; font-size: calc(var(--f) * var(--sf)); grid-template-columns: auto minmax(0, 1fr); row-gap: calc(var(--f) * 1.2); }
+.wf-store dt { color: var(--tc); display: flex; } .wf-store dt svg { height: 0.82em; width: 0.82em; }
+.wf-store dd { align-items: flex-end; display: flex; }
+/* Pfeil über der Einheit: füllt sich oder läuft (oben), gibt ab (unten) */
+.wf-unit { align-items: center; display: flex; flex-direction: column; gap: 0.06em; margin: 0 0 0.1em 0.12em; }
+.wf-unit small { line-height: 0.8; margin: 0; }
+.wf-unit svg { fill: var(--tc); height: 0.36em; width: 0.4em; } .wf-unit svg.down { transform: rotate(180deg); }
+.wf-bar { background: color-mix(in srgb, var(--text-dim) 24%, transparent); border-radius: calc(var(--f) * 0.6); grid-column: 1 / -1; height: calc(var(--f) * 2.2); overflow: hidden; }
+.wf-bar i { background: var(--tc); display: block; height: 100%; transform-origin: 0 50%; transition: transform 700ms var(--ease-out); }
+.wf-store.away { --tc: var(--text-dim); } .wf-store.away dd { color: var(--text-dim); }
 
 /* Ab fünf Geräten enger, damit die Liste nie in die Fußzeile läuft */
 .wall-list.dense .wall-row { padding: calc(var(--u) * 0.72) 0; row-gap: calc(var(--u) * 0.5); }
@@ -253,19 +300,27 @@ html:not([data-layout="desktop"]) .gone .hm-bar { opacity: 1; transform: none; t
 
 /* Hochkant oder schmal: untereinander, Scrollen erlaubt */
 @media (max-aspect-ratio: 1/1) {
-  .wall { --u: clamp(9px, 1.55vw, 26px); grid-template-rows: auto auto auto; height: auto; min-height: 100dvh; overflow: visible; align-content: space-between; }
+  .wall { --u: clamp(9px, 1.55vw, 26px); grid-template-rows: auto auto; height: auto; min-height: 100dvh; overflow: visible; align-content: space-between; }
   .wall-main { gap: calc(var(--u) * 2); grid-template-columns: minmax(0, 1fr); }
   .wall-left { grid-template-rows: auto auto; height: auto; }
   .wall-stage { container-type: normal; height: auto; }
   .wall-stage .hs { width: 100%; }
+  .wall { align-content: stretch; grid-template-rows: 1fr auto; }
+  .wall-pane.house { align-content: space-between; grid-template-rows: auto auto; }
+  .wf { --f: min(1.18vw, 0.86vh); }
+  .wf-streams.long { font-size: calc(var(--f) * 8.2); }
+  /* Der Fokus passt immer auf einen Bildschirm, auch wenn das Haus darunter länger ist */
+  .wall.focused { grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; overflow: hidden; }
+  .wf-stores, .wf-stores.n4, .wf-stores.n4.long { --sf: 11; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wf-stores.n1, .wf-stores.n3 > :last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
   .wall { --u: 10px; padding: calc(16px + var(--safe-top)) 18px calc(16px + var(--safe-bottom)); }
   .wall-foot { align-items: flex-start; flex-direction: column; gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hs-img, .hs-part, .hs-night, .sky i, .hs-tag, .hs-tag-label, .hd-fill, .wall, .vsw-thumb, .stage-pane, .hm-bar { transition: none; }
-  .stage-pane.out { transform: none !important; }
+  .hs-img, .hs-part, .hs-night, .sky i, .hs-tag, .hs-tag-label, .hd-fill, .wall, .vsw-thumb, .stage-pane, .wall-pane, .wf-bar i, .wf-tile, .hm-bar { transition: none; }
+  .stage-pane.out, .wall-pane.out { transform: none !important; }
   .hm .stage-box { animation: none; }
   .hs-part.in { animation: none; }
 }

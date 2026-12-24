@@ -13,7 +13,8 @@ import { confirmTouch } from "../components/Confirm";
 import { Icon } from "../components/icons";
 import { HomeDevices } from "../components/HomeDevices";
 import { Sky, sceneNight } from "../components/HomeScene";
-import { HomeStage, StageBar, ViewSwitch, useStageGone, type StageView } from "../components/HomeStage";
+import { ViewSwitch } from "../components/ViewSwitch";
+import { HomeStage, StageBar, useStageGone, type StageView } from "../components/HomeStage";
 import { ActionButton, Banner, Button, Card, CardHead, Empty, Segment } from "../components/ui";
 import { useI18n } from "../i18n";
 import { get, post } from "../lib/api";
@@ -174,7 +175,7 @@ export function Dashboard() {
       <StageBar snapshot={snapshot} />
       <div className="hm-left">
         <HomeStage snapshot={snapshot} view={view} onView={setView} />
-        <ViewSwitch view={view} onChange={setView} />
+        <ViewSwitch view={view} onChange={setView} options={[{ value: "house", label: t("home.viewHouse") }, { value: "flow", label: t("home.viewFlow") }]} />
       </div>
       <div className="hm-right">
         <header className={`card hm-head tone-${ex.tone}`}>

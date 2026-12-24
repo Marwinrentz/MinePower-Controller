@@ -5,7 +5,7 @@
  *  Beim Scrollen zieht sie langsamer und verschwindet hinter den Karten; das
  *  macht allein CSS (home.css).
  */
-import { useEffect, useRef, useState, type RefObject, type TouchEvent } from "react";
+import { useEffect, type RefObject } from "react";
 import { useI18n } from "../i18n";
 import { fmtPct, fmtW } from "../lib/format";
 import { setBarColor } from "../store/theme";
@@ -13,49 +13,16 @@ import type { Snapshot } from "../lib/types";
 import { HomeScene } from "./HomeScene";
 import { PowerFlow } from "./PowerFlow";
 import { Icon } from "./icons";
+import { useSwipe, useViewChange } from "./viewChange";
 
 export type StageView = "house" | "flow";
-const VIEWS: StageView[] = ["house", "flow"];
-
-export function ViewSwitch({ view, onChange }: { view: StageView; onChange: (v: StageView) => void }) {
-  const { t } = useI18n();
-  return (
-    <div className={`vsw ${view}`} role="radiogroup" aria-label={t("home.view")}>
-      <span className="vsw-thumb" aria-hidden="true" />
-      {VIEWS.map((v) => (
-        <button key={v} type="button" role="radio" aria-checked={v === view} onClick={() => onChange(v)}>
-          {t(v === "house" ? "home.viewHouse" : "home.viewFlow")}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function HomeStage({ snapshot, view, onView }: { snapshot: Snapshot; view: StageView; onView: (v: StageView) => void }) {
   const { t } = useI18n();
-  // Der Energiefluss wird erst beim ersten Wechsel aufgebaut und dann im
-  // nächsten Bild eingeblendet, damit auch der erste Wechsel animiert ist.
-  const [built, setBuilt] = useState(view === "flow");
-  const [shown, setShown] = useState<StageView>(view);
-  useEffect(() => {
-    setBuilt((b) => b || view === "flow");
-    let second = 0;
-    const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => setShown(view)); });
-    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
-  }, [view]);
-
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const onStart = (e: TouchEvent) => { start.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; };
-  const onEnd = (e: TouchEvent) => {
-    const s = start.current;
-    start.current = null;
-    if (!s) return;
-    const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > 1.6 * Math.abs(dy)) onView(dx < 0 ? "flow" : "house");
-  };
+  const { built, shown } = useViewChange<StageView>(view, "flow");
+  const swipe = useSwipe(() => onView("flow"), () => onView("house"));
 
   return (
-    <section className="stage" aria-label={t(view === "house" ? "home.viewHouse" : "home.viewFlow")} onTouchStart={onStart} onTouchEnd={onEnd}>
+    <section className="stage" aria-label={t(view === "house" ? "home.viewHouse" : "home.viewFlow")} {...swipe}>
       <div className="stage-box">
         <div className={`stage-pane house ${shown === "house" ? "in" : "out"}`}>
           <HomeScene snapshot={snapshot} onHouse={() => onView("flow")} />
@@ -106,12 +73,16 @@ export function useStageGone(root: RefObject<HTMLElement | null>, active: boolea
       const seen = e[e.length - 1].intersectionRatio;
       gone = seen < 0.3;
       el.classList.toggle("gone", gone);
-      el.classList.toggle("covered", seen <= 0.01);
       paint();
-    }, { threshold: [0, 0.01, 0.3] });
+    }, { threshold: [0, 0.3] });
     io.observe(mark);
     const mo = new MutationObserver(paint);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => { io.disconnect(); mo.disconnect(); setBarColor(null); };
+    // Ausgeblendet wird das Haus erst eine Bildschirmhöhe später. Der Beobachter
+    // meldet sich beim schnellen Zurückscrollen verspätet; läge die Grenze am
+    // Bildrand, fehlte das Haus dann kurz und spränge ins Bild.
+    const far = new IntersectionObserver((e) => el.classList.toggle("covered", !e[e.length - 1].isIntersecting), { rootMargin: "100% 0px 0px 0px" });
+    far.observe(mark);
+    return () => { io.disconnect(); far.disconnect(); mo.disconnect(); setBarColor(null); };
   }, [root, active, sky]);
 }

@@ -41,6 +41,8 @@ function points(d: string): Point[] {
 
 /** Schweif in Lagen mit gemeinsamem Kopf: übereinander ein weicher Verlauf. */
 const LAYERS = [1, 0.82, 0.65, 0.49, 0.34, 0.17];
+/** Dicke Leitungen (Fokus der Wand): feinere Lagen, sonst sieht man Stufen. */
+const FINE = Array.from({ length: 24 }, (_, i) => 1 - i / 24);
 
 function toRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.trim().replace("#", ""), 16);
@@ -101,15 +103,16 @@ export function FlowCanvas({ box, flows, className = "" }: { box: [number, numbe
         const at = ((phase.get(f.key) ?? tail) + dt * speed) % period;
         phase.set(f.key, at);
         ctx.lineWidth = f.width;
+        const wide = f.width > 2, layers = wide ? FINE : LAYERS;
         for (let i = 0; i <= n; i++) {
           const head = at + i * period;
-          LAYERS.forEach((k, j) => {
-            const top = j === LAYERS.length - 1;
+          layers.forEach((k, j) => {
+            const top = !wide && j === LAYERS.length - 1;
             const lo = head - tail * k;
             if (!(f.dir === "rev" ? trace(ctx, p, 1 - head, 1 - lo) : trace(ctx, p, lo, head))) return;
             ctx.lineCap = top ? "round" : "butt";
             const m = (v: number) => (top ? Math.round(v + (255 - v) * 0.25) : v);
-            ctx.strokeStyle = `rgba(${m(r)}, ${m(g)}, ${m(b)}, ${top ? 0.85 : 0.3})`;
+            ctx.strokeStyle = `rgba(${m(r)}, ${m(g)}, ${m(b)}, ${top ? 0.85 : wide ? 0.09 : 0.3})`;
             ctx.stroke();
           });
         }
@@ -117,10 +120,10 @@ export function FlowCanvas({ box, flows, className = "" }: { box: [number, numbe
     };
     // Steht still hinter einem Blatt, außer Sicht und solange gescrollt wird
     let seen = true;
-    const idle = () => motionHeld() || isMoving() || !seen || canvas.closest(".stage-pane.out") !== null;
+    const idle = () => motionHeld() || isMoving() || !seen || canvas.closest(".stage-pane.out, .wall-pane.out") !== null;
     const tick = (now: number) => {
       frame = 0;
-      if (idle()) { last = 0; timer = window.setTimeout(next, 200); return; }
+      if (idle()) { last = 0; timer = window.setTimeout(next, 80); return; }
       // 30 Bilder je Sekunde genügen dem Stromfluss und halbieren die Last
       if (last && now - last < 30) { next(); return; }
       draw(last ? Math.min(0.06, (now - last) / 1000) : 0);

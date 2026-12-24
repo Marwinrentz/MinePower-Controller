@@ -107,7 +107,11 @@ def test_stage_hides_behind_the_cards_and_bar_appears(phone):
     page.evaluate("window.scrollTo(0, 800)")
     page.wait_for_timeout(600)
     assert bar.is_visible()
-    # Ganz verdeckt wird das Haus ausgeblendet und kostet nichts mehr
+    # Knapp außerhalb bleibt es bereit, damit es beim Zurückscrollen nicht nachhängt
+    assert page.locator(".stage").is_visible()
+    # Erst weit weg wird das Haus ausgeblendet und kostet nichts mehr
+    page.evaluate("window.scrollTo(0, 1700)")
+    page.wait_for_timeout(600)
     assert not page.locator(".stage").is_visible()
     page.evaluate("window.scrollTo(0, 0)")
     page.wait_for_timeout(600)
@@ -138,6 +142,71 @@ def test_house_moves_slower_than_the_cards_without_script(phone):
         }""")
 
 
+def test_house_and_values_return_together(phone):
+    """Beim Zurückscrollen ist das Haus samt Werten sofort da, nicht erst am Anschlag."""
+    page = phone(scenario="all_devices", reduced=False).open("/")
+    page.locator(".hd").first.wait_for(state="visible")
+    page.add_style_tag(content=".update-banner { display: none !important; }")
+    page.evaluate("window.scrollTo(0, 1900)")
+    page.wait_for_timeout(500)
+    page.evaluate("window.scrollTo(0, 900)")
+    page.wait_for_timeout(200)
+    assert page.locator(".stage").is_visible()
+    for y in (300, 150, 60):
+        page.evaluate(f"window.scrollTo(0, {y})")
+        page.wait_for_timeout(100)
+        assert page.locator(".hs-tag.tl").evaluate("e => getComputedStyle(e).opacity") == "1"
+        off = page.evaluate("document.querySelector('.stage-box').getBoundingClientRect().top + scrollY / 2")
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(100)
+        assert abs(off - page.evaluate("document.querySelector('.stage-box').getBoundingClientRect().top")) < 2
+
+
+def _focus_overflow(page):
+    return page.evaluate("""() => {
+      const bad = [];
+      for (const d of document.querySelectorAll('.wf-store, .wf-streams > div')) {
+        const box = d.getBoundingClientRect(), dd = d.querySelector('dd');
+        for (const e of [dd, ...dd.children]) if (e.getBoundingClientRect().right > box.right + 1) bad.push(d.innerText);
+        if (dd.scrollWidth > dd.clientWidth + 1) bad.push(d.innerText);
+      }
+      const last = [...document.querySelectorAll('.wf-bar')].pop().getBoundingClientRect().bottom;
+      if (last > document.querySelector('.wall-actions').getBoundingClientRect().top) bad.push('Fußzeile');
+      if (document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth) bad.push('scrollt');
+      return bad; }""")
+
+
+def test_wall_focus_switches_and_is_remembered(phone):
+    ph = phone(scenario="all_devices", reduced=False)
+    ph.page.set_viewport_size({"width": 1180, "height": 820})
+    page = ph.open("/wall")
+    house, focus = page.locator(".wall-pane.house"), page.locator(".wall-pane.focus")
+    assert house.is_visible() and focus.count() == 0
+    before = page.locator(".wall .vsw").bounding_box()
+    ph.tap(page.locator(".wall .vsw button").nth(1))
+    page.wait_for_timeout(900)
+    assert focus.is_visible() and not house.is_visible()
+    assert page.locator(".wall .vsw").bounding_box() == before       # der Schalter springt nicht
+    page.reload()
+    page.locator(".wf-store").first.wait_for(state="visible")
+    ph.tap(page.locator(".wf-house"))
+    page.wait_for_timeout(900)
+    assert house.is_visible() and not focus.is_visible()
+
+
+def test_wall_focus_is_readable_from_five_metres(phone):
+    """Ziffern mindestens 9 mm (Sehwinkel über 6'), auf einem 11-Zoll-Tablet 0,194 mm je Pixel."""
+    for w, h in ((1180, 820), (1024, 768), (820, 1180), (1920, 1080)):
+        ph = phone(scenario="all_devices")
+        ph.page.add_init_script("localStorage.setItem('mp_wall_view', 'focus')")
+        ph.page.set_viewport_size({"width": w, "height": h})
+        page = ph.open("/wall")
+        page.locator(".wf-store").first.wait_for(state="visible")
+        assert not _focus_overflow(page), (w, h)
+        sizes = page.evaluate("[...document.querySelectorAll('.wf dd')].map(e => parseFloat(getComputedStyle(e).fontSize) * 0.727)")
+        assert min(sizes) * 0.194 >= 9, (w, h, sizes)
+
+
 def test_wall_shows_grid_balance(phone):
     ph = phone(scenario="all_devices")
     ph.page.set_viewport_size({"width": 1280, "height": 800})
@@ -163,7 +232,12 @@ def test_sky_stays_behind_the_cards(phone):
     sky = page.locator(".hm > .sky")
     box = sky.bounding_box()
     assert box["x"] == 0 and box["y"] == 0 and box["width"] == page.evaluate("document.documentElement.clientWidth")
+    # Hinter den Karten liegt schon der Seitengrund, ausgeblendet wird erst weiter unten
     page.evaluate("window.scrollTo(0, 900)")
+    page.wait_for_timeout(500)
+    cover = page.locator(".stage-cover").bounding_box()
+    assert cover["y"] + 56 < 0 and cover["y"] + cover["height"] > box["height"]
+    page.evaluate("window.scrollTo(0, 1900)")
     page.wait_for_timeout(500)
     assert not sky.is_visible()
 

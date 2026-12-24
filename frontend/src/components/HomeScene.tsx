@@ -178,8 +178,10 @@ function Tag({ pos, icon, label, watts, tone, sub, link, onSky = false }: {
   return link ? <Link to={link} className={cls} data-theme={theme}>{inner}</Link> : <div className={cls} data-theme={theme}>{inner}</div>;
 }
 
-export function HomeScene({ snapshot, className = "", links = true, onHouse }: {
-  snapshot: Snapshot; className?: string; links?: boolean; onHouse?: () => void;
+export function HomeScene({ snapshot, className = "", links = true, bare = false, onHouse, tapLabel }: {
+  snapshot: Snapshot; className?: string; links?: boolean; onHouse?: () => void; tapLabel?: string;
+  /** nur das Bild: ohne Werte, Leitungen und Mond (Fokus der Wand-Ansicht) */
+  bare?: boolean;
 }) {
   const { t } = useI18n();
   const night = sceneNight(snapshot);
@@ -207,25 +209,26 @@ export function HomeScene({ snapshot, className = "", links = true, onHouse }: {
   return (
     <div className={`hs ${night ? "night" : "day"} ${className}`}>
       <div className="hs-art" data-theme={night ? "dark" : undefined} role="img" aria-label={`${t("flow.title")}: ${summary}`}>
-        <NightSky show={night} />
+        {!bare && <NightSky show={night} />}
         <DayNight day={baseDay} night={baseNight} isNight={night} box={[0, 0, H.vw, H.vh]} />
         {/* Ruhende Leitungen zuerst, aktive darüber; die Impulse malt FlowCanvas */}
-        <svg className="hs-layer" viewBox={VIEWBOX} aria-hidden="true">
+        {!bare && <svg className="hs-layer" viewBox={VIEWBOX} aria-hidden="true">
           {[...flows].sort((a, b) => Number(a.dir !== "none") - Number(b.dir !== "none")).map((f) => (
             <FlowPath key={f.key} d={ROUTES[f.key].d} len={ROUTES[f.key].len} dir={f.dir} watts={f.watts}
                       color={`var(--c-${f.tone})`} width={lineW(f.watts)} casing still />
           ))}
-        </svg>
-        <FlowCanvas key={night ? "night" : "day"} className="hs-layer" box={VIEW} flows={flows.map((f) => ({
+        </svg>}
+        {!bare && <FlowCanvas key={night ? "night" : "day"} className="hs-layer" box={VIEW} flows={flows.map((f) => ({
           key: f.key, d: ROUTES[f.key].d, len: ROUTES[f.key].len, dir: f.dir, watts: f.watts,
-          color: `--c-${f.tone}`, width: lineW(f.watts), tail: 17 }))} />
+          color: `--c-${f.tone}`, width: lineW(f.watts), tail: 17 }))} />}
         {ORDER.map((p) => (
           <div key={p} className={`hs-part ${parts.has(p) ? "in" : ""}`}>
             {parts.has(p) && <DayNight day={IMG[p][0]} night={IMG[p][1]} isNight={night} box={CUTS[p]} />}
           </div>
         ))}
       </div>
-      {onHouse && <button type="button" className="hs-tap" aria-label={t("home.showFlow")} onClick={onHouse} />}
+      {onHouse && <button type="button" className="hs-tap" aria-label={tapLabel ?? t("home.showFlow")} onClick={onHouse} />}
+      {!bare && <>
       <Tag pos="tl" icon="sun" label={t("flow.pv")} watts={pv} tone="pv" onSky={night} />
       <Tag pos="tr" onSky={night} icon="grid" label={t("flow.grid")} watts={Math.abs(grid)} link={links ? "/tarif" : undefined}
            tone={grid < -20 ? "grid-export" : "grid-import"}
@@ -234,6 +237,7 @@ export function HomeScene({ snapshot, className = "", links = true, onHouse }: {
       {bat && <Tag pos="br" icon="battery" label={`${t("flow.battery")} ${fmtPct(bat.soc)}`} watts={Math.abs(batP)} tone="battery"
                    link={links ? "/batterie" : undefined}
                    sub={batP > 20 ? t("flow.charging") : batP < -20 ? t("flow.discharging") : t("flow.idle")} />}
+      </>}
     </div>
   );
 }
